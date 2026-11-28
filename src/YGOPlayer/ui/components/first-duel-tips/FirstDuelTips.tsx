@@ -7,6 +7,7 @@ import {
   dismissFirstDuelTips,
   duelTipsKind,
   hasDismissedFirstDuelTips,
+  readFirstTimerForTips,
   shouldOfferFirstDuelTips,
 } from "./first-duel-tips-storage";
 import "./style.css";
@@ -25,8 +26,9 @@ function useTurnHintShowing(duel: YGODuel): boolean {
   return showing;
 }
 
-/** Short dismissible walkthrough for this kind of duel, shown until the viewer closes it once
- * (and, while the "Your turn" hint banner is up, after it is gone). */
+/** Short dismissible walkthrough for this kind of duel, for first-timers only (the banner's rule,
+ * readFirstTimerForTips), until the viewer closes it once; while the "Your turn" hint banner is up,
+ * it waits until the banner is gone. */
 export function FirstDuelTips({ duel }: { duel: YGODuel }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
@@ -36,7 +38,7 @@ export function FirstDuelTips({ duel }: { duel: YGODuel }) {
   const [open, setOpen] = useState(() => shouldOfferFirstDuelTips({
     isPlayerClient: duel.client?.type === YGOClientType.PLAYER,
     gameMode: duel.config.gameMode,
-  }) && !hasDismissedFirstDuelTips(kind));
+  }) && !hasDismissedFirstDuelTips(kind) && readFirstTimerForTips({ loggedIn: !!duel.config?.viewer?.loggedIn }));
   const [step, setStep] = useState(0);
   const hintShowing = useTurnHintShowing(duel);
 

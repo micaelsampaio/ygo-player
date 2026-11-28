@@ -4,9 +4,13 @@ import {
   FIRST_DUEL_TIPS_KEY,
   dismissFirstDuelTips,
   duelTipsKind,
+  firstTimerForTips,
   hasDismissedFirstDuelTips,
+  readFirstTimerForTips,
   shouldOfferFirstDuelTips,
 } from "./first-duel-tips-storage";
+import { FIRST_TURN_NUDGE_KEY } from "../../first-turn-nudge";
+import { BOT_DUELS_FINISHED_KEY } from "../../turn-hint";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -57,5 +61,49 @@ describe("shouldOfferFirstDuelTips", () => {
     expect(duelTipsKind({ engineRoom: true, controlsBothSides: false })).toBe("bot");
     expect(duelTipsKind({ engineRoom: false, controlsBothSides: true })).toBe("solo");
     expect(duelTipsKind({ engineRoom: false, controlsBothSides: false })).toBe("pvp");
+  });
+});
+
+describe("first-duel tips: first-timers only (the Your turn banner's rule)", () => {
+  it("shows for a fresh guest and a fresh logged-in player", () => {
+    expect(firstTimerForTips({ nudgeRetired: false, loggedIn: false, botDuelsFinished: 0 })).toBe(true);
+    expect(firstTimerForTips({ nudgeRetired: false, loggedIn: true, botDuelsFinished: 0 })).toBe(true);
+    expect(readFirstTimerForTips({ loggedIn: false }, memoryStorage())).toBe(true);
+    expect(readFirstTimerForTips({ loggedIn: true }, memoryStorage())).toBe(true);
+  });
+
+  it("never for a logged-in player with 3 or more bot duels", () => {
+    expect(firstTimerForTips({ nudgeRetired: false, loggedIn: true, botDuelsFinished: 3 })).toBe(false);
+    const storage = memoryStorage();
+    storage.setItem(BOT_DUELS_FINISHED_KEY, "3");
+    expect(readFirstTimerForTips({ loggedIn: true }, storage)).toBe(false);
+    storage.setItem(BOT_DUELS_FINISHED_KEY, "12");
+    expect(readFirstTimerForTips({ loggedIn: true }, storage)).toBe(false);
+  });
+
+  it("retires after one finished duel, guests too", () => {
+    expect(firstTimerForTips({ nudgeRetired: false, loggedIn: false, botDuelsFinished: 1 })).toBe(false);
+    const storage = memoryStorage();
+    storage.setItem(BOT_DUELS_FINISHED_KEY, "1");
+    expect(readFirstTimerForTips({ loggedIn: false }, storage)).toBe(false);
+    const done = memoryStorage();
+    done.setItem(FIRST_TURN_NUDGE_KEY, "done");
+    expect(readFirstTimerForTips({ loggedIn: false }, done)).toBe(false);
+  });
+
+  it("retires with the banner: after 6 shown turns or its ✕, not before", () => {
+    const storage = memoryStorage();
+    storage.setItem(FIRST_TURN_NUDGE_KEY, "5");
+    expect(readFirstTimerForTips({ loggedIn: false }, storage)).toBe(true);
+    storage.setItem(FIRST_TURN_NUDGE_KEY, "6");
+    expect(readFirstTimerForTips({ loggedIn: false }, storage)).toBe(false);
+    storage.setItem(FIRST_TURN_NUDGE_KEY, "dismissed");
+    expect(readFirstTimerForTips({ loggedIn: false }, storage)).toBe(false);
+    expect(firstTimerForTips({ nudgeRetired: true, loggedIn: false, botDuelsFinished: 0 })).toBe(false);
+  });
+
+  it("blocked or missing storage counts as a first-timer, never an error", () => {
+    expect(readFirstTimerForTips({ loggedIn: true }, throwingStorage)).toBe(true);
+    expect(readFirstTimerForTips({ loggedIn: false }, null)).toBe(true);
   });
 });

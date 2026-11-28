@@ -1,4 +1,6 @@
 import { getStorage, safeGetItem, safeSetItem } from "../../../scripts/safe-storage";
+import { readFirstTurnNudge, shouldShowFirstTurnNudge } from "../../first-turn-nudge";
+import { isNewToBotDuels, readBotDuelsFinished } from "../../turn-hint";
 
 /**
  * Remembers, per kind of duel, that the viewer dismissed its first-duel tips: a bot duel and a
@@ -33,6 +35,25 @@ export function duelTipsKind({ engineRoom, controlsBothSides }: { engineRoom: bo
 /** Tips are for someone actually playing: not spectators/judges, not replays. */
 export function shouldOfferFirstDuelTips({ isPlayerClient, gameMode }: { isPlayerClient: boolean; gameMode?: string }): boolean {
   return isPlayerClient && gameMode !== "REPLAY";
+}
+
+/**
+ * First-timers only, by the "Your turn" banner's rule (ui/turn-hint.ts, ui/first-turn-nudge.ts):
+ * not once the banner retired (✕, shown on 6 turns, a finished duel), not after a finished bot
+ * duel in this browser, and never for a logged-in player with 3 or more bot duels.
+ */
+export function firstTimerForTips(i: { nudgeRetired: boolean; loggedIn: boolean; botDuelsFinished: number }): boolean {
+  if (i.nudgeRetired || i.botDuelsFinished >= 1) return false;
+  return isNewToBotDuels({ loggedIn: i.loggedIn, finished: i.botDuelsFinished });
+}
+
+/** Reads firstTimerForTips's inputs from storage (missing / blocked storage: a first-timer). */
+export function readFirstTimerForTips({ loggedIn }: { loggedIn: boolean }, storage: StorageLike | null | undefined = getStorage()): boolean {
+  return firstTimerForTips({
+    nudgeRetired: !shouldShowFirstTurnNudge(readFirstTurnNudge(storage)),
+    loggedIn,
+    botDuelsFinished: readBotDuelsFinished(storage),
+  });
 }
 
 type Tip = { title: string; body: string };
