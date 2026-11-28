@@ -58,7 +58,8 @@ export function XyzMonsterMaterialsMenu({
               duel.actionManager.setAction(action);
             }}
             key={material.index}
-            src={material.images.small_url}
+            crossOrigin="anonymous"
+            src={duel.assets.cardImageUrl(material)}
             className="ygo-card"
           />
         </div>

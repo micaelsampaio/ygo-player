@@ -42,7 +42,7 @@ describe("DefaultLogRow", () => {
   const perspective = { getPlayerCssIndex: (p: number) => p };
   const render = (log: Parameters<typeof DefaultLogRow>[0]["log"], card: object | null) => {
     const ygo = { state: { getCardData: vi.fn(() => card) } };
-    const duel = { createCdnUrl: (p: string) => p, events: { dispatch: vi.fn() }, gameActions: { setSelectedCard: vi.fn() } };
+    const duel = { createCdnUrl: (p: string) => p, assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, events: { dispatch: vi.fn() }, gameActions: { setSelectedCard: vi.fn() } };
     const html = renderToStaticMarkup(
       <DuelPerspectiveContext.Provider value={perspective as never}>
         <DefaultLogRow log={log} duel={duel as unknown as YGODuel} ygo={ygo as never} />
@@ -146,7 +146,7 @@ describe("an activation's targets in its row", () => {
 
   it("the row names them", () => {
     const ygo: any = { state: { getCardData: (id: number) => ({ id, name: id === 20 ? "Dracotail Arthalion" : "S:P Little Knight", images: { small_url: "/x.jpg" } }) } };
-    const duel: any = { createCdnUrl: (p: string) => p, gameActions: { setSelectedCard: vi.fn() } };
+    const duel: any = { createCdnUrl: (p: string) => p, assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, gameActions: { setSelectedCard: vi.fn() } };
     const perspective: any = { getPlayerCssIndex: (p: number) => p, isPlayerPOV: () => true };
     const html = renderToStaticMarkup(
       <DuelPerspectiveContext.Provider value={perspective}>
@@ -182,7 +182,7 @@ describe("a face-down target in the activation's row (Nobleman of Crossout)", ()
     const targets = targetsOf(logs, 0);
     expect(targets).toEqual([{ id: 54652250, zone: "M2-2", position: "facedown" }]);
     const ygo: any = { state: { getCardData: (id: number) => ({ id, name: nameOf(id), images: { small_url: "/x.jpg" } }) } };
-    const duel: any = { createCdnUrl: (p: string) => p, gameActions: { setSelectedCard: vi.fn() }, config: { options: {} } };
+    const duel: any = { createCdnUrl: (p: string) => p, assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, gameActions: { setSelectedCard: vi.fn() }, config: { options: {} } };
     const perspective: any = { getPlayerCssIndex: (p: number) => p, isPlayerPOV: () => true, playerIndex: 0 };
     const html = renderToStaticMarkup(
       <DuelPerspectiveContext.Provider value={perspective}>

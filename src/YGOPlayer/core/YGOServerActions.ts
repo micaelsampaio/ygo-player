@@ -405,6 +405,8 @@ export class YGOServerActions extends YGOComponent {
           this.processServerCommand("server:exec", command);
         });
         this.duel.commands.endRecover();
+        // The opening hand is known now: its textures go ahead of the rest of the board's.
+        this.duel.preloadOpeningHand();
 
         this.timers.setTimeout(() => {
           this.duel.updateField();

@@ -34,7 +34,7 @@ function makeDuel() {
   const duel = {
     core: { scene },
     config: { cdnUrl: "" },
-    assets: { getImage: () => ({}), loadTexture },
+    assets: { getImage: () => ({}), loadTexture, cardImageUrl: (card: { images: { small_url: string } }) => card.images.small_url },
     perspective: { isPlayerPOV: (player: number) => player === 0 },
     fields: [playerField(), playerField()],
     ygo: { getField: () => field },

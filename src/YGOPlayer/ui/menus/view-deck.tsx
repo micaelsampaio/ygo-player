@@ -184,7 +184,8 @@ export function ViewDeckPopup({
                 onClick={(e) => onCardClick(e, card)}
                 {...pileCardProps<HTMLImageElement>((e) => onCardClick(e, card), card.name)}
                 alt={card.name}
-                src={card.images.small_url}
+                crossOrigin="anonymous"
+                src={duel.assets.cardImageUrl(card)}
                 className="ygo-card"
               />
             ))}

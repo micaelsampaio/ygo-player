@@ -173,7 +173,7 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
 
     this.gameObject.name = `HAND_CARD_${this.card.name}`;
 
-    const frontTexture = this.duel.assets.getTexture(this.card.images.small_url);
+    const frontTexture = this.duel.assets.getCardTexture(this.card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card?.originalOwner || this.player || 0].settings.backCardPath);
     const frontMaterial = new CardMaterial({ map: frontTexture }); // Front with texture
     const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture }); // Back

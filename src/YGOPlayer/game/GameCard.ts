@@ -55,7 +55,7 @@ export class GameCard extends YGOEntity {
   setCard(card: Card) {
     this.cardReference = card;
 
-    const frontTexture = this.duel.assets.getTexture(card.images.small_url);
+    const frontTexture = this.duel.assets.getCardTexture(card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card.originalOwner || this.player || 0].settings.backCardPath);
     const frontMaterial = new CardMaterial({ map: frontTexture }); // Front with texture
     const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture }); // Back
@@ -122,7 +122,7 @@ export class GameCard extends YGOEntity {
     }
 
     const card = this.cardReference;
-    const frontTexture = this.duel.assets.getTexture(card.images.small_url);
+    const frontTexture = this.duel.assets.getCardTexture(card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card.originalOwner].settings.backCardPath);
 
     const transparentMaterial = new CardTransparentOverlay({

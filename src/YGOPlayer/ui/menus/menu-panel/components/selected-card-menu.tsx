@@ -76,7 +76,7 @@ export function SelectedCardMenu({
 
       <div className="ygo-md-card-body">
         <div className="ygo-md-card-image" {...clickableProps(openCardHighlighted)}>
-          <img src={card.images.small_url} alt={card.name} />
+          <img crossOrigin="anonymous" src={card.images.small_url} alt={card.name} />
         </div>
 
         <CardDetailStats card={card} subtype={cardData}>

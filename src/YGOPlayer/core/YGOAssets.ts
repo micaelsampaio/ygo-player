@@ -2,6 +2,8 @@ import * as THREE from "three";
 import type { YGODuel } from "./YGODuel";
 import { PoolObjects } from "./PoolObjects";
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
+import type { Card } from "ygo-core";
+import { fullCardImageUrl, smallCardImageUrl } from "./card-images";
 
 interface TextureWaiter {
     resolve: (texture: THREE.Texture) => void;
@@ -18,6 +20,8 @@ export class YGOAssets {
     public models: Map<string, GLTF>;
     /** Textures that finished loading (a counter: the board's card images, particles). */
     private texturesLoadedCount = 0;
+    /** The board draws cards from the small CDN variant (core/card-images.ts); set by YGODuel. */
+    public smallCardImages = false;
 
     constructor(duel: YGODuel) {
         this.duel = duel;
@@ -53,23 +57,22 @@ export class YGOAssets {
         return new Promise((resolve, reject) => waiters.push({ resolve, reject }));
     }
 
-    async loadImage(url: string) {
-        if (this.images.has(url)) {
-            return this.images.get(url);
+    /**
+     * The loaded image of `url`. It goes through the texture cache, so a url that is both an
+     * image (a canvas source) and a texture, or that is asked for several times while it loads,
+     * is downloaded once (one in-flight request per url).
+     */
+    async loadImage(url: string): Promise<HTMLImageElement> {
+        const cached = this.images.get(url);
+        if (cached) return cached;
+        try {
+            const texture = await this.loadTexture(url);
+            const img = texture.image as HTMLImageElement;
+            this.images.set(url, img);
+            return img;
+        } catch (error) {
+            throw new Error("cant load image from " + url, { cause: error });
         }
-
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.src = url;
-            img.crossOrigin = "anonymous";
-            img.onload = () => {
-                this.images.set(url, img);
-                resolve(img)
-            }
-            img.onerror = () => {
-                reject(new Error("cant load image from " + url))
-            }
-        })
     }
     async loadImages(...urls: string[]) {
         await Promise.allSettled(urls.map(url => this.loadImage(url)));
@@ -89,27 +92,54 @@ export class YGOAssets {
         return this.textures.get(url) ?? this.requestTexture(url);
     }
 
+    /** The url the board draws `card` from: its small variant when smallCardImages is on. */
+    cardImageUrl(card: Pick<Card, "images">): string {
+        const url = card.images.small_url;
+        return this.smallCardImages ? smallCardImageUrl(url) : url;
+    }
+
+    /** The board texture of `card` (see cardImageUrl). */
+    getCardTexture(card: Pick<Card, "images">): THREE.Texture {
+        return this.getTexture(this.cardImageUrl(card));
+    }
+
+    /** getCardTexture, resolved once loaded. */
+    loadCardTexture(card: Pick<Card, "images">): Promise<THREE.Texture> {
+        return this.loadTexture(this.cardImageUrl(card));
+    }
+
     /**
      * Start loading `url` and cache the Texture right away, so every request made while
      * it is still loading shares the same Texture (and GPU upload) instead of creating
-     * its own. A failed load is dropped from the cache so a later request can retry.
+     * its own. A small card variant that fails loads the full image into the same Texture.
+     * A failed load is dropped from the cache so a later request can retry.
      */
     private requestTexture(url: string): THREE.Texture {
         const waiters: TextureWaiter[] = [];
         let failed = false;
         this.textureWaiters.set(url, waiters);
-        const texture = this.duel.core.textureLoader.load(url, (data) => {
+        const loader = this.duel.core.textureLoader;
+        const done = (data: THREE.Texture) => {
             this.texturesLoadedCount++;
             this.textureWaiters.delete(url);
             waiters.forEach(waiter => waiter.resolve(data));
-        }, undefined, (error) => {
+        };
+        const fail = (error: unknown) => {
             failed = true;
-            // The cache entry is ours while our waiters are registered (both are set together).
             if (this.textureWaiters.get(url) === waiters) {
                 this.textureWaiters.delete(url);
                 this.textures.delete(url);
             }
             waiters.forEach(waiter => waiter.reject(error));
+        };
+        const texture = loader.load(url, done, undefined, (error) => {
+            const fallbackUrl = fullCardImageUrl(url);
+            if (!fallbackUrl) return fail(error);
+            loader.load(fallbackUrl, (full) => {
+                texture.image = full.image;
+                texture.needsUpdate = true;
+                done(texture);
+            }, undefined, fail);
         });
         if (!failed) this.textures.set(url, texture);
         return texture;

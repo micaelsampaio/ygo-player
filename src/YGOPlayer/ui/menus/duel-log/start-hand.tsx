@@ -29,6 +29,7 @@ export const StartHandLogRow = memo(function ({
 
               if (!showCards) return <div>
                 <img
+                  crossOrigin="anonymous"
                   src={duel.createCdnUrl("/images/card_back.png")}
                   style={{ width: "40px" }}
                 />
@@ -38,7 +39,8 @@ export const StartHandLogRow = memo(function ({
                   <img
                     {...pileCardPressHandlers(duel, card)}
                     {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
-                    src={card.images.small_url}
+                    crossOrigin="anonymous"
+                    src={duel.assets.cardImageUrl(card)}
                     style={{ width: "40px" }}
                   />
                 </div>

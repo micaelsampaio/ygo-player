@@ -45,7 +45,8 @@ export function ExtraDeck({
                 const originZone = YGOGameUtils.createZone("ED", player, cardIndex + 1);
                 duel.gameActions.targetCard({ card, originZone });
               }}
-              src={card.images.small_url}
+              crossOrigin="anonymous"
+              src={duel.assets.cardImageUrl(card)}
               className={offered ? "ygo-card ygo-card-offered" : "ygo-card"}
               title={offered ? `${card.name}: can be Special Summoned now` : undefined}
             />

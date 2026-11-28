@@ -60,6 +60,7 @@ export const DefaultLogRow = memo(
                 {
                   isFaceDown ? <>
                     <img
+                      crossOrigin="anonymous"
                       src={duel.createCdnUrl("/images/card_back.png")}
                       style={{ width: "45px", transform: defenseData }}
                     />
@@ -67,7 +68,8 @@ export const DefaultLogRow = memo(
                     <img
                       {...pileCardPressHandlers(duel, card)}
                       {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
-                      src={card.images.small_url}
+                      crossOrigin="anonymous"
+                      src={duel.assets.cardImageUrl(card)}
                       style={{ width: "45px", transform: defenseData }}
                     />
                   </>

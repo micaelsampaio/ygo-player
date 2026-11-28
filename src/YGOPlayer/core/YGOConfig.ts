@@ -3,6 +3,7 @@ import { YGOPropsOptions } from "ygo-core";
 import { YGOProps } from "ygo-core";
 import type { YGOEndGameAction, YGOEndGameActionLabels } from "../domain/end-game";
 import type { YGOPlayerErrorHandler } from "./YGOPlayerLogger";
+import type { CardImageMode } from "./card-images";
 
 
 export interface YGOConfigOptions extends YGOPropsOptions {
@@ -32,6 +33,11 @@ export interface YGOConfig extends YGOProps {
   endGameActions?: YGOEndGameAction[]
   /** Host wording for those buttons (see YGOEndGameActionLabels). */
   endGameActionLabels?: YGOEndGameActionLabels
+  /**
+   * Which card image the board draws (core/card-images.ts): "auto" (default) the small CDN
+   * variant on phones and slow connections, "small" or "full" always. The card zoom stays full.
+   */
+  cardImages?: CardImageMode
   /** Called with every error the player catches and recovers from (see YGOPlayerLogger). */
   onError?: YGOPlayerErrorHandler
   actions?: {

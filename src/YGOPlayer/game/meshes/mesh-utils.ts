@@ -159,7 +159,7 @@ export function createCardPopSummonEffectSequence({ duel, card, startTask, cardD
 
     if (!cardData) return;
 
-    const cardTexture = duel.assets.getTexture(cardData.images.small_url);
+    const cardTexture = duel.assets.getCardTexture(cardData);
     const geometry = new THREE.PlaneGeometry(width, height);
     const material = new THREE.MeshBasicMaterial({
         map: cardTexture,
@@ -215,7 +215,7 @@ export class GameCardGrayscale {
         const height = CARD_HEIGHT_SIZE, width = height / CARD_RATIO, depth = CARD_DEPTH;
         const geometry = new THREE.BoxGeometry(width, height, depth);
 
-        const frontTexture = duel.assets.getTexture(card.images.small_url);
+        const frontTexture = duel.assets.getCardTexture(card);
         const backTexture = duel.assets.getTexture(duel.fields[card.originalOwner].settings.backCardPath);
         const frontMaterial = new CardMaterialGrayscale({ map: frontTexture }); // Front with texture
         const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture }); // Back

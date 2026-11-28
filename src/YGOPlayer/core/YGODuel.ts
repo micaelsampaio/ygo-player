@@ -47,6 +47,7 @@ import { YGOCoachController } from "./YGOCoachController";
 import { YGOPlayerLogger } from "./YGOPlayerLogger";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
 import type { YGOAssistActions } from "../types";
+import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
 
 /** YGOActionManager's resting action: nothing is open. */
 const IDLE_ACTION_NAME = "IDLE";
@@ -143,6 +144,9 @@ export class YGODuel {
     this.mouseEvents = new YGOMouseEvents(this);
     this.handDrag = new YGOHandDrag(this);
     this.assets = new YGOAssets(this);
+    this.assets.smallCardImages = prefersSmallCardImages(resolveCardImageMode(config.cardImages), currentCardImageEnvironment());
+    // The card back is on every pile and the opponent's hand: start it before anything else.
+    this.assets.getTexture(this.cardBackUrl());
     this.events = new EventBus();
     this.isGameActive = true;
     this.globalHotKeysManager = this.createShortcuts();
@@ -213,8 +217,26 @@ export class YGODuel {
 
     this.bindCoreEvents();
     this.bindGameActionEvents();
+    this.preloadOpeningHand();
 
     this.loadingTask.completeTask();
+  }
+
+  public cardBackUrl() {
+    return this.createCdnUrl("/images/card_back.png");
+  }
+
+  /**
+   * Start the local player's hand textures as soon as the duel's state is known (server:game-state
+   * and its commands), before the board is built and asks for every other card, so the opening
+   * hand shows first. Textures are cached per url, so calling it again costs nothing.
+   */
+  public preloadOpeningHand() {
+    const playerIndex = this.perspective.playerIndex >= 0 ? this.perspective.playerIndex : 0;
+    const hand = this.ygo?.state?.fields?.[playerIndex]?.hand ?? [];
+    for (const card of hand) {
+      if (card?.images?.small_url) this.assets.getCardTexture(card);
+    }
   }
 
   /** The YGOCore events the duel reacts to: logs, turn and priority changes, remote actions. */
@@ -750,7 +772,12 @@ export class YGODuel {
   }
 
   private setupVars() {
-    document.documentElement.style.setProperty('--ygo-player-asset-ui-card-icons', `url('${this.config.cdnUrl}/images/ui/card_icons.png')`);
+    // card_icons.png is also a canvas source (field stats), loaded with CORS by loadAssets. A CSS
+    // url() fetched in parallel is a second, non-CORS download of the same 314 KB, so the
+    // stylesheet only gets it once that load is done and the file is in the browser's cache.
+    const cardIcons = `${this.config.cdnUrl}/images/ui/card_icons.png`;
+    const setCardIcons = () => document.documentElement.style.setProperty('--ygo-player-asset-ui-card-icons', `url('${cardIcons}')`);
+    this.assets.loadImage(cardIcons).then(setCardIcons, setCardIcons);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-game-zones', `url('${this.config.cdnUrl}/images/ui/ic_game_zones.png')`);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-logo', `url('${this.config.cdnUrl}/images/logo_dark.png')`);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-logo-white', `url('${this.config.cdnUrl}/images/logo_white.png')`);

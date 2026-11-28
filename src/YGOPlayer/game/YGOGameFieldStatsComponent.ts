@@ -349,7 +349,7 @@ class CardZoneCounter {
   render() {
     const cards = this.getCards();
     const last = cards[cards.length - 1];
-    const url = last?.images?.small_url ?? "";
+    const url = last?.images?.small_url ? this.duel.assets.cardImageUrl(last) : "";
 
     if (url !== this.currentUrl) {
       this.currentUrl = url;

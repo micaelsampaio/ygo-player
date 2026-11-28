@@ -22,7 +22,7 @@ function makeDuel() {
   });
   const duel = {
     core: { scene: new THREE.Scene() },
-    assets: { getTexture },
+    assets: { getTexture, getCardTexture: (card: { images: { small_url: string } }) => getTexture(card.images.small_url) },
     fields: [{ settings: { backCardPath: "back.jpg" } }, { settings: { backCardPath: "back.jpg" } }],
     settings: { getShowFaceDownCardsTransparent: () => false },
     gameController: { getComponent: () => undefined },

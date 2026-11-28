@@ -38,7 +38,8 @@ export function Graveyard({
             onClick={(e) => openCardMenu(e, card)}
             {...pileCardProps<HTMLImageElement>((e) => openCardMenu(e, card), card.name)}
             alt={card.name}
-            src={card.images.small_url}
+            crossOrigin="anonymous"
+            src={duel.assets.cardImageUrl(card)}
             className={own && offered.has(card.id) ? "ygo-card ygo-card-offered" : "ygo-card"}
           />
         </div>

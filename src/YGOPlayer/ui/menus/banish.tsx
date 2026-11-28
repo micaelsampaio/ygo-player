@@ -46,11 +46,8 @@ export function Banish({
                 {...(isVisible ? pileCardProps<HTMLDivElement>((e) => openCardMenu(e, card), card.name) : {})}
               >
                 <img
-                  src={
-                    isVisible
-                      ? card.images.small_url
-                      : duel.createCdnUrl("/images/card_back.png")
-                  }
+                  crossOrigin="anonymous"
+                  src={isVisible ? duel.assets.cardImageUrl(card) : duel.createCdnUrl("/images/card_back.png")}
                   className={own && isVisible && offered.has(card.id) ? "ygo-card ygo-card-offered" : "ygo-card"}
                 />
                 {isPlayerPOV && card?.position?.includes("facedown") && (

@@ -94,3 +94,78 @@ describe("YGOAssets texture cache", () => {
     expect(assets.imagesLoaded()).toBe(false);
   });
 });
+
+describe("YGOAssets images", () => {
+  it("loadImage shares the texture's single download: one request per url, in flight or done", async () => {
+    const { assets, loader } = makeAssets();
+    const texture = assets.getTexture("card_icons.png");
+    const a = assets.loadImage("card_icons.png");
+    const b = assets.loadImage("card_icons.png");
+    expect(loader.load).toHaveBeenCalledTimes(1);
+
+    const img = {} as HTMLImageElement;
+    texture.image = img;
+    loader.pending[0].onLoad(texture);
+
+    await expect(a).resolves.toBe(img);
+    await expect(b).resolves.toBe(img);
+    expect(assets.getImage("card_icons.png")).toBe(img);
+    await assets.loadImages("card_icons.png", "card_icons.png");
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("loadImage rejects (and loadImages settles) when the download fails", async () => {
+    const { assets, loader } = makeAssets();
+    const loaded = assets.loadImage("missing.png");
+    const settled = assets.loadImages("missing.png");
+    loader.pending[0].onError(new Error("404"));
+    await expect(loaded).rejects.toThrow("cant load image from missing.png");
+    await expect(settled).resolves.toBeUndefined();
+  });
+});
+
+describe("YGOAssets card textures", () => {
+  const card = { images: { url: "", small_url: "https://cdn/images/cards/42.jpg" } };
+
+  it("draws the full image by default", () => {
+    const { assets, loader } = makeAssets();
+    assets.getCardTexture(card);
+    expect(loader.load.mock.calls[0][0]).toBe("https://cdn/images/cards/42.jpg");
+  });
+
+  it("draws the cards_small variant when smallCardImages is on", () => {
+    const { assets, loader } = makeAssets();
+    assets.smallCardImages = true;
+    expect(assets.cardImageUrl(card)).toBe("https://cdn/images/cards_small/42.jpg");
+    const texture = assets.getCardTexture(card);
+    expect(loader.load.mock.calls[0][0]).toBe("https://cdn/images/cards_small/42.jpg");
+    expect(assets.getCardTexture(card)).toBe(texture);
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("a missing small variant falls back to the full image in the same Texture", async () => {
+    const { assets, loader } = makeAssets();
+    assets.smallCardImages = true;
+    const texture = assets.getCardTexture(card);
+    const loaded = assets.loadCardTexture(card);
+
+    loader.pending[0].onError(new Error("404"));
+    expect(loader.pending[1].url).toBe("https://cdn/images/cards/42.jpg");
+    const full = loader.pending[1].texture;
+    full.image = { width: 813 } as unknown as HTMLImageElement;
+    loader.pending[1].onLoad(full);
+
+    await expect(loaded).resolves.toBe(texture);
+    expect(texture.image).toBe(full.image);
+    expect(assets.getCardTexture(card)).toBe(texture);
+  });
+
+  it("the card back has no small variant: a failure is a plain failure", async () => {
+    const { assets, loader } = makeAssets();
+    assets.smallCardImages = true;
+    const loaded = assets.loadTexture("https://cdn/images/card_back.png");
+    loader.pending[0].onError(new Error("404"));
+    await expect(loaded).rejects.toThrow("404");
+    expect(loader.load).toHaveBeenCalledTimes(1);
+  });
+});

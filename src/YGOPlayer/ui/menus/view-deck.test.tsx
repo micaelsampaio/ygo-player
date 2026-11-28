@@ -17,6 +17,7 @@ const MAIN_DECK = [
 function duel(): YGODuel {
   return {
     events: { dispatch: vi.fn() },
+    assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url },
     ygo: { state: { fields: [{ mainDeck: MAIN_DECK }, { mainDeck: [] }] } },
   } as unknown as YGODuel;
 }
