@@ -26,6 +26,9 @@ export interface YGOPlayerSettings {
     doubleClickAction: boolean
     /** A Master Duel-style banner naming each card the opponent activates (ui/components/activation-banner). */
     showOpponentActivations: boolean
+    /** The "Your turn" hint above the hand (ui/turn-hint.ts). null: shown to players new to bot
+     * duels until it retires; true: switched on in the settings; false: switched off. */
+    turnHints: boolean | null
 }
 
 export interface YGOPlayerSettingsAdapterOptions {
@@ -59,7 +62,8 @@ const DEFAULT_SETTINGS: YGOPlayerSettings = {
     reduceAnimations: false,
     dragFromHand: true,
     doubleClickAction: true,
-    showOpponentActivations: true
+    showOpponentActivations: true,
+    turnHints: null
 }
 
 const YGO_SETTINGS_KEY = "ygo_player_settings";

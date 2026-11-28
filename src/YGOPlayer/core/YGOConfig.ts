@@ -21,6 +21,11 @@ export interface YGOConfigOptions extends YGOPropsOptions {
   revealOpponentCards?: boolean
 }
 
+/** The host's word on the viewer. Absent: treated as a guest. */
+export interface YGOViewer {
+  loggedIn: boolean
+}
+
 export interface YGOConfig extends YGOProps {
   cdnUrl: string
   /** The host's card API base URL, used to download a server room's cards
@@ -40,6 +45,8 @@ export interface YGOConfig extends YGOProps {
   cardImages?: CardImageMode
   /** Called with every error the player catches and recovers from (see YGOPlayerLogger). */
   onError?: YGOPlayerErrorHandler
+  /** Who is playing, as the host knows it: a logged-in player or a guest (ui/turn-hint.ts). */
+  viewer?: YGOViewer
   actions?: {
     fetchCardsById?(ids: number[]): Promise<CardData[]>
     saveReplay?: (replay: YGOReplayData) => Promise<void>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { YGODuelPhase } from "ygo-core";
 
 /**
  * The idle nudge of a bot duel's Assisted panel: on your own turn, after IDLE_NUDGE_MS without a
@@ -25,15 +26,16 @@ export function idleNudgeText(i: IdleNudgeInput): string | null {
     return i.spaceLabel ? `Your turn. Nothing to answer here? Press "${i.spaceLabel}" (or Space) to carry on.` : null;
   }
   if (i.pending !== "idle" || !i.nextPhaseLabel) return null;
-  if (i.phase === "Draw Phase" || i.phase === "Standby Phase") {
+  // The board's phase is YGODuelPhase ("Draw", "Standby"…), not the HUD's "Draw Phase".
+  if (i.phase === YGODuelPhase.Draw || i.phase === YGODuelPhase.Standby) {
     return `Your turn. Press "${i.nextPhaseLabel}" (or Space) to go on to your Main Phase.`;
   }
-  if (i.phase === "Main Phase 1" || i.phase === "Main Phase 2") {
+  if (i.phase === YGODuelPhase.Main1 || i.phase === YGODuelPhase.Main2) {
     return i.playableCount > 0
       ? `Your turn: pick a card under Your options to play it, then press "${i.nextPhaseLabel}" when you're done.`
       : `Nothing to play right now: press "${i.nextPhaseLabel}" to go on.`;
   }
-  if (i.phase === "Battle Phase") {
+  if (i.phase === YGODuelPhase.Battle) {
     return i.playableCount > 0
       ? `Pick an attack under Your options, or press "${i.nextPhaseLabel}" to end your Battle Phase.`
       : `Press "${i.nextPhaseLabel}" to end your Battle Phase.`;

@@ -200,6 +200,9 @@ export interface YGOPlayerConnectToServerProps {
   endGameActionLabels?: YGOEndGameActionLabels;
   /** Sees every error the player catches and recovers from (see YGOPlayerLogger). */
   onError?: YGOPlayerErrorHandler;
+  /** A logged-in player or a guest: guests and players new to bot duels get the "Your turn" hint
+   * and the chain window's countdown (ui/turn-hint.ts). Absent: a guest. */
+  viewer?: { loggedIn: boolean };
   /** Practice: the opponent's hand and face-down cards are shown face-up to this player. Display
    * only: they still can't be moved, and the duel's rules don't change (YGOConfigOptions.revealOpponentCards). */
   revealOpponentCards?: boolean;

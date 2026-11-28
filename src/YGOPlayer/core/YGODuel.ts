@@ -111,6 +111,8 @@ export class YGODuel {
    * remembered: each duel starts with it off.
    */
   public manualAttacks = false;
+  /** The "Your turn" hint banner is up (ui/menus/use-turn-hint.ts): the first-duel tips wait for it. */
+  public turnHintShowing = false;
   private loadingTask: PromiseTask;
 
   constructor({

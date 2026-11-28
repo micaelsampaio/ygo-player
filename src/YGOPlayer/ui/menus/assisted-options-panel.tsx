@@ -26,7 +26,10 @@ import { zoneHighlights } from "../../domain/assist-zones";
 import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachResponsesOf, coachTags, decisionKey, responseFor, opponentChainTop, responseTags, type CoachPreview } from "../../domain/coach";
 import { useCoach } from "./coach-panel";
 import { idleNudgeText, useIdleFor } from "../idle-nudge";
-import { FIRST_TURN_NUDGE_MAX_TURNS, countFirstTurnNudgeTurn, dismissFirstTurnNudge, firstTurnNudgeText, readFirstTurnNudge, shouldShowFirstTurnNudge } from "../first-turn-nudge";
+import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
+import { useTurnHint } from "./use-turn-hint";
+import { TurnHintBanner } from "./turn-hint-banner";
+import { endTurn } from "../../domain/phase-navigation";
 
 /** The name the server posts its duel notices under (ygo-socket-server duel/notice.ts DUEL_NOTICE_NAME). */
 const DUEL_NOTICE_NAME = "ℹ️ Duel";
@@ -61,6 +64,8 @@ export function isOwnMovePrompt(result: AssistQueryResult | null | undefined): b
 }
 
 const ERROR_VISIBLE_MS = 6000;
+/** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
+export const AUTO_ADVANCE_MS = 600;
 const NOTICE_VISIBLE_MS = 6000;
 
 /**
@@ -77,6 +82,8 @@ const NOTICE_VISIBLE_MS = 6000;
  */
 export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: YGODuel; isMobileLayout?: boolean }) {
   const [result, setResult] = useState<AssistQueryResult>({ available: false });
+  /** Counts the engine's answers: two windows in a row can look the same (two open ones). */
+  const [resultSeq, setResultSeq] = useState(0);
   // True until the first query answers, so the panel says "Checking…" instead of guessing a reason.
   const [loading, setLoading] = useState(true);
   // The row whose choice is in flight (spinner on it, every row disabled).
@@ -121,6 +128,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   if (!gateRef.current) {
     gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || Date.now() < settleUntilRef.current, (next: AssistQueryResult) => {
       setResult(next);
+      setResultSeq((n) => n + 1);
       setHeld(false);
     });
   }
@@ -301,19 +309,50 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     : null;
   const idleNudge = useIdleFor(nudgeText !== null, `${turnState.turn}|${turnState.phase}|${result.available ? result.pending : "-"}|${optionCount}|${duel.ygo?.duelLog?.logs?.length ?? 0}`);
   // The first-turn nudge (first-turn-nudge.ts): a first-time player's "Your turn: do X", at once, until dismissed.
-  const [firstNudgeOn, setFirstNudgeOn] = useState(() => shouldShowFirstTurnNudge(readFirstTurnNudge()));
-  const firstNudgeText = firstNudgeOn && botDuelRoom && turnState.isPlayerClient && turnState.isLocalTurn && isActive && !held && !prompt
-    ? firstTurnNudgeText({
-        phase: turnState.phase,
+  const busy = pendingKey !== null || held;
+  const hintPhase = turnState.phase;
+  const autoRow = enabled && isActive ? autoAdvanceRow({
+    botDuel: botDuelRoom,
+    isPlayerClient: turnState.isPlayerClient,
+    isLocalTurn: turnState.isLocalTurn,
+    phase: hintPhase,
+    pending: result.available ? result.pending : undefined,
+    hasPrompt: !!prompt,
+    busy: busy || !!duel.commands?.isBusy?.(),
+    sections,
+  }) : null;
+  const chainRespond = isActive && result.available && result.pending === "chain" ? result.respond : null;
+  const hintNow = enabled && isActive && !held && !autoRow && turnState.isPlayerClient && duel.isGameActive !== false
+    ? turnHintFor({
+        phase: hintPhase,
         pending: result.available ? result.pending : undefined,
-        sectionTitles: sections.filter((s) => s.rows.length > 0).map((s) => s.title),
+        isLocalTurn: turnState.isLocalTurn,
+        hasPrompt: !!prompt,
+        nextPhaseLabel: nextPhaseRowNow?.label ?? null,
+        canPass: !!passRowNow,
+        passLabel: passRowNow?.label ?? null,
+        chainLength: chainRespond?.chainLength,
+        playedName: chainRespond
+          ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name)
+          : null,
+        botDuel: botDuelRoom,
       })
     : null;
-  const firstNudgeTurn = firstNudgeText !== null ? turnState.turn : null;
+  // The moment the banner goes away for: the rest of a turn's phase, or one window to pass (each
+  // engine answer is a new one: two open windows in a row can look the same).
+  const hintMoment = `${turnState.turn}|${hintPhase}|${hintNow?.kind ?? "-"}|${hintNow?.action === "pass" ? resultSeq : ""}`;
+  const turnHint = useTurnHint(duel, { enabled, botDuel: botDuelRoom, hint: hintNow, momentKey: hintMoment, turn: turnState.turn });
+  const autoKey = autoRow ? `${turnState.turn}|${hintPhase}|${autoRow.key}` : null;
+  const autoDoneRef = useRef<string | null>(null);
+  const autoActionRef = useRef<() => void>(() => {});
   useEffect(() => {
-    if (firstNudgeTurn === null) return;
-    if (countFirstTurnNudgeTurn() >= FIRST_TURN_NUDGE_MAX_TURNS) setFirstNudgeOn(false);
-  }, [firstNudgeTurn]);
+    if (!autoKey || autoDoneRef.current === autoKey) return;
+    const timer = setTimeout(() => {
+      autoDoneRef.current = autoKey;
+      autoActionRef.current();
+    }, AUTO_ADVANCE_MS);
+    return () => clearTimeout(timer);
+  }, [autoKey]);
   const coachOn = coach.available && coach.enabled;
   const coachKey = coachOn && isActive && !held ? decisionKey(result) : null;
   const coachHints = coachKey !== null ? coachHintsOf(result) : null;
@@ -330,7 +369,6 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
 
   if (!enabled) return null;
 
-  const busy = pendingKey !== null || held;
   const activePending = isActive ? result.pending : null;
   const chainLength = isActive && result.pending === "chain" ? result.respond.chainLength : undefined;
   const respondingTo = isActive && result.pending === "chain" ? chainTopName(duel, result.respond.chain) : undefined;
@@ -357,6 +395,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
 
   const send = (key: string, commandType: string, data: Record<string, unknown>) => {
     if (busy || !duel.assist) return;
+    turnHint.commandSent();
     setPendingKey(key);
     setError(null);
     setHover(null);
@@ -379,6 +418,14 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       });
   };
   const choose = (row: OptionRow) => send(row.key, row.commandType, row.data);
+  autoActionRef.current = () => { if (autoRow && !busy) choose(autoRow); };
+  const hintAction = () => {
+    const hint = turnHint.shown;
+    if (!hint || busy) return;
+    if (hint.action === "next-phase" && nextPhaseRowNow) choose(nextPhaseRowNow);
+    else if (hint.action === "pass" && passRowNow) choose(passRowNow);
+    else if (hint.action === "end-turn") { turnHint.commandSent(); void endTurn(duel); }
+  };
   chooseRowRef.current = (row) => {
     // send() ignores clicks while a move is still playing out: say so instead of doing nothing.
     if (busy) { setNotice("Wait for the current move to finish, then pick again."); return; }
@@ -503,6 +550,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         chainLength={chainLength}
         respondingTo={respondingTo}
         openWindow={chainWindow.open}
+        withTurnHint={!!turnHint.shown}
         busy={busy}
         pendingKey={pendingKey}
         choose={choose}
@@ -517,6 +565,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           answering: !!coachChainTop,
         } : undefined}
       />
+    )}
+    {turnHint.shown && (
+      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={turnHint.dismiss} underDialog={promptAsDialog && chainWindow.dialog} />
     )}
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
       // A zone choice is answered on the board (the zones glow): a slim hint at the top instead of
@@ -594,30 +645,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           {statusText}
         </div>
       )}
-      {firstNudgeText && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="assist-first-turn-nudge"
-          style={{
-            display: "flex", alignItems: "flex-start", gap: 6,
-            fontSize: 12, fontWeight: 600, lineHeight: 1.35, padding: "5px 8px", borderRadius: 4,
-            background: "rgba(96, 165, 250, 0.18)", borderLeft: "3px solid rgb(96, 165, 250)",
-          }}
-        >
-          <span style={{ flex: 1 }}>{firstNudgeText}</span>
-          <button
-            type="button"
-            aria-label="Dismiss this hint"
-            title="Dismiss this hint"
-            onClick={() => { dismissFirstTurnNudge(); setFirstNudgeOn(false); }}
-            style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", padding: 0, lineHeight: 1 }}
-          >
-            ✕
-          </button>
-        </div>
-      )}
-      {idleNudge && nudgeText && (
+      {idleNudge && nudgeText && !turnHint.shown && (
         <div
           role="status"
           aria-live="polite"

@@ -10,6 +10,28 @@ import { ChainStopsControl } from "../../chain-stops-control";
 import { storedChainStops, storeChainStops, type ChainStops } from "../../duel-preferences";
 import { useCoach } from "../../coach-panel";
 import { isEngineDuel } from "../../../../domain/engine-reachable";
+import { readTurnHintsOn, setTurnHints } from "../../use-turn-hint";
+
+/**
+ * "Your turn hints": the line above the hand that says what to press next (ui/turn-hint.ts).
+ * Engine duels only (it reads the rules engine's options): bot duels show it to new players by
+ * default; with another player, or once it retired, switching it on brings it back.
+ */
+function TurnHintsSetting({ duel }: { duel: YGODuel }) {
+  const [on, setOn] = useState(() => readTurnHintsOn(duel, true));
+  return <div className="ygo-flex ygo-mt-3">
+    <input
+      id="ygo-setting-turn-hints"
+      style={{ display: "inline-block", width: "auto" }}
+      type="checkbox"
+      checked={on}
+      onChange={(e) => { const next = e.currentTarget.checked; setTurnHints(duel, next); setOn(next); }}
+    />
+    <label htmlFor="ygo-setting-turn-hints" style={{ display: "inline-block", flexGrow: 1 }} title="A line above your hand that says what to press next, with the button for it">
+      Your turn hints (what to press next)
+    </label>
+  </div>;
+}
 
 /** Duel Coach on / off (bot / solo duels whose host offers it): its tips go to the chat. */
 function CoachSetting({ duel }: { duel: YGODuel }) {
@@ -208,6 +230,8 @@ export function GameSettingsDialog({ duel }: { duel: YGODuel }) {
               Show the opponent's activations
             </label>
           </div>
+
+          {isPlaying && isEngineRoom(duel.ygo?.options) && <TurnHintsSetting duel={duel} />}
 
           {isPlaying && <CoachSetting duel={duel} />}
 

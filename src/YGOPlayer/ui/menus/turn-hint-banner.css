@@ -1,0 +1,124 @@
+/* The "Your turn" hint (turn-hint-banner.tsx): pinned above the hand, centred on desktop, full
+   width (with a gutter) on phones. Above the board and the panel, under dialogs. */
+.ygo-player-core .ygo-turn-hint {
+    position: fixed;
+    left: 50%;
+    /* Where the chain dialog sits (prompt-dialog/style.css): just above the hand. */
+    bottom: clamp(84px, 16vh, 190px);
+    transform: translateX(-50%);
+    z-index: 115;
+    width: min(620px, calc(100vw - 32px));
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 14px;
+    border: 1px solid rgba(96, 165, 250, 0.7);
+    border-left-width: 4px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    font-size: 14px;
+    line-height: 1.35;
+    animation: ygo-turn-hint-in 0.2s ease-out;
+}
+
+.ygo-player-core .ygo-turn-hint-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ygo-player-core .ygo-turn-hint-action {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    background: rgb(59, 130, 246);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.ygo-player-core .ygo-turn-hint-action:hover:not(:disabled) {
+    background: rgb(37, 99, 235);
+}
+
+.ygo-player-core .ygo-turn-hint-action:focus-visible,
+.ygo-player-core .ygo-turn-hint-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.ygo-player-core .ygo-turn-hint-action:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.ygo-player-core .ygo-turn-hint-close {
+    flex: 0 0 auto;
+    min-width: 36px;
+    min-height: 36px;
+    border: none;
+    background: none;
+    color: inherit;
+    opacity: 0.75;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+@keyframes ygo-turn-hint-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ygo-player-core .ygo-turn-hint {
+        animation: none;
+    }
+}
+
+/* Phone layout: the hand sits above the player's plate, about 70% down the screen: the banner
+   goes just above it (over the back row), its button beside the text. Under the chain dialog
+   (is-under-dialog) the hand is covered anyway: it goes to the bottom and the dialog moves up. */
+@media (max-width: 767px),
+(min-width: 768px) and (max-width: 1024px) and (orientation: portrait),
+(max-height: 500px) {
+    .ygo-player-core .ygo-turn-hint {
+        bottom: 30vh;
+        gap: 8px;
+        font-size: 13px;
+        padding: 8px 4px 8px 10px;
+    }
+
+    .ygo-player-core .ygo-turn-hint.is-under-dialog {
+        bottom: clamp(64px, 12vh, 140px);
+    }
+
+    .ygo-player-core .ygo-turn-hint-action {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .ygo-player-core .ygo-turn-hint-close {
+        min-width: 32px;
+    }
+}
+
+/* With the hint up, the chain dialog moves up above it (it would cover the hint's button). */
+.ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.has-turn-hint {
+    bottom: calc(clamp(84px, 16%, 190px) + 84px);
+    max-height: min(64%, calc(100% - 230px));
+}
+
+@media (max-width: 767px),
+(min-width: 768px) and (max-width: 1024px) and (orientation: portrait),
+(max-height: 500px) {
+    .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.has-turn-hint {
+        bottom: calc(clamp(64px, 12%, 140px) + 96px);
+        max-height: min(60%, calc(100% - 250px));
+    }
+}

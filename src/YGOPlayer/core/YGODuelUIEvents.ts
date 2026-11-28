@@ -110,6 +110,8 @@ export interface YGODuelUIEvents {
     "assist-options": (options: AssistQueryResult | null) => void;
     "assist-refresh": (payload?: object) => void;
     "assist-notice": (payload?: { message?: string }) => void;
+    /** The "Your turn" hint banner showed or went away (the first-duel tips wait for it). */
+    "turn-hint": (payload: { showing: boolean }) => void;
     "assist-choice-start": (payload?: { code?: number }) => void;
     "assist-choice-done": (payload?: { error?: unknown; notices?: string[] }) => void;
     /** A card menu picked one of the engine's moves (Master Duel style): the options panel sends it. */

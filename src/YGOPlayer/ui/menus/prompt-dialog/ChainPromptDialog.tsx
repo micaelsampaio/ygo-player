@@ -22,7 +22,7 @@ export interface ChainDialogCoach {
   answering: boolean;
 }
 
-export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger }: {
+export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint }: {
   duel: YGODuel;
   title: string;
   subtitle?: string | null;
@@ -38,6 +38,8 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   coach?: ChainDialogCoach;
   /** An optional trigger ("If …: You can"): shown apart, since triggers go on the chain first. */
   isTrigger?: (row: OptionRow) => boolean;
+  /** The "Your turn" hint is up under it: the dialog sits higher (menus/turn-hint-banner.css). */
+  withTurnHint?: boolean;
 }) {
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const cards = rows.filter((r) => r.commandType !== "Pass");
@@ -94,7 +96,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   const quickThumbs = split ? thumbs.filter((t) => !triggerThumbs.includes(t)) : [];
 
   return (
-    <MdPromptDialog label={question} className="ygo-assist-chain-dialog" resetKey={`${title}|${rows.map((r) => r.key).join(",")}`}>
+    <MdPromptDialog label={question} className={withTurnHint ? "ygo-assist-chain-dialog has-turn-hint" : "ygo-assist-chain-dialog"} resetKey={`${title}|${rows.map((r) => r.key).join(",")}`}>
       <PromptQuestion text={question} sub={subtitle} terms={[respondingTo ? `"${respondingTo}"` : null, context ? `"${context.name}"` : null, ...PROMPT_KEYWORDS, ...cards.map((r) => r.label)]} />
       {split ? (
         <div className="ygo-md-chain-kinds">

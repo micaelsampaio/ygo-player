@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import { isEngineRoom } from "../../../domain/chain-mode";
@@ -13,7 +13,20 @@ import "./style.css";
 
 const stopPointer = (e: React.SyntheticEvent) => e.stopPropagation();
 
-/** Short dismissible walkthrough for this kind of duel, shown until the viewer closes it once. */
+/** True while the "Your turn" hint banner is up: the tips wait until it is gone. */
+function useTurnHintShowing(duel: YGODuel): boolean {
+  const [showing, setShowing] = useState(() => !!duel.turnHintShowing);
+  useEffect(() => {
+    const onHint = (payload: { showing: boolean }) => setShowing(!!payload?.showing);
+    setShowing(!!duel.turnHintShowing);
+    duel.events.on("turn-hint", onHint);
+    return () => duel.events.off("turn-hint", onHint);
+  }, [duel]);
+  return showing;
+}
+
+/** Short dismissible walkthrough for this kind of duel, shown until the viewer closes it once
+ * (and, while the "Your turn" hint banner is up, after it is gone). */
 export function FirstDuelTips({ duel }: { duel: YGODuel }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
@@ -25,13 +38,14 @@ export function FirstDuelTips({ duel }: { duel: YGODuel }) {
     gameMode: duel.config.gameMode,
   }) && !hasDismissedFirstDuelTips(kind));
   const [step, setStep] = useState(0);
+  const hintShowing = useTurnHintShowing(duel);
 
   const close = useCallback(() => {
     dismissFirstDuelTips(kind);
     setOpen(false);
   }, [kind]);
 
-  if (!open) return null;
+  if (!open || hintShowing) return null;
 
   const tip = tips[step];
   const isLast = step === tips.length - 1;
