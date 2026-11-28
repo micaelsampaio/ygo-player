@@ -8,6 +8,8 @@ import { useDuelTurnState } from "../../use-duel-turn-state";
 import { turnStatusText } from "../../duel-status";
 import { LifePointsPopover } from "./LifePointsPopover";
 import { formatLifePoints, playerInitial } from "./hud-format";
+import { useBotThinking } from "../../bot-thinking";
+import { BotThinking } from "./BotThinking";
 
 enum LifePointsState {
     IDLE,
@@ -28,6 +30,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     const playerName = field.player.name;
     const { LP, lifePointsState } = usePlayerLp(duel, player);
     const turnState = useDuelTurnState(duel);
+    const botThinking = useBotThinking(duel);
     const isTurnPlayer = turnState.turnPlayer === player;
     const [gameData] = useState(() => {
         const games = duel.ygo.options.numberOfGames || 1;
@@ -65,6 +68,8 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
 
     if (!visible) return null;
     const isLocalPlayer = playerPOV === 0;
+    // Bot duels: under the bot's plate only (the other side's; ui/bot-thinking.ts).
+    const showBotThinking = !isLocalPlayer && player !== duel.perspective.playerIndex;
 
     return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}`}>
         {gameData.games > 1 && <div className={`ygo-player-hud-game-results ygo-player-${playerPOV}`}>
@@ -129,6 +134,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                     </div>
                 </div>
             </div>
+            {showBotThinking && <BotThinking state={botThinking} />}
         </div>
     </div>
 }
