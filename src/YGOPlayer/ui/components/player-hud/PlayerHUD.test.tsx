@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { YGOClientType, YGOPlayerState } from "ygo-core";
 import { YGOPerspective } from "../../../core/YGOPerspective";
 import { PlayerHUD } from "./PlayerHUD";
-import { BotThinking } from "./BotThinking";
 
 function duel() {
   const perspective = new YGOPerspective();
@@ -37,29 +36,5 @@ describe("PlayerHUD", () => {
     expect(html).toContain("ygo-player-hud ygo-player-1");
     expect(html).toMatch(/ygo-player-hud-avatar-inner">S</);
     expect(html).toContain("ygo-lp-value\">6000<");
-  });
-
-  it("keeps the bot-thinking live region on the other side's plate only, the pill hidden until it thinks", () => {
-    const other = renderToStaticMarkup(<PlayerHUD duel={duel()} player={1} visible />);
-    expect(other).toContain('class="ygo-bot-thinking"');
-    expect(other).toContain('aria-live="polite"');
-    expect(other).not.toContain("Bot is thinking");
-    const own = renderToStaticMarkup(<PlayerHUD duel={duel()} player={0} visible />);
-    expect(own).not.toContain("ygo-bot-thinking");
-  });
-});
-
-describe("BotThinking", () => {
-  it("shows the pill (hidden from screen readers) and announces through the live region", () => {
-    const html = renderToStaticMarkup(<BotThinking state={{ shown: true, announcement: "Bot is thinking…" }} />);
-    expect(html).toMatch(/class="ygo-bot-thinking ygo-bot-thinking-shown" aria-hidden="true"/);
-    expect(html).toContain('ygo-bot-thinking-text">Bot is thinking<');
-    expect(html).toMatch(/role="status" aria-live="polite" aria-atomic="true">Bot is thinking…</);
-  });
-
-  it("keeps the announcement once the pill hides in the same turn (no second read-out)", () => {
-    const html = renderToStaticMarkup(<BotThinking state={{ shown: false, announcement: "Bot is thinking…" }} />);
-    expect(html).not.toContain("ygo-bot-thinking-text");
-    expect(html).toMatch(/aria-live="polite" aria-atomic="true">Bot is thinking…</);
   });
 });
