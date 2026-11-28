@@ -33,20 +33,34 @@ describe("ChainPromptDialog", () => {
     expect(html).toContain("×2");
   });
 
-  it("has Cancel (the pass row) and a disabled Effect Activation until a card is picked", () => {
+  it("has Don't respond (the pass row) as the default, and a disabled Effect Activation until a card is picked", () => {
     const html = render([row(1, 0x02), row(2, 0x02), pass]);
-    expect(html).toMatch(/is-secondary"[^>]*title="Don&#x27;t respond \(Space, or right-click the board\)"|title="Don&#x27;t respond \(Space, or right-click the board\)"[^>]*is-secondary/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*class="ygo-md-prompt-button is-primary"[^>]*>.*Effect Activation/);
+    expect(html).toMatch(/title="Don&#x27;t respond \(Space, or right-click the board\)" class="ygo-md-prompt-button is-primary ygo-md-dont-respond"/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*class="ygo-md-prompt-button is-secondary"[^>]*>.*Effect Activation/);
+    expect(html).not.toContain("Cancel");
   });
 
   it("a single card to chain starts picked: Effect Activation is enabled", () => {
     const html = render([row(1, 0x02), pass]);
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*class="ygo-md-prompt-button is-primary"[^>]*>.*Effect Activation/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*class="ygo-md-prompt-button is-secondary"[^>]*>.*Effect Activation/);
     expect(html).toMatch(/Effect Activation/);
   });
 
-  it("has no Cancel when the chain can't be passed", () => {
-    expect(render([row(1, 0x02)])).not.toContain(">Cancel");
+  it("has no Don't respond when the chain can't be passed", () => {
+    expect(render([row(1, 0x02)])).not.toContain("ygo-md-dont-respond");
+  });
+
+  it("players new to bot duels see the 10 s countdown, said once for screen readers", () => {
+    const html = render([row(1, 0x02), pass], { autoPassSeconds: 10 });
+    expect(html).toContain("Letting it continue in 10 s. Tap anything to take your time.");
+    expect(html).toContain("Don&#x27;t respond (10)");
+    expect(html).toMatch(/role="status" aria-live="polite">If you do nothing, Don&#x27;t respond is picked in 10 seconds\./);
+    expect(html).toContain('style="animation-duration:10s"');
+  });
+
+  it("no countdown for the rest, or when the window can't be passed", () => {
+    expect(render([row(1, 0x02), pass])).not.toContain("Letting it continue");
+    expect(render([row(1, 0x02)], { autoPassSeconds: 10 })).not.toContain("Letting it continue");
   });
 
   it("shows the coach's tips per card, and says when there's nothing to quote", () => {
@@ -70,9 +84,9 @@ describe("ChainPromptDialog", () => {
     expect(render([row(1, 0x02), row(2, 0x02), pass], { isTrigger: () => true })).not.toContain("Triggers go on the chain first");
   });
 
-  it("an open window's pass is Cancel too (one label everywhere)", () => {
+  it("an open window's pass is Don't respond too (one label everywhere)", () => {
     const html = render([row(1, 0x02), pass], { openWindow: true });
-    expect(html).toContain(">Cancel");
+    expect(html).toContain(">Don&#x27;t respond");
     expect(html).not.toContain(">Continue");
   });
 });

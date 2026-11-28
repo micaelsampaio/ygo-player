@@ -27,7 +27,7 @@ import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachR
 import { useCoach } from "./coach-panel";
 import { idleNudgeText, useIdleFor } from "../idle-nudge";
 import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
-import { useTurnHint } from "./use-turn-hint";
+import { readNewToBotDuels, useTurnHint } from "./use-turn-hint";
 import { TurnHintBanner } from "./turn-hint-banner";
 import { endTurn } from "../../domain/phase-navigation";
 
@@ -66,6 +66,8 @@ export function isOwnMovePrompt(result: AssistQueryResult | null | undefined): b
 const ERROR_VISIBLE_MS = 6000;
 /** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
 export const AUTO_ADVANCE_MS = 600;
+/** The bot duel chain window's countdown for players new to bot duels, in seconds. */
+export const AUTO_PASS_SECONDS = 10;
 const NOTICE_VISIBLE_MS = 6000;
 
 /**
@@ -341,6 +343,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   // The moment the banner goes away for: the rest of a turn's phase, or one window to pass (each
   // engine answer is a new one: two open windows in a row can look the same).
   const hintMoment = `${turnState.turn}|${hintPhase}|${hintNow?.kind ?? "-"}|${hintNow?.action === "pass" ? resultSeq : ""}`;
+  // Guests and players new to bot duels: the bot duel's chain dialog answers Don't respond after 10 s.
+  const [newToBotDuels] = useState(() => readNewToBotDuels(duel));
   const turnHint = useTurnHint(duel, { enabled, botDuel: botDuelRoom, hint: hintNow, momentKey: hintMoment, turn: turnState.turn });
   const autoKey = autoRow ? `${turnState.turn}|${hintPhase}|${autoRow.key}` : null;
   const autoDoneRef = useRef<string | null>(null);
@@ -551,6 +555,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         respondingTo={respondingTo}
         openWindow={chainWindow.open}
         withTurnHint={!!turnHint.shown}
+        autoPassSeconds={newToBotDuels ? AUTO_PASS_SECONDS : undefined}
         busy={busy}
         pendingKey={pendingKey}
         choose={choose}

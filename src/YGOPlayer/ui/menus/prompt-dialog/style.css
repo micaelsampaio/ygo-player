@@ -579,3 +579,70 @@
   color: #fcd34d;
 }
 .ygo-player-core .ygo-md-coach-tips-source { font-size: 11px; opacity: 0.6; }
+
+/* The chain dialog's default answer, Don't respond: filled, so it reads as the one to press. */
+.ygo-player-core .ygo-md-prompt-button.ygo-md-dont-respond:not(:disabled) {
+  --btn-text: #0b1404;
+}
+
+.ygo-player-core .ygo-md-prompt-button.ygo-md-dont-respond:not(:disabled)::after {
+  background: linear-gradient(180deg, #d8ff5c, #a9d92a);
+}
+
+.ygo-player-core .ygo-md-prompt-button.ygo-md-dont-respond:not(:disabled) .ygo-md-prompt-kbd {
+  border-color: rgba(11, 20, 4, 0.5);
+  color: #0b1404;
+}
+
+/* Phones (touch): no Space key, and the label needs the room for its countdown. */
+@media (max-width: 767px), (pointer: coarse) {
+  .ygo-player-core .ygo-md-dont-respond .ygo-md-prompt-kbd {
+    display: none;
+  }
+}
+
+/* Players new to bot duels: "Letting it continue in 8 s…" and a bar that drains over the 10 s. */
+.ygo-player-core .ygo-md-autopass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 16px 10px;
+  font-size: 13px;
+  color: #c9d6ef;
+  text-align: center;
+}
+
+.ygo-player-core .ygo-md-autopass-bar {
+  display: block;
+  width: min(260px, 80%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--md-lime);
+  transform-origin: left center;
+  animation: ygo-md-autopass-drain linear forwards;
+}
+
+@keyframes ygo-md-autopass-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Reduced motion: no draining bar, the seconds still count down in the text and on the button. */
+@media (prefers-reduced-motion: reduce) {
+  .ygo-player-core .ygo-md-autopass-bar {
+    display: none;
+  }
+}
+
+.ygo-player-core .ygo-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

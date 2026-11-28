@@ -1,8 +1,9 @@
 /**
  * The chain window as Master Duel asks it: 'The effect of "X" is activated.
  * Chain another card or effect?', the cards that can be chained as
- * thumbnails grouped by location, and Cancel (don't respond; also Space or a right-click on the board) /
- * Effect Activation. A card is picked first (it glows), then activated;
+ * thumbnails grouped by location, and Don't respond (the default: also Space or a right-click on
+ * the board) / Effect Activation. Players new to bot duels get a 10 s countdown that then answers
+ * Don't respond (auto-pass-countdown.ts). A card is picked first (it glows), then activated;
  * clicking the picked card again, or double-clicking one, activates it at once.
  * With a single card to chain it starts picked: Effect Activation is one click.
  */
@@ -13,6 +14,10 @@ import type { OptionRow } from "../../assist-sections";
 import { isShareTag, SHARE_SOURCE } from "../../../domain/coach";
 import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } from "./prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
+import { countdownAnnouncement, countdownText, useAutoPassCountdown } from "./auto-pass-countdown";
+
+/** The pass button's label, in every chain dialog (it was Cancel). */
+export const DONT_RESPOND_LABEL = "Don't respond";
 
 /** The Duel Coach in the dialog: its tags per card, and a note on the card being answered. */
 export interface ChainDialogCoach {
@@ -22,7 +27,7 @@ export interface ChainDialogCoach {
   answering: boolean;
 }
 
-export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint }: {
+export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint, autoPassSeconds }: {
   duel: YGODuel;
   title: string;
   subtitle?: string | null;
@@ -40,6 +45,8 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   isTrigger?: (row: OptionRow) => boolean;
   /** The "Your turn" hint is up under it: the dialog sits higher (menus/turn-hint-banner.css). */
   withTurnHint?: boolean;
+  /** Players new to bot duels: Don't respond is answered after this many seconds untouched. */
+  autoPassSeconds?: number;
 }) {
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const cards = rows.filter((r) => r.commandType !== "Pass");
@@ -83,6 +90,14 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     canvas.addEventListener("contextmenu", onContextMenu);
     return () => canvas.removeEventListener("contextmenu", onContextMenu);
   }, [canvas, duel]);
+  const resetKey = `${title}|${rows.map((r) => r.key).join(",")}`;
+  const countdown = useAutoPassCountdown({
+    seconds: passRow ? autoPassSeconds : null,
+    resetKey,
+    paused: busy,
+    onDone: () => cancelRef.current?.(),
+  });
+  const counting = !!countdown && !countdown.stopped && !countdown.fired;
   const rowOf = new Map(cards.map((r) => [r.key, r]));
   const byLocation = (list: ThumbView[]) => groupByLocation(list, (t) => {
     const loc = rowOf.get(t.key)?.data.loc;
@@ -96,7 +111,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   const quickThumbs = split ? thumbs.filter((t) => !triggerThumbs.includes(t)) : [];
 
   return (
-    <MdPromptDialog label={question} className={withTurnHint ? "ygo-assist-chain-dialog has-turn-hint" : "ygo-assist-chain-dialog"} resetKey={`${title}|${rows.map((r) => r.key).join(",")}`}>
+    <MdPromptDialog label={question} className={withTurnHint ? "ygo-assist-chain-dialog has-turn-hint" : "ygo-assist-chain-dialog"} resetKey={resetKey}>
       <PromptQuestion text={question} sub={subtitle} terms={[respondingTo ? `"${respondingTo}"` : null, context ? `"${context.name}"` : null, ...PROMPT_KEYWORDS, ...cards.map((r) => r.label)]} />
       {split ? (
         <div className="ygo-md-chain-kinds">
@@ -121,14 +136,25 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
           ))}
         </div>
       )}
+      {countdown && autoPassSeconds && (
+        <>
+          {counting && (
+            <div className="ygo-md-autopass" aria-hidden="true">
+              <span>{countdownText(countdown.remaining)}</span>
+              <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s` }} />
+            </div>
+          )}
+          <span className="ygo-visually-hidden" role="status" aria-live="polite">{countdownAnnouncement(countdown, autoPassSeconds)}</span>
+        </>
+      )}
       <MdFooter>
         {passRow && (
-          <MdButton variant="secondary" disabled={busy} busy={pendingKey === passRow.key} onClick={() => choose(passRow)} title={`${passRow.label} (Space, or right-click the board)`}>
-            Cancel
+          <MdButton variant="primary" className="ygo-md-dont-respond" disabled={busy} busy={pendingKey === passRow.key} onClick={() => choose(passRow)} title={`${DONT_RESPOND_LABEL} (Space, or right-click the board)`}>
+            {DONT_RESPOND_LABEL}{counting ? ` (${countdown.remaining})` : ""}
             <kbd className="ygo-md-prompt-kbd" title="Press Space">Space</kbd>
           </MdButton>
         )}
-        <MdButton variant="primary" disabled={busy || !picked} busy={!!picked && pendingKey === picked.key} onClick={() => picked && choose(picked)}>
+        <MdButton variant="secondary" disabled={busy || !picked} busy={!!picked && pendingKey === picked.key} onClick={() => picked && choose(picked)}>
           Effect Activation
         </MdButton>
       </MdFooter>
