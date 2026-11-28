@@ -53,6 +53,9 @@ export interface YGOPlayerComponent extends HTMLElement {
     ...args: Parameters<YGOPlayerComponentEvents[K]>
   ): void
 
+  /** The duel board's card images finished loading (YGOAssets.imagesLoaded); null before a duel started. */
+  imagesLoaded(): boolean | null
+
   destroy(): void
 }
 
@@ -195,6 +198,10 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
     ...args: Parameters<YGOPlayerComponentEvents[K]>
   ): void {
     this.events.dispatch(event, ...args);
+  }
+
+  imagesLoaded(): boolean | null {
+    return this.duel ? this.duel.assets.imagesLoaded() : null;
   }
 
   destroy() {

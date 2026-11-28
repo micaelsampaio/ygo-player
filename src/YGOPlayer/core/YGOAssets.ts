@@ -16,6 +16,8 @@ export class YGOAssets {
     private images: Map<string, HTMLImageElement>;
     private poolObjects: Map<string, PoolObjects>;
     public models: Map<string, GLTF>;
+    /** Textures that finished loading (a counter: the board's card images, particles). */
+    private texturesLoadedCount = 0;
 
     constructor(duel: YGODuel) {
         this.duel = duel;
@@ -24,6 +26,20 @@ export class YGOAssets {
         this.textureWaiters = new Map();
         this.images = new Map<string, HTMLImageElement>();
         this.poolObjects = new Map();
+    }
+
+    /** Textures requested and still loading. */
+    get texturesPending(): number {
+        return this.textureWaiters.size;
+    }
+
+    /**
+     * The board's images have finished loading: at least one texture loaded and none still on its
+     * way (a failed one counts as done). The duel page reports it when a bot duel is left
+     * (ygo101-web bot-leave.ts), to tell a player who left before the board showed up.
+     */
+    imagesLoaded(): boolean {
+        return this.texturesLoadedCount > 0 && this.textureWaiters.size === 0;
     }
 
     async loadTextures(urls: string[]) {
@@ -83,6 +99,7 @@ export class YGOAssets {
         let failed = false;
         this.textureWaiters.set(url, waiters);
         const texture = this.duel.core.textureLoader.load(url, (data) => {
+            this.texturesLoadedCount++;
             this.textureWaiters.delete(url);
             waiters.forEach(waiter => waiter.resolve(data));
         }, undefined, (error) => {

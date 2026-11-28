@@ -75,4 +75,22 @@ describe("YGOAssets texture cache", () => {
     expect(retry).not.toBe(first);
     expect(loader.load).toHaveBeenCalledTimes(2);
   });
+
+  it("says the images finished loading once none is on its way", () => {
+    const { assets, loader } = makeAssets();
+    expect(assets.imagesLoaded()).toBe(false); // nothing loaded yet
+
+    assets.getTexture("a.jpg");
+    assets.getTexture("b.jpg");
+    expect(assets.texturesPending).toBe(2);
+    loader.pending[0].onLoad(loader.pending[0].texture);
+    expect(assets.imagesLoaded()).toBe(false);
+
+    loader.pending[1].onError(new Error("404")); // a failed image is done too
+    expect(assets.texturesPending).toBe(0);
+    expect(assets.imagesLoaded()).toBe(true);
+
+    assets.getTexture("c.jpg"); // a new card drawn: loading again
+    expect(assets.imagesLoaded()).toBe(false);
+  });
 });
