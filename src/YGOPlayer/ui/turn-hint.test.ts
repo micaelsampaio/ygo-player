@@ -77,6 +77,10 @@ describe("publicChainTopName", () => {
   it("names the top link once the log shows its activation", () => {
     expect(publicChainTopName([{ code: 2 }, { code: 1 }], [{ type: "Activate", id: 2 }, { type: "Activate", id: 1 }], nameOf)).toBe("Mulcharmy Purulia");
   });
+  it("names the top link that is on the board's chain, before its log arrives", () => {
+    expect(publicChainTopName([{ code: 1 }], [], nameOf, [{ id: 1 }])).toBe("Mulcharmy Purulia");
+    expect(publicChainTopName([{ code: 1 }], [], nameOf, [{ id: 2 }])).toBeNull();
+  });
   it("names nothing hidden: code 0, no activation in the log, an unknown card, no chain", () => {
     expect(publicChainTopName([{ code: 0 }], [{ type: "Activate", id: 0 }], nameOf)).toBeNull();
     expect(publicChainTopName([{ code: 1 }], [{ type: "Set ST", id: 1 }], nameOf)).toBeNull();

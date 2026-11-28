@@ -335,7 +335,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         passLabel: passRowNow?.label ?? null,
         chainLength: chainRespond?.chainLength,
         playedName: chainRespond
-          ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name)
+          ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name, duel.ygo?.state?.chain ?? [])
           : null,
         botDuel: botDuelRoom,
       })

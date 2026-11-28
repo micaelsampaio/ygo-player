@@ -84,18 +84,19 @@ export function turnHintFor(i: TurnHintInput): TurnHint | null {
 }
 
 /**
- * The name of the card on top of the chain, only if it is public: a face-up activation the duel
- * log shows (an Activate of that code). A hidden code (0), a card the log never named, or a name
- * the client doesn't know: null, and the banner names nothing.
+ * The name of the card on top of the chain, only if it is public: its activation is on the board
+ * (a link of the board's chain) or in the duel log (an Activate of that code). A hidden code (0),
+ * a card neither shows, or a name the client doesn't know: null, and the banner names nothing.
  */
 export function publicChainTopName(
   chain: ReadonlyArray<{ code?: number }> | undefined,
   logs: ReadonlyArray<{ type?: string; id?: number }>,
   nameOf: (code: number) => string | undefined,
+  boardChain: ReadonlyArray<{ id?: number }> = [],
 ): string | null {
   const code = chain?.[chain.length - 1]?.code;
   if (!code || code <= 0) return null;
-  const shown = logs.some((l) => l?.type === "Activate" && l.id === code);
+  const shown = boardChain.some((l) => l?.id === code) || logs.some((l) => l?.type === "Activate" && l.id === code);
   if (!shown) return null;
   return nameOf(code) ?? null;
 }
