@@ -71,6 +71,14 @@ describe("assistErrorMessage", () => {
     expect(assistErrorMessage("rate limit")).toMatch(/Too many choices/);
     expect(assistErrorMessage(undefined)).toMatch(/rejected/);
   });
+
+  it("the server's own sentences (an illegal or free-form attack refused) show as they are; a timed-out choice says so", () => {
+    const freeForm = "In Assisted Mode the rules engine runs attacks. To attack freely, turn on Manual attacks in the settings.";
+    expect(assistErrorMessage({ success: false, error: freeForm })).toBe(freeForm);
+    expect(assistErrorMessage({ success: false, error: "That monster can't attack right now." })).toBe("That monster can't attack right now.");
+    expect(assistErrorMessage({ error: "no answer" })).toMatch(/didn't answer in time/);
+    expect(assistErrorMessage({ success: false, error: "stale options" })).toMatch(/pick again/);
+  });
 });
 
 describe("canSurrender", () => {

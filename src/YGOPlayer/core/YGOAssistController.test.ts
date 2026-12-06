@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { YGOAssistController } from "./YGOAssistController";
+import { ASSIST_CHOICE_TIMEOUT_MS, ASSIST_NO_ANSWER, ASSIST_QUERY_TIMEOUT_MS, YGOAssistController } from "./YGOAssistController";
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -172,5 +172,38 @@ describe("YGOAssistController", () => {
       await expect(s.controller.choose({ commandType: "Normal Summon", data: {} })).rejects.toThrow("stale");
       expect(s.controller.dropIntent).toBeNull();
     });
+  });
+
+  it("a choice the server never answers (lost ack, a starved browser) rejects after the timeout, so the panel is never busy for good", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      s.host.assist.choose = vi.fn(() => new Promise(() => {}));
+      const done = s.controller.choose({ commandType: "Attack", data: { attackingId: 1 } }).catch((e) => e);
+      await vi.advanceTimersByTimeAsync(ASSIST_CHOICE_TIMEOUT_MS - 1);
+      let settled = false;
+      void done.then(() => { settled = true; });
+      await Promise.resolve();
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await done).toEqual({ error: ASSIST_NO_ANSWER });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a query the server never answers rejects after the timeout and frees the in-flight count (the polls ask again)", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      const q = s.controller.query().catch((e) => e);
+      expect(s.controller.inFlight).toBe(1);
+      await vi.advanceTimersByTimeAsync(ASSIST_QUERY_TIMEOUT_MS);
+      expect(await q).toEqual({ error: ASSIST_NO_ANSWER });
+      expect(s.controller.inFlight).toBe(0);
+      expect(s.published()).toEqual([null]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

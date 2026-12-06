@@ -35,7 +35,8 @@ export function assistUnavailableReason({ loading, gameActive, isLocalTurn, hasP
 }
 
 const ASSIST_ERRORS: Record<string, string> = {
-  "stale options": "That option is no longer available. The list has been refreshed.",
+  "stale options": "That option is no longer available. The list has been refreshed: pick again from it.",
+  "no answer": "The server didn't answer in time. The options have been asked for again: check the board before you pick.",
   "busy": "Still processing your last choice. Try again in a moment.",
   "rate limit": "Too many choices at once. Try again in a moment.",
   "no active duel": "The duel is no longer active.",
@@ -48,7 +49,10 @@ export function assistErrorMessage(err: unknown): string {
   const rejected = typeof err === "object" && err !== null ? err as { error?: unknown; message?: unknown } : null;
   const raw = typeof err === "string" ? err : rejected?.error ?? rejected?.message;
   if (typeof raw !== "string" || !raw) return "That choice was rejected. The list has been refreshed.";
-  return ASSIST_ERRORS[raw] ?? `That choice was rejected (${raw}).`;
+  if (ASSIST_ERRORS[raw]) return ASSIST_ERRORS[raw];
+  // The server's own sentences (an illegal attack, a free-form attack refused) say why already.
+  if (/[.!?]$/.test(raw.trim()) && /\s/.test(raw.trim())) return raw.trim();
+  return `That choice was rejected (${raw}).`;
 }
 
 /** Only a seated player in a live duel can surrender — not spectators/judges

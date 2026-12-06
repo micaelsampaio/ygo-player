@@ -10,7 +10,7 @@ import type { CardRefData } from "./assist-prompt";
 import type { AssistQueryResult } from "./assist-query";
 import { findAssistOption, zoneToLocation } from "./assist-routing";
 
-export const ATTACK_NOT_NOW_NOTICE = "That monster can't attack right now.";
+export const ATTACK_NOT_NOW_NOTICE = "That monster can't attack right now. The monsters that can are under Attack in the options panel.";
 export const ATTACK_NOT_IN_BATTLE_NOTICE = "Attacks are only declared in your Battle Phase.";
 export const ATTACK_BAD_TARGET_NOTICE = "That isn't a monster this one can attack.";
 export const ATTACK_NOT_DIRECT_NOTICE = "It can't attack directly: your opponent controls a monster.";

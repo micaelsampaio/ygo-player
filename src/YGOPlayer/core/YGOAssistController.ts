@@ -16,6 +16,22 @@ function choiceResult(res: unknown): AssistChoiceResult {
   return Array.isArray(notices) ? { notices: notices.filter((n): n is string => typeof n === "string") } : {};
 }
 
+/**
+ * How long an assisted query / choice may wait for the server's answer. A lost or very late ack
+ * (a reconnect, a browser starved by a loaded machine) must never leave the panel busy for good:
+ * every later click would be ignored and the options never asked again.
+ */
+export const ASSIST_QUERY_TIMEOUT_MS = 10_000;
+export const ASSIST_CHOICE_TIMEOUT_MS = 15_000;
+/** The error a timed-out query / choice rejects with (duel-status.ts words it). */
+export const ASSIST_NO_ANSWER = "no answer";
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ error: ASSIST_NO_ANSWER }), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export type AssistOptionsListener = (options: AssistQueryResult | null) => void;
 
 /** What the controller needs from the duel (YGODuel satisfies it). */
@@ -77,7 +93,7 @@ export class YGOAssistController {
       let res: AssistQueryResult;
       try {
         // The engine's options as the judge reports them (ygo-socket-server duel:assist:query).
-        res = (await assist.query()) as AssistQueryResult;
+        res = (await withTimeout(assist.query(), ASSIST_QUERY_TIMEOUT_MS)) as AssistQueryResult;
       } catch (error) {
         if (this.requestId === requestId) this.publish(null);
         throw error;
@@ -101,7 +117,7 @@ export class YGOAssistController {
   choose(action: AssistAction): Promise<AssistChoiceResult> {
     if (!this.host.assist) return Promise.reject(new Error("Assisted Mode is not available"));
     this.choosing++;
-    return this.host.assist.choose(action).then(choiceResult, (error: unknown) => {
+    return withTimeout(this.host.assist.choose(action), ASSIST_CHOICE_TIMEOUT_MS).then(choiceResult, (error: unknown) => {
       // The move was refused: nothing of it follows for the drop to answer.
       this.dropIntent = null;
       throw error;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { assistFeedback } from "./assist-feedback";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistChooseRowEvent } from "../../core/YGODuelUIEvents";
 import { YGOClientType } from "ygo-core";
@@ -383,6 +384,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   // In the Master Duel style the question has its own dialog, so the panel can fold even then.
   const mustOpen = mustStayOpen(decision) && !isMasterDuelStyle(duel);
   const collapsed = placement.collapsed && !mustOpen;
+  const feedback = assistFeedback({ pendingKey, error, collapsed });
   // The server says whether this is a bot duel (older servers: the duel's own option).
   const botDuel = !!(result as { botDuel?: boolean }).botDuel || !!(duel.ygo?.options as { botDuel?: unknown } | undefined)?.botDuel;
   // Not once answered or superseded (busy: a choice in flight, or the next answer held for the
@@ -687,7 +689,13 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           {notice}
         </div>
       )}
-      {error && !collapsed && (
+      {feedback.working && (
+        <div role="status" aria-live="polite" aria-busy="true" style={{ fontSize: 12, lineHeight: 1.35, padding: "5px 8px", borderRadius: 4, background: "rgba(96, 165, 250, 0.16)", borderLeft: "3px solid rgb(96, 165, 250)", display: "flex", alignItems: "center", gap: 6 }}>
+          <span className="ygo-inline-spinner" aria-hidden="true" />
+          {feedback.working}
+        </div>
+      )}
+      {feedback.error && (
         <div
           role="alert"
           style={{
@@ -695,7 +703,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
             background: "rgba(220, 38, 38, 0.18)", borderLeft: "3px solid rgb(239, 68, 68)", color: "#fecaca",
           }}
         >
-          {error}
+          {feedback.error}
         </div>
       )}
       {prompt && !promptAsDialog && (
