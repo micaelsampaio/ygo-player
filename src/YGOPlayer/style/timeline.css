@@ -125,3 +125,18 @@
 .ygo-player-core .timeline:hover {
     height: 30px;
 }
+/* Live duels (bot, Assisted Mode, PvP): a quiet progress line, not the replay
+   timeline. No red, no rows, no hover growth, no clicks (timeline.tsx). */
+.ygo-player-core .timeline.timeline-live,
+.ygo-player-core .timeline.timeline-live:hover {
+    height: 3px;
+    background: var(--ygo-float-button-bg-color);
+    pointer-events: none;
+}
+
+.ygo-player-core .timeline.timeline-live .timeline-live-fill {
+    flex-grow: 0;
+    height: 100%;
+    background: var(--ygo-text-color);
+    opacity: 0.25;
+}

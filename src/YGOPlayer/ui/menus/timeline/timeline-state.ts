@@ -1,3 +1,4 @@
+import { YGOCommandScope } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import type { TimelineCommandClass, TimelineCommandProps } from "./types";
 
@@ -37,4 +38,41 @@ export function sameTimelineRow(prev: TimelineCommandProps, next: TimelineComman
     && prev.index === next.index
     && prev.duel === next.duel
     && prev.onCommandClick === next.onCommandClick;
+}
+
+/** What isLiveDuel needs from a duel (a YGODuel satisfies it). */
+export interface TimelineModeDuel {
+  config?: { gameMode?: string } | null;
+  ygo?: { options?: unknown } | null;
+}
+
+/**
+ * A live duel: a bot duel, an Assisted Mode duel or a PvP duel (the server
+ * hides information in every matchmaking room). There the timeline is only a
+ * neutral, non-clickable progress line: a jump in it is an undo (a bot room
+ * rebuilds its rules engine to a checkpoint, socket-server botUndo.ts), and red
+ * past commands looked like an error bar. Replays, solo duels and
+ * collaborative (combo) rooms keep the full clickable timeline.
+ */
+export function isLiveDuel(duel: TimelineModeDuel | null | undefined): boolean {
+  if (!duel || duel.config?.gameMode === "REPLAY") return false;
+  const o = duel.ygo?.options as {
+    assistedMode?: unknown; botDuel?: unknown; hiddenInfo?: unknown; hiddenInfoClient?: unknown;
+  } | null | undefined;
+  return !!(o?.assistedMode || o?.botDuel || o?.hiddenInfo || o?.hiddenInfoClient);
+}
+
+/** The share (0..1) of the game commands up to and including the current one. */
+export function timelineProgress(commands: {
+  index: number;
+  map<T>(fn: (command: { scope?: unknown }, index: number) => T): T[];
+}): number {
+  let total = 0;
+  let done = 0;
+  commands.map((command, i) => {
+    if (command.scope !== YGOCommandScope.GAME) return;
+    total++;
+    if (i <= commands.index) done++;
+  });
+  return total ? done / total : 0;
 }

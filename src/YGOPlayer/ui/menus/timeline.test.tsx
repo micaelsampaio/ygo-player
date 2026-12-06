@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { YGOCommandScope, type Command } from "ygo-core";
 import { EventBus } from "../../scripts/event-bus";
 import type { YGODuelUIEvents } from "../../core/YGODuelUIEvents";
 import type { YGODuel } from "../../core/YGODuel";
 import { TimeLine } from "./timeline";
-import { getCommandClass, sameTimelineRow, subscribeTimeline, timelineSnapshot } from "./timeline/timeline-state";
+import { getCommandClass, isLiveDuel, sameTimelineRow, subscribeTimeline, timelineProgress, timelineSnapshot } from "./timeline/timeline-state";
 import { DefaultTimelineCommand } from "./timeline/commands/default-command";
 import type { TimelineCommandProps } from "./timeline/types";
 
 const command = (commandId: number, type = "Move Card"): Command =>
   ({ commandId, type, scope: YGOCommandScope.GAME, data: {} }) as unknown as Command;
 
-function fakeDuel(count: number, index: number) {
+function fakeDuel(count: number, index: number, options: Record<string, unknown> = {}, gameMode: "EDITOR" | "REPLAY" = "EDITOR") {
   const list = Array.from({ length: count }, (_, i) => command(i + 1));
   const commands = {
     index,
@@ -23,7 +25,8 @@ function fakeDuel(count: number, index: number) {
   const getCardData = vi.fn(() => null);
   const duel = {
     events: new EventBus<YGODuelUIEvents>(),
-    ygo: { commands, state: { getCardData }, options: {}, duelLog: { logs: [] } },
+    config: { gameMode },
+    ygo: { commands, state: { getCardData }, options, duelLog: { logs: [] } },
     serverActions: { controls: { goToCommand: vi.fn() } },
   };
   return { duel: duel as unknown as YGODuel, list, commands, getCardData };
@@ -89,5 +92,58 @@ describe("timeline subscription", () => {
     expect(html.match(/class="command (\w+)"/g)).toEqual([
       'class="command prev"', 'class="command current"', 'class="command next"',
     ]);
+  });
+});
+
+describe("timeline in live duels", () => {
+  const LIVE: Record<string, Record<string, unknown>> = {
+    bot: { botDuel: true, roomId: "r" },
+    assisted: { assistedMode: true, roomId: "r" },
+    "assisted bot": { botDuel: true, assistedMode: true, roomId: "r" },
+    pvp: { hiddenInfo: true, roomId: "r" },
+    "pvp viewer": { hiddenInfoClient: true, roomId: "r" },
+  };
+
+  for (const [name, options] of Object.entries(LIVE)) {
+    it(`${name}: a neutral line with no rows and no click handler`, () => {
+      const { duel } = fakeDuel(5, 4, options);
+      expect(isLiveDuel(duel)).toBe(true);
+      const html = renderToStaticMarkup(<TimeLine duel={duel} />);
+      expect(html).toContain('class="timeline timeline-live"');
+      expect(html).toContain('aria-hidden="true"');
+      expect(html).not.toContain("<button");
+      expect(html).not.toMatch(/class="command /);
+      expect(html).toContain("width:100.00%");
+    });
+  }
+
+  it("a live line takes no pointer events (no click, no hover jump)", () => {
+    const css = readFileSync(resolve(__dirname, "../../style/timeline.css"), "utf8");
+    const rule = css.slice(css.indexOf(".timeline.timeline-live,"));
+    expect(rule.slice(0, rule.indexOf("}"))).toMatch(/pointer-events:\s*none/);
+    expect(rule.slice(0, rule.indexOf("}"))).not.toMatch(/red/);
+  });
+
+  it("the line shows how far the current command is (after an undo)", () => {
+    const { commands } = fakeDuel(4, 1, LIVE.bot);
+    expect(timelineProgress(commands)).toBe(0.5);
+  });
+
+  it("replays keep the clickable timeline, bot rooms included", () => {
+    const { duel } = fakeDuel(3, 1, LIVE["assisted bot"], "REPLAY");
+    expect(isLiveDuel(duel)).toBe(false);
+    const html = renderToStaticMarkup(<TimeLine duel={duel} />);
+    expect(html).not.toContain("timeline-live");
+    expect(html.match(/class="command (\w+)"/g)).toEqual([
+      'class="command prev"', 'class="command current"', 'class="command next"',
+    ]);
+  });
+
+  it("solo and collaborative (combo) rooms keep the clickable timeline", () => {
+    for (const options of [{ solo: true, roomId: "r" }, { roomId: "r" }, {}]) {
+      const { duel } = fakeDuel(2, 0, options);
+      expect(isLiveDuel(duel)).toBe(false);
+      expect(renderToStaticMarkup(<TimeLine duel={duel} />)).toContain('class="command current"');
+    }
   });
 });
