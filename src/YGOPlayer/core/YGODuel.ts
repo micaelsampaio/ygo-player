@@ -30,6 +30,7 @@ import { YGOGameFieldStatsComponent } from "../game/YGOGameFieldStatsComponent";
 import { YGOSoundController } from "./YGOSoundController";
 import { bindBattleSfx } from "./sfx/battle-sfx-hooks";
 import { animationsReducedBySetting, setReducedAnimations } from "../duel-events/utils/battle-fx";
+import { animationsReduced, isSlimMode, shouldDrawFrame } from "./slim-mode";
 import { YGOPlayerSettingsAdapter } from "./YGOPlayerSettings";
 import { fieldTheme } from "./field-themes";
 import { recolorModel } from "./field-theme-scene";
@@ -378,9 +379,11 @@ export class YGODuel {
     this.settings.events.on("onGameVolumeChange", (_, value) => this.soundController.setLayerVolume("GAME", value));
     this.settings.events.on("onMusicVolumeChange", (_, value) => this.soundController.setLayerVolume("GAME_MUSIC", value));
     this.settings.events.on("onGameSpeedChange", (_, value) => this.core.setTimeScale(value));
-    const reduceSetting = () => !!this.settings.getConfigFromPath?.("reduceAnimations");
+    const reduceSetting = () => animationsReduced(this.settings);
     setReducedAnimations(reduceSetting());
+    this.applySlimMode();
     this.settings.events.on("onSettingsChanged", () => {
+      this.applySlimMode();
       const reduce = reduceSetting();
       if (reduce !== animationsReducedBySetting()) {
         setReducedAnimations(reduce);
@@ -549,7 +552,24 @@ export class YGODuel {
     this.events.dispatch("render-ui");
   }
 
+  /** Slim mode (core/slim-mode.ts) from the settings: the renderer's shadow pass and post-fx, the light's shadows. */
+  private applySlimMode() {
+    const slim = isSlimMode(this.settings);
+    this.slim = slim;
+    if (!this.core?.setSlim || this.core.isSlim() === slim) return;
+    this.core.setSlim(slim);
+    const light = this.duelScene?.mainLight;
+    if (light) light.castShadow = !slim;
+  }
+
+  /** Slim mode is on (fewer frames drawn). */
+  private slim = false;
+  private lastFrameAt = 0;
+
   public update() {
+    const now = performance.now();
+    if (!shouldDrawFrame(this.slim, now, this.lastFrameAt)) return;
+    this.lastFrameAt = now;
     this.core.render();
     this.deltaTime = this.core.deltaTime;
 

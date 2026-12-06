@@ -35,3 +35,16 @@ Run web app to test the web component:
 cd __tests__
 yarn dev
 ```
+## Duel settings: Slim mode
+
+Slim mode (duel settings, off by default) is for slow computers and busy browsers. It is one
+setting, `slimMode` in the player settings (`localStorage` key `ygo_player_settings`), and
+`src/YGOPlayer/core/slim-mode.ts` holds everything it changes:
+
+- the 3D field draws at most 30 frames a second instead of every display frame (the render
+  loop was the biggest main-thread cost in a profiled bot duel: about 750 WebGL draw calls a
+  frame at 60 fps, even on a still board);
+- no shadow pass and no bloom/vignette post-processing;
+- the "Reduce animations" effects, and no command timeline bar (root class `ygo-slim`).
+
+Rules, duel state and input handling do not change. With it off, nothing changes.

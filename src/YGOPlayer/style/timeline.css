@@ -140,3 +140,8 @@
     background: var(--ygo-text-color);
     opacity: 0.25;
 }
+
+/* Slim mode (core/slim-mode.ts): no timeline bar at all. */
+.ygo-player-core.ygo-slim .timeline {
+    display: none;
+}

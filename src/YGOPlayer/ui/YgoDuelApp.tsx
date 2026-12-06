@@ -4,19 +4,25 @@ import { YGOUiController } from "./YGOUiController";
 import { YGOConfig } from "../core/YGOConfig";
 import { useDeviceResolutionInfo } from "../scripts/use-device-resolution-info";
 import { YGOClient } from "ygo-core";
+import { animationsReduced, isSlimMode } from "../core/slim-mode";
+import { rootClassName } from "./root-class";
 
-/** The "Reduce animations" setting, kept in sync for the root class that stops CSS animations. */
-function useReduceAnimations(duel: YGODuel | undefined): boolean {
-    const [reduce, setReduce] = useState(false);
+/** The "Reduce animations" and "Slim mode" settings, kept in sync for the root classes (CSS animations stop; slim hides the timeline). */
+function useMotionSettings(duel: YGODuel | undefined): { reduce: boolean; slim: boolean } {
+    const [state, setState] = useState({ reduce: false, slim: false });
     useEffect(() => {
         if (!duel) return;
-        const read = () => setReduce(!!duel.settings.getConfigFromPath("reduceAnimations"));
+        const read = () => {
+            const next = { reduce: animationsReduced(duel.settings), slim: isSlimMode(duel.settings) };
+            setState(prev => prev.reduce === next.reduce && prev.slim === next.slim ? prev : next);
+        };
         read();
         duel.settings.events.on("onSettingsChanged", read);
         return () => duel.settings.events.off("onSettingsChanged", read);
     }, [duel]);
-    return reduce;
+    return state;
 }
+
 
 export function YgoDuelApp({ config, client, bind: onBind, start: onStart }: { client: YGOClient, bind?: (duel: YGODuel) => void, config: YGOConfig, start?: (duel: YGODuel) => void }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -58,8 +64,8 @@ export function YgoDuelApp({ config, client, bind: onBind, start: onStart }: { c
         }
     }, [duel])
 
-    const reduce = useReduceAnimations(duel);
-    return <div className={`ygo-player-core ${isMobile ? "ygo-is-mobile" : ""}${reduce ? " ygo-reduce-motion" : ""}`} id="ygo-player-core" {...duel?.mouseEvents.eventsReference}>
+    const { reduce, slim } = useMotionSettings(duel);
+    return <div className={rootClassName({ isMobile, reduce, slim })} id="ygo-player-core" {...duel?.mouseEvents.eventsReference}>
         <canvas id='ygo-canvas' ref={canvasRef} style={{ width: "100%", height: "100%" }}>
         </canvas>
         {duel && <YGOUiController duel={duel}></YGOUiController>}

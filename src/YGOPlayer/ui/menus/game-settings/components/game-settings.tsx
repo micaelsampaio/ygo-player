@@ -220,6 +220,19 @@ export function GameSettingsDialog({ duel }: { duel: YGODuel }) {
 
           <div className="ygo-flex ygo-mt-3">
             <input
+              id="ygo-setting-slim-mode"
+              style={{ display: "inline-block", width: "auto" }}
+              type="checkbox"
+              checked={!!settings.getConfigFromPath("slimMode")}
+              onChange={e => onChangeCheckBox(e, "slimMode")}
+            />
+            <label htmlFor="ygo-setting-slim-mode" style={{ display: "inline-block", flexGrow: 1 }} title="For slow computers or a busy browser: the field draws fewer frames, without shadows or glow, with reduced animations and no timeline bar">
+              Slim mode (lighter visuals)
+            </label>
+          </div>
+
+          <div className="ygo-flex ygo-mt-3">
+            <input
               id="ygo-setting-opponent-activations"
               style={{ display: "inline-block", width: "auto" }}
               type="checkbox"

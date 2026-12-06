@@ -44,6 +44,8 @@ export class YGOPlayerCore {
     public globalUniforms = globalUniforms;
     /** Bloom and vignette, when the field asks for them (see render/post-fx.ts). */
     private postFx: PostFx | null = null;
+    /** Slim mode (core/slim-mode.ts): no shadow pass and no post-processing. */
+    private slim = false;
 
     constructor({ canvas }: { canvas: HTMLCanvasElement }) {
         this.events = new EventBus();
@@ -101,7 +103,7 @@ export class YGOPlayerCore {
         this.previousFrame = now;
         this.globalUniforms.time.value = performance.now() / 1000;
 
-        if (this.postFx) {
+        if (this.postFx && !this.slim) {
             this.postFx.setOverlay(this.isOverlayEnabled);
             this.postFx.render();
             return;
@@ -136,6 +138,16 @@ export class YGOPlayerCore {
                 this.fonts.set(name, font);
             })
         })
+    }
+
+    /** Slim mode on/off: the shadow pass and the post-processing (bloom, vignette) are skipped while on. */
+    public setSlim(slim: boolean) {
+        this.slim = slim;
+        this.renderer.shadowMap.enabled = !slim;
+    }
+
+    public isSlim(): boolean {
+        return this.slim;
     }
 
     /** Turns on the post-processing (a field that asks for bloom). */

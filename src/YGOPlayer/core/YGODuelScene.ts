@@ -39,6 +39,8 @@ export class YGODuelScene {
     public selectedCardPlaceholderMobile!: THREE.Object3D[];
     public handPlaceholder!: THREE.Object3D;
     public gameFields: YGOGameFieldObject[];
+    /** The light that casts the field's shadows (off in slim mode, YGODuel.applySlimMode). */
+    public mainLight: THREE.DirectionalLight | null = null;
     public turnPlayer!: YGOTurnPlayer;
     public timer!: YGOTimer;
     public duelPhase!: YGOPhaseObject;
@@ -105,7 +107,8 @@ export class YGODuelScene {
         const directionalLight = new THREE.DirectionalLight(0xffffff, 3 * theme.light);
         directionalLight.position.set(20, 40, 25);
         directionalLight.target.position.set(0, 0, 0);
-        directionalLight.castShadow = true;
+        directionalLight.castShadow = !this.duel.core.isSlim();
+        this.mainLight = directionalLight;
         directionalLight.shadow.mapSize.width = 1024;
         directionalLight.shadow.mapSize.height = 1024;
         directionalLight.shadow.camera.near = 0.5;
