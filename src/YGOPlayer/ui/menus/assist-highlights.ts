@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { YGODuel } from "../../core/YGODuel";
+import { markClockOpacity } from "../../core/render-on-demand";
 import { createHighlightFrame, disposeHighlightFrame, followHighlightTarget, HIGHLIGHT_COLOR, HIGHLIGHT_CSS, isOnBoard, QUICK_COLOR, QUICK_CSS, PICK_COLOR, PICK_CSS, placeHighlightFrame } from "../../game/meshes/highlight-frame";
 import type { Tone } from "../assist-sections";
 import { PromptData, LOC_HAND, LOC_MZONE as LOC_M, LOC_SZONE as LOC_S } from "../assist-prompt";
@@ -98,6 +99,7 @@ export function useCardHighlights(duel: YGODuel, targets: HighlightTarget[], hov
       for (const [key, { target, tone }] of desired) {
         if (frames.has(key)) continue;
         const frame = createHighlightFrame(target, PULSE_MAX, TONE_COLOR[tone]);
+        markClockOpacity(frame.material as THREE.Material);
         followHighlightTarget(frame, target);
         duel.core.scene.add(frame);
         frames.set(key, { frame, target });
@@ -162,6 +164,7 @@ export function usePileHighlight(duel: YGODuel, target: () => THREE.Object3D | n
         drop();
         if (target) {
           entry = { frame: createHighlightFrame(target, PULSE_MAX, TONE_COLOR[tone]), target };
+          markClockOpacity(entry.frame.material as THREE.Material);
           followHighlightTarget(entry.frame, target);
           duel.core.scene.add(entry.frame);
         }

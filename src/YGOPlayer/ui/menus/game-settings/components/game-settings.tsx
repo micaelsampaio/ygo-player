@@ -233,6 +233,19 @@ export function GameSettingsDialog({ duel }: { duel: YGODuel }) {
 
           <div className="ygo-flex ygo-mt-3">
             <input
+              id="ygo-setting-always-render"
+              style={{ display: "inline-block", width: "auto" }}
+              type="checkbox"
+              checked={!!settings.getConfigFromPath("alwaysRender")}
+              onChange={e => onChangeCheckBox(e, "alwaysRender")}
+            />
+            <label htmlFor="ygo-setting-always-render" style={{ display: "inline-block", flexGrow: 1 }} title="The field is normally redrawn only when something on it changes. If part of the board ever looks stuck, turn this on to redraw it all the time (uses more of your computer)">
+              Always redraw the field
+            </label>
+          </div>
+
+          <div className="ygo-flex ygo-mt-3">
+            <input
               id="ygo-setting-opponent-activations"
               style={{ display: "inline-block", width: "auto" }}
               type="checkbox"

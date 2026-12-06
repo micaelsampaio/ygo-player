@@ -96,13 +96,28 @@ export class YGOPlayerCore {
         this.events.dispatch("resize");
     }
 
-    public render() {
+    /** Advances the clock (delta time, the shaders' time uniform) without drawing. */
+    public tick() {
         const now = performance.now();
         this.unscaledDeltaTime = (now - this.previousFrame) / 1000;
         this.deltaTime = this.unscaledDeltaTime * this.timeScale;
         this.previousFrame = now;
-        this.globalUniforms.time.value = performance.now() / 1000;
+        this.globalUniforms.time.value = now / 1000;
+    }
 
+    /** Whether the overlay scene and the post-processing are on (they change what a frame shows). */
+    public renderFlags(): number {
+        return (this.isOverlayEnabled ? 1 : 0) + (this.postFx && !this.slim ? 2 : 0);
+    }
+
+    /** Advances the clock and draws a frame. */
+    public render() {
+        this.tick();
+        this.draw();
+    }
+
+    /** Draws a frame of the scene as it stands. */
+    public draw() {
         if (this.postFx && !this.slim) {
             this.postFx.setOverlay(this.isOverlayEnabled);
             this.postFx.render();

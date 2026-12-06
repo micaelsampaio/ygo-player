@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { isEngineRoom } from "../domain/chain-mode";
 import { storedChainStops } from "../ui/menus/duel-preferences";
-import { YGOPlayerCore } from "./YGOPlayerCore";
+import { globalUniforms, YGOPlayerCore } from "./YGOPlayerCore";
 import { YGODuelState, YGOUiElement } from "../types";
 import { YGOCore, YGOReplayData, YGOServerGameStateData, YGOGameUtils, YGOClientType, YGOCommandScope, YGOCommands, YGOPlayerRemoteActions } from "ygo-core";
 import { YGOEntity } from "./YGOEntity";
@@ -31,6 +31,7 @@ import { YGOSoundController } from "./YGOSoundController";
 import { bindBattleSfx } from "./sfx/battle-sfx-hooks";
 import { animationsReducedBySetting, setReducedAnimations } from "../duel-events/utils/battle-fx";
 import { animationsReduced, isSlimMode, shouldDrawFrame } from "./slim-mode";
+import { bindInputRequests, bindRenderRequests, RenderScheduler, renderMode, type RenderMode } from "./render-on-demand";
 import { YGOPlayerSettingsAdapter } from "./YGOPlayerSettings";
 import { fieldTheme } from "./field-themes";
 import { recolorModel } from "./field-theme-scene";
@@ -133,6 +134,13 @@ export class YGODuel {
 
     this.core = new YGOPlayerCore({ canvas });
     this.core.timeScale = this.settings.getGameSpeed();
+    this.renderModeValue = renderMode(this.settings);
+    bindInputRequests(canvas, (reason) => this.requestRender(reason));
+    this.core.events.on("resize", () => this.requestRender("resize"));
+    this.settings.events.on("onSettingsChanged", () => {
+      this.renderModeValue = renderMode(this.settings);
+      this.requestRender("settings");
+    });
     this.core.renderer.setAnimationLoop(this.update.bind(this));
     this.camera = this.core.camera;
     this.entities = [];
@@ -151,6 +159,8 @@ export class YGODuel {
     // The card back is on every pile and the opponent's hand: start it before anything else.
     this.assets.getTexture(this.cardBackUrl());
     this.events = new EventBus();
+    // Render on demand: the duel's UI events ask for frames (core/render-on-demand.ts).
+    bindRenderRequests(this.events as never, (reason) => this.requestRender(reason));
     this.isGameActive = true;
     this.globalHotKeysManager = this.createShortcuts();
 
@@ -566,11 +576,26 @@ export class YGODuel {
   private slim = false;
   private lastFrameAt = 0;
 
+  /** Render on demand (core/render-on-demand.ts): which ticks draw a frame. */
+  public readonly renderScheduler = new RenderScheduler(globalUniforms.time);
+  /** "always" = the safe mode (a frame every tick), from renderMode(). */
+  private renderModeValue: RenderMode = "auto";
+
+  /** Asks for the next frames to be drawn (render on demand). */
+  public requestRender(reason = "other") {
+    this.renderScheduler.requestRender(reason);
+  }
+
+  /** How many frames were drawn and skipped, and why frames were requested. */
+  public get renderStats() {
+    return this.renderScheduler.stats;
+  }
+
   public update() {
     const now = performance.now();
     if (!shouldDrawFrame(this.slim, now, this.lastFrameAt)) return;
     this.lastFrameAt = now;
-    this.core.render();
+    this.core.tick();
     this.deltaTime = this.core.deltaTime;
 
     for (const entity of this.entities) {
@@ -578,6 +603,16 @@ export class YGODuel {
         entity.update(this.deltaTime);
       }
     }
+
+    const canvas = this.core.renderer.domElement;
+    const draw = this.renderScheduler.shouldDraw(now, {
+      always: this.renderModeValue === "always",
+      busy: !!this.commands?.isBusy?.(),
+      scenes: [this.core.scene, this.core.sceneOverlay],
+      camera: this.core.camera,
+      extra: [canvas.width, canvas.height, this.core.renderFlags()],
+    });
+    if (draw) this.core.draw();
   }
 
   public add(entity: YGOEntity) {

@@ -23,6 +23,8 @@ export interface YGOPlayerSettings {
     /** Slim mode (core/slim-mode.ts): fewer frames, no shadows or bloom, reduced animations, no
      * command timeline. For slow machines and busy browsers; off unless the player turns it on. */
     slimMode: boolean
+    /** Safe mode for render on demand (core/render-on-demand.ts): draw the field every frame, as before. */
+    alwaysRender: boolean
     /** Assisted Mode: drag a card from the hand onto a zone to play it (core/components/YGOHandDrag). */
     dragFromHand: boolean
     /** Assisted Mode: double-click (double-tap) a card for its quick action (ui/quick-action.ts). */
@@ -64,6 +66,7 @@ const DEFAULT_SETTINGS: YGOPlayerSettings = {
     autoPlaceZone: false,
     reduceAnimations: false,
     slimMode: false,
+    alwaysRender: false,
     dragFromHand: true,
     doubleClickAction: true,
     showOpponentActivations: true,

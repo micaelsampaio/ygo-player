@@ -363,6 +363,8 @@ export class YGOServerActions extends YGOComponent {
   }
 
   public async processServerCommand(eventName: string, data: unknown) {
+    // Render on demand: a server message (a move, an undo, a reconnect's state) can change the board.
+    this.duel.requestRender?.(`server:${eventName}`);
     // puzzle:state, duel:preferences, duel:deck:* (room-events.ts).
     const roomEvent = roomEventFor(eventName, data, this.room.id());
     if (roomEvent) {

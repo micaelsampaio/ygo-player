@@ -101,6 +101,8 @@ export class CardTransparentOverlay extends THREE.MeshBasicMaterial {
         this.linearCorrection = parameters.linearCorrection ?? 1.8;
         this.backTexture = parameters.backTexture ?? null;
         this.animationDuration = parameters.animationDuration ?? 2.0; // Duration in seconds
+        // Animates on the shared clock: render on demand keeps drawing while it is on screen.
+        this.userData.usesClock = true;
         this.minOpacity = parameters.minOpacity ?? 0.3;
         this.maxOpacity = parameters.maxOpacity ?? 0.8;
 
