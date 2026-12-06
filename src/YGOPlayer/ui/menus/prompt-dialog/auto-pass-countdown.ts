@@ -51,37 +51,81 @@ export function countdownAnnouncement(state: CountdownState, seconds: number): s
 const INTERACTIONS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 
 /**
+ * Where a window's countdown is kept across a remount of its dialog (owned by the panel): the same
+ * window shown again carries on from where it was (item 27: a re-shown window started at 10 again,
+ * so it blinked and never got to 0). A different `key` is a new window: a fresh count.
+ */
+export interface CountdownMemory {
+  current: { key: string; seconds: number; state: CountdownState } | null;
+}
+
+/** The count a window starts from: the remembered one for the same window, else a fresh one. */
+export function initialCountdown(seconds: number, resetKey: string, memory?: CountdownMemory | null): CountdownState {
+  const kept = memory?.current;
+  if (kept && kept.key === resetKey && kept.seconds === seconds) return kept.state;
+  return startCountdown(seconds);
+}
+
+export type KeyedCountdown = { key: string; state: CountdownState };
+
+/** countdownStep for one window: a reset moves it to `key`; a tick or touch meant for another window is dropped. */
+export function keyedCountdownStep(prev: KeyedCountdown, action: { key: string; event: CountdownEvent }): KeyedCountdown {
+  if (action.event.type === "reset") return { key: action.key, state: countdownStep(prev.state, action.event) };
+  return action.key === prev.key ? { key: prev.key, state: countdownStep(prev.state, action.event) } : prev;
+}
+
+/**
  * Runs the countdown while `seconds` is set (null: off). `resetKey` changing (a new window)
  * starts it again; `paused` (a move in flight) holds it. Calls `onDone` once at 0.
+ * With `memory`, a remount for the same `resetKey` resumes the count instead of restarting it.
  */
-export function useAutoPassCountdown({ seconds, resetKey, paused, onDone }: {
+export function useAutoPassCountdown({ seconds, resetKey, paused, onDone, memory }: {
   seconds: number | null | undefined;
   resetKey: string;
   paused: boolean;
   onDone: () => void;
+  memory?: CountdownMemory | null;
 }): CountdownState | null {
   const on = !!seconds && seconds > 0;
-  const [state, dispatch] = useReducer(countdownStep, startCountdown(seconds ?? 0));
+  const length = on ? (seconds as number) : 0;
+  // The window (and length) a count belongs to: only a change of either restarts it.
+  const key = `${length}|${resetKey}`;
+  const [keyed, dispatch] = useReducer(
+    keyedCountdownStep,
+    undefined,
+    () => ({ key, state: initialCountdown(length, resetKey, memory) }),
+  );
+  // A new window: its own count, from the same render on (the old window's never reaches an effect).
+  if (keyed.key !== key) dispatch({ key, event: { type: "reset", seconds: length } });
+  const state = keyed.key === key ? keyed.state : startCountdown(length);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
-  useEffect(() => { if (on) dispatch({ type: "reset", seconds: seconds as number }); }, [on, seconds, resetKey]);
+  useEffect(() => {
+    if (memory && on && keyed.key === key) memory.current = { key: resetKey, seconds: length, state: keyed.state };
+  }, [memory, on, key, keyed, resetKey, length]);
 
   const running = on && !state.stopped && !state.fired;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => dispatch({ type: "tick", paused: pausedRef.current }), 1000);
-    const stop = () => dispatch({ type: "interact" });
+    const timer = setInterval(() => dispatch({ key, event: { type: "tick", paused: pausedRef.current } }), 1000);
+    const stop = () => dispatch({ key, event: { type: "interact" } });
     for (const type of INTERACTIONS) document.addEventListener(type, stop, { capture: true, passive: true });
     return () => {
       clearInterval(timer);
       for (const type of INTERACTIONS) document.removeEventListener(type, stop, { capture: true });
     };
-  }, [running]);
+  }, [running, key]);
 
-  useEffect(() => { if (on && state.fired) doneRef.current(); }, [on, state.fired]);
+  // Once per window: a remount of a window that already fired doesn't answer it again.
+  const doneForRef = useRef<string | null>(state.fired ? key : null);
+  useEffect(() => {
+    if (!on || !state.fired || doneForRef.current === key) return;
+    doneForRef.current = key;
+    doneRef.current();
+  }, [on, state.fired, key]);
 
   return on ? state : null;
 }

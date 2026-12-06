@@ -23,7 +23,9 @@ import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
 import { ChainPromptDialog } from "./prompt-dialog/ChainPromptDialog";
 import { MdPromptDialog } from "./prompt-dialog/PromptDialog";
-import { chainAheadOfBoard, triggerKeysOf } from "../../domain/assist-query";
+import { triggerKeysOf } from "../../domain/assist-query";
+import { classifyAnswer } from "./chain-window-hold";
+import type { CountdownMemory } from "./prompt-dialog/auto-pass-countdown";
 import { zoneHighlights } from "../../domain/assist-zones";
 import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachResponsesOf, coachTags, decisionKey, responseFor, opponentChainTop, responseTags, type CoachPreview } from "../../domain/coach";
 import { useCoach } from "./coach-panel";
@@ -124,6 +126,11 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const chainAheadRef = useRef(false);
   const aheadSinceRef = useRef(0);
   const gateRef = useRef<AnimationGate<AssistQueryResult> | null>(null);
+  // The decision on screen (decisionKey), null once a choice for it is sent: the same decision asked
+  // again is kept as is (chain-window-hold.ts), never hidden and shown again with a fresh countdown.
+  const shownKeyRef = useRef<string | null>(null);
+  // The chain dialog's countdown, kept across a remount of the same window (auto-pass-countdown.ts).
+  const countdownMemoryRef = useRef<CountdownMemory["current"]>(null);
   // Right after a choice the server's answer can arrive before the moves it
   // caused (the bot's response, paced on the server): the board is still
   // for a moment, then animates. Hold the next options through that gap.
@@ -131,6 +138,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const holdAfterChoice = () => { settleUntilRef.current = Date.now() + CHOICE_SETTLE_MS; };
   if (!gateRef.current) {
     gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || Date.now() < settleUntilRef.current, (next: AssistQueryResult) => {
+      shownKeyRef.current = decisionKey(next);
       setResult(next);
       setResultSeq((n) => n + 1);
       setHeld(false);
@@ -142,12 +150,16 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   // through them at once, pile viewers frame what they offer); the panel asks
   // it to re-query and draws each new answer once the animation allows.
   const controller = duel.assistController;
-  const refresh = () => {
+  const refresh = ({ hold = false }: { hold?: boolean } = {}) => {
     if (!enabled || !duel.assist) return;
-    // Asked mid-animation (right after a choice): the rows on screen are about to be replaced.
-    if (duel.commands?.isBusy?.()) setHeld(true);
+    // Asked mid-animation right after a choice (or an undo): the rows on screen are about to be
+    // replaced. Any other re-ask (a notice, an animation's end) leaves the decision on screen up:
+    // the answer replaces it only if it's a different one.
+    if (hold && duel.commands?.isBusy?.()) setHeld(true);
     void controller.refresh();
   };
+  // A choice is being sent for the decision on screen: whatever the engine answers next is new.
+  const forgetShown = () => { shownKeyRef.current = null; };
 
   useEffect(() => {
     // Don't ask the server anything in a room that never enabled assisted mode.
@@ -159,17 +171,29 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       // A chain question about a link the board hasn't shown yet waits (re-asked on the next
       // enable-game-actions, when that activation has played).
       // Never longer than CHAIN_AHEAD_MAX_MS: a board that doesn't track that chain still gets asked.
-      const ahead = chainAheadOfBoard(options, duel.ygo?.state?.chain?.length ?? 0);
-      if (ahead && !aheadSinceRef.current) aheadSinceRef.current = Date.now();
-      if (ahead && Date.now() - aheadSinceRef.current < CHAIN_AHEAD_MAX_MS) {
+      // The decision on screen asked again (the 3 s re-check, a notice): replaced at once, never
+      // held, so its dialog stays up and its countdown runs on (item 27).
+      const answer = classifyAnswer({
+        options,
+        shownKey: shownKeyRef.current,
+        boardChainLength: duel.ygo?.state?.chain?.length ?? 0,
+        aheadSince: aheadSinceRef.current,
+        now: Date.now(),
+        maxAheadMs: CHAIN_AHEAD_MAX_MS,
+      });
+      aheadSinceRef.current = answer.aheadSince;
+      if (answer.action === "wait-for-board") {
         chainAheadRef.current = true;
         setHeld(true);
         setLoading(false);
         return;
       }
       chainAheadRef.current = false;
-      aheadSinceRef.current = 0;
-      if (!gate.offer(options ?? { available: false })) setHeld(true);
+      if (answer.action === "keep" && options) {
+        gate.drop();
+        setResult(options);
+        setHeld(false);
+      } else if (!gate.offer(options ?? { available: false })) setHeld(true);
       setLoading(false);
     });
     refresh();
@@ -180,6 +204,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     const onEnable = () => { gate.flush(); refresh(); };
     // A card's own menu can make an assisted move too (YGOGameActions.routeAssisted).
     const onMenuStart = () => {
+      forgetShown();
       setPendingKey("menu");
       setError(null);
     };
@@ -189,12 +214,12 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       // No answer (yet) is not a refusal: a calm notice, the panel stays usable.
       if (payload?.error) (isNoAnswer(payload.error) ? setNotice : setError)(assistErrorMessage(payload.error));
       if (payload?.notices?.length) setNotice(payload.notices.join(" · "));
-      refresh();
+      refresh({ hold: true });
     };
     const onNotice = (payload?: { message?: string }) => { if (payload?.message) setNotice(payload.message); };
     // An undo / redo moved the duel (in a bot duel the server rebuilt its
     // engine there): the options on screen belong to the old position.
-    const onTimelineMoved = () => { setError(null); refresh(); };
+    const onTimelineMoved = () => { forgetShown(); setError(null); refresh({ hold: true }); };
     // The server's own notices ("Duel": the bot is planning its turn, paused for you…) mean the duel
     // moved on the engine's side: a window shown on screen may be gone (room d59763ed, 2026-11-10:
     // "the bot's turn is paused" stayed up while the bot was thinking). Ask again.
@@ -407,6 +432,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const send = (key: string, commandType: string, data: Record<string, unknown>) => {
     if (busy || !duel.assist) return;
     turnHint.commandSent();
+    forgetShown();
     setPendingKey(key);
     setError(null);
     setHover(null);
@@ -425,7 +451,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       .finally(() => {
         setPendingKey(null);
         holdAfterChoice();
-        refresh();
+        refresh({ hold: true });
       });
   };
   const choose = (row: OptionRow) => send(row.key, row.commandType, row.data);
@@ -563,6 +589,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         openWindow={chainWindow.open}
         withTurnHint={!!turnHint.shown}
         autoPassSeconds={newToBotDuels ? AUTO_PASS_SECONDS : undefined}
+        decisionId={resultSeq}
+        countdownMemory={countdownMemoryRef}
         busy={busy}
         pendingKey={pendingKey}
         choose={choose}

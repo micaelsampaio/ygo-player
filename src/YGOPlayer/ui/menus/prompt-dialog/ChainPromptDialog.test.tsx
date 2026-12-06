@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChainPromptDialog } from "./ChainPromptDialog";
+import { ChainPromptDialog, chainWindowKey } from "./ChainPromptDialog";
 import type { OptionRow } from "../../assist-sections";
 
 const duel: any = { ygo: { state: { getCardData: (code: number) => ({ name: `Card ${code}`, images: { small_url: `/img/${code}.jpg` } }) } } };
@@ -88,5 +88,32 @@ describe("ChainPromptDialog", () => {
     const html = render([row(1, 0x02), pass], { openWindow: true });
     expect(html).toContain(">Don&#x27;t respond");
     expect(html).not.toContain(">Continue");
+  });
+
+  describe("one window, one countdown (item 27)", () => {
+    const rows = () => [row(1, 0x02), pass];
+    it("the window's key is the decision and its cards, not the row objects", () => {
+      expect(chainWindowKey(3, "Respond to X", rows())).toBe(chainWindowKey(3, "Respond to X", rows()));
+      expect(chainWindowKey(3, "Respond to X", rows())).not.toBe(chainWindowKey(4, "Respond to X", rows()));
+    });
+    it("mounted again for the same decision, it carries on from where it was", () => {
+      const key = chainWindowKey(3, "Respond to X", rows());
+      const countdownMemory = { current: { key, seconds: 10, state: { remaining: 6, stopped: false, fired: false } } };
+      const html = render(rows(), { autoPassSeconds: 10, decisionId: 3, countdownMemory });
+      expect(html).toContain("Letting it continue in 6 s.");
+      expect(html).toContain("Don&#x27;t respond (6)");
+    });
+    it("a touched window stays stopped when mounted again", () => {
+      const key = chainWindowKey(3, "Respond to X", rows());
+      const countdownMemory = { current: { key, seconds: 10, state: { remaining: 7, stopped: true, fired: false } } };
+      const html = render(rows(), { autoPassSeconds: 10, decisionId: 3, countdownMemory });
+      expect(html).not.toContain("Letting it continue");
+      expect(html).toContain("Countdown stopped. Take your time.");
+    });
+    it("a new decision (even one that looks the same) gets a fresh countdown", () => {
+      const countdownMemory = { current: { key: chainWindowKey(3, "Respond to X", rows()), seconds: 10, state: { remaining: 2, stopped: false, fired: false } } };
+      const html = render(rows(), { autoPassSeconds: 10, decisionId: 4, countdownMemory });
+      expect(html).toContain("Don&#x27;t respond (10)");
+    });
   });
 });

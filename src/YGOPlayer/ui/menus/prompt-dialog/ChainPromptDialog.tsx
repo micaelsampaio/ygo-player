@@ -14,7 +14,12 @@ import type { OptionRow } from "../../assist-sections";
 import { isShareTag, SHARE_SOURCE } from "../../../domain/coach";
 import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } from "./prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
-import { countdownAnnouncement, countdownText, useAutoPassCountdown } from "./auto-pass-countdown";
+import { countdownAnnouncement, countdownText, useAutoPassCountdown, type CountdownMemory } from "./auto-pass-countdown";
+
+/** One window's identity for its countdown: the decision it is, its question and its cards (not the row objects, re-made each render). */
+export function chainWindowKey(decisionId: number | undefined, title: string, rows: ReadonlyArray<{ key: string }>): string {
+  return `${decisionId ?? ""}|${title}|${rows.map((r) => r.key).join(",")}`;
+}
 
 /** The pass button's label, in every chain dialog (it was Cancel). */
 export const DONT_RESPOND_LABEL = "Don't respond";
@@ -27,7 +32,7 @@ export interface ChainDialogCoach {
   answering: boolean;
 }
 
-export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint, autoPassSeconds }: {
+export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint, autoPassSeconds, decisionId, countdownMemory }: {
   duel: YGODuel;
   title: string;
   subtitle?: string | null;
@@ -47,6 +52,11 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   withTurnHint?: boolean;
   /** Players new to bot duels: Don't respond is answered after this many seconds untouched. */
   autoPassSeconds?: number;
+  /** The engine's decision this window is (the panel's count of new decisions): the countdown
+   * belongs to it, so two identical windows in a row each get their own. */
+  decisionId?: number;
+  /** Keeps the countdown if the dialog is mounted again for the same window. */
+  countdownMemory?: CountdownMemory | null;
 }) {
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const cards = rows.filter((r) => r.commandType !== "Pass");
@@ -90,12 +100,13 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     canvas.addEventListener("contextmenu", onContextMenu);
     return () => canvas.removeEventListener("contextmenu", onContextMenu);
   }, [canvas, duel]);
-  const resetKey = `${title}|${rows.map((r) => r.key).join(",")}`;
+  const resetKey = chainWindowKey(decisionId, title, rows);
   const countdown = useAutoPassCountdown({
     seconds: passRow ? autoPassSeconds : null,
     resetKey,
     paused: busy,
     onDone: () => cancelRef.current?.(),
+    memory: countdownMemory,
   });
   const counting = !!countdown && !countdown.stopped && !countdown.fired;
   const rowOf = new Map(cards.map((r) => [r.key, r]));

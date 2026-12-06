@@ -10,6 +10,8 @@ export interface AnimationGate<T> {
   offer(value: T): boolean;
   /** Applies the held value, if any, once nothing is animating. Returns whether it applied one. */
   flush(): boolean;
+  /** Forgets the held value, if any (a newer answer made it stale). */
+  drop(): void;
   readonly holding: boolean;
 }
 
@@ -31,6 +33,9 @@ export function createAnimationGate<T>(isAnimating: () => boolean, apply: (value
       held = null;
       apply(value);
       return true;
+    },
+    drop() {
+      held = null;
     },
     get holding() {
       return held !== null;
