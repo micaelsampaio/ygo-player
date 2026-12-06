@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ASSIST_CHOICE_TIMEOUT_MS, ASSIST_NO_ANSWER, ASSIST_QUERY_TIMEOUT_MS, YGOAssistController } from "./YGOAssistController";
+import { ASSIST_LOST_MS, ASSIST_NO_ANSWER, ASSIST_SLOW_MS, isNoAnswer, YGOAssistController } from "./YGOAssistController";
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -174,34 +174,96 @@ describe("YGOAssistController", () => {
     });
   });
 
-  it("a choice the server never answers (lost ack, a starved browser) rejects after the timeout, so the panel is never busy for good", async () => {
+  it("a long bot think (the turn search holds the engine ~60 s): a query waits, shows no error and keeps the options; its answer then applies", async () => {
     vi.useFakeTimers();
     try {
       const s = setup();
-      s.host.assist.choose = vi.fn(() => new Promise(() => {}));
-      const done = s.controller.choose({ commandType: "Attack", data: { attackingId: 1 } }).catch((e) => e);
-      await vi.advanceTimersByTimeAsync(ASSIST_CHOICE_TIMEOUT_MS - 1);
-      let settled = false;
-      void done.then(() => { settled = true; });
-      await Promise.resolve();
-      expect(settled).toBe(false);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(await done).toEqual({ error: ASSIST_NO_ANSWER });
+      s.controller.options = a;
+      const q = s.controller.query();
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(s.published()).toEqual([]);
+      expect(s.controller.options).toBe(a);
+      s.pending[0].resolve(b);
+      expect(await q).toBe(b);
+      expect(s.published()).toEqual([b]);
+      expect(s.controller.inFlight).toBe(0);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("a query the server never answers rejects after the timeout and frees the in-flight count (the polls ask again)", async () => {
+  it("a choice during a long bot think: one calm 'still waiting' signal, then its answer as usual", async () => {
     vi.useFakeTimers();
     try {
       const s = setup();
+      const ack = deferred<any>();
+      s.host.assist.choose = vi.fn(() => ack.promise);
+      const slow = vi.fn();
+      s.controller.onSlowChoice = slow;
+      const done = s.controller.choose({ commandType: "Attack", data: { attackingId: 1 } });
+      await vi.advanceTimersByTimeAsync(ASSIST_SLOW_MS - 1);
+      expect(slow).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(slow).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(40_000);
+      ack.resolve({ success: true, notices: ["ok"] });
+      expect(await done).toEqual({ notices: ["ok"] });
+      expect(slow).toHaveBeenCalledTimes(1);
+      expect(s.host.assist.choose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a lost choice ack: given up on (no answer, not a refusal), never sent again; a late ack only refreshes the options", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      const ack = deferred<any>();
+      s.host.assist.choose = vi.fn(() => ack.promise);
+      const done = s.controller.choose({ commandType: "Attack", data: { attackingId: 1 } }).catch((e) => e);
+      await vi.advanceTimersByTimeAsync(ASSIST_LOST_MS);
+      const err = await done;
+      expect(isNoAnswer(err)).toBe(true);
+      expect(err).toEqual({ error: ASSIST_NO_ANSWER });
+      expect(s.host.assist.query).not.toHaveBeenCalled();
+      ack.resolve({ success: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(s.host.assist.choose).toHaveBeenCalledTimes(1);
+      expect(s.host.assist.query).toHaveBeenCalledTimes(1);
+      s.pending[0].resolve(b);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(s.published()).toEqual([b]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a lost query ack: given up on without clearing the options, the in-flight count freed; a late answer still applies if it is the newest", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      s.controller.options = a;
       const q = s.controller.query().catch((e) => e);
       expect(s.controller.inFlight).toBe(1);
-      await vi.advanceTimersByTimeAsync(ASSIST_QUERY_TIMEOUT_MS);
-      expect(await q).toEqual({ error: ASSIST_NO_ANSWER });
+      await vi.advanceTimersByTimeAsync(ASSIST_LOST_MS);
+      expect(isNoAnswer(await q)).toBe(true);
       expect(s.controller.inFlight).toBe(0);
-      expect(s.published()).toEqual([null]);
+      expect(s.published()).toEqual([]);
+      expect(s.controller.options).toBe(a);
+      s.pending[0].resolve(b);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(s.published()).toEqual([b]);
+      expect(s.controller.inFlight).toBe(0);
+      // Superseded by a newer query: a late answer is dropped.
+      const newer = s.controller.query();
+      const older = s.pending[1];
+      void s.controller.query();
+      older.resolve(a);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(s.published()).toEqual([b]);
+      s.pending[2].resolve(b);
+      await newer.catch(() => undefined);
     } finally {
       vi.useRealTimers();
     }

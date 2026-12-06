@@ -36,7 +36,7 @@ export function assistUnavailableReason({ loading, gameActive, isLocalTurn, hasP
 
 const ASSIST_ERRORS: Record<string, string> = {
   "stale options": "That option is no longer available. The list has been refreshed: pick again from it.",
-  "no answer": "The server didn't answer in time. The options have been asked for again: check the board before you pick.",
+  "no answer": "No answer from the server yet. Your options will refresh: check the board before you pick again.",
   "busy": "Still processing your last choice. Try again in a moment.",
   "rate limit": "Too many choices at once. Try again in a moment.",
   "no active duel": "The duel is no longer active.",

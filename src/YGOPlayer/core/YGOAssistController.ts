@@ -17,19 +17,20 @@ function choiceResult(res: unknown): AssistChoiceResult {
 }
 
 /**
- * How long an assisted query / choice may wait for the server's answer. A lost or very late ack
- * (a reconnect, a browser starved by a loaded machine) must never leave the panel busy for good:
- * every later click would be ignored and the options never asked again.
+ * How long an assisted query / choice waits for the server. The server answers once it holds the
+ * engine's lock, which a bot's turn search keeps for up to its budget (BOT_SEARCH_BUDGET_MS, 60 s on
+ * prod): a long wait is normal then and is never an error. A choice still unanswered after
+ * ASSIST_SLOW_MS says so calmly (onSlowChoice); only an ack missing for ASSIST_LOST_MS (a lost ack,
+ * a reconnect) is given up on, so the panel can never stay busy for good.
  */
-export const ASSIST_QUERY_TIMEOUT_MS = 10_000;
-export const ASSIST_CHOICE_TIMEOUT_MS = 15_000;
-/** The error a timed-out query / choice rejects with (duel-status.ts words it). */
+export const ASSIST_SLOW_MS = 15_000;
+export const ASSIST_LOST_MS = 90_000;
+/** The error a query / choice given up on rejects with (duel-status.ts words it). */
 export const ASSIST_NO_ANSWER = "no answer";
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ error: ASSIST_NO_ANSWER }), ms); });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+/** Whether `err` is a query / choice given up on for want of an answer (not a refusal). */
+export function isNoAnswer(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { error?: unknown }).error === ASSIST_NO_ANSWER;
 }
 
 export type AssistOptionsListener = (options: AssistQueryResult | null) => void;
@@ -89,24 +90,32 @@ export class YGOAssistController {
     if (!assist) return null;
     const requestId = ++this.requestId;
     this.pending++;
-    try {
-      let res: AssistQueryResult;
-      try {
-        // The engine's options as the judge reports them (ygo-socket-server duel:assist:query).
-        res = (await withTimeout(assist.query(), ASSIST_QUERY_TIMEOUT_MS)) as AssistQueryResult;
-      } catch (error) {
-        if (this.requestId === requestId) this.publish(null);
-        throw error;
-      }
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      this.pending--;
+    };
+    // The real answer is applied whenever it comes, as long as no newer query was sent since: a
+    // read only, so a late one is as good as an early one (and never applied twice).
+    const answer = assist.query().then((raw) => {
+      const res = raw as AssistQueryResult;
       // Card data the server sent for the cards these options name (a Deck
       // card this client never saw), so names and art show.
       const cards = (res as { cards?: CardData[] } | null)?.cards;
       if (Array.isArray(cards) && cards.length) this.host.ygo?.state?.registerCardData?.(cards);
       if (this.requestId === requestId) this.publish(res);
       return res;
-    } finally {
-      this.pending--;
-    }
+    }, (error: unknown) => {
+      if (this.requestId === requestId && !released) this.publish(null);
+      throw error;
+    }).finally(release);
+    // A lost ack: give up (the options on screen stay; the next refresh asks again).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const lost = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { release(); reject({ error: ASSIST_NO_ANSWER }); }, ASSIST_LOST_MS);
+    });
+    return Promise.race([answer, lost]).finally(() => clearTimeout(timer));
   }
 
   /** query() for callers that only want `options` brought up to date (errors become null options). */
@@ -114,14 +123,34 @@ export class YGOAssistController {
     return this.query().then(() => undefined, () => undefined);
   }
 
+  /** Called once when a choice has waited ASSIST_SLOW_MS (the panel says it's still waiting). */
+  public onSlowChoice: (() => void) | null = null;
+
+  /**
+   * Sends a choice once (never again: the server may have applied it). Resolves with its answer;
+   * an answer missing for ASSIST_LOST_MS rejects with ASSIST_NO_ANSWER, and if it does arrive after
+   * all, the options are asked for again so the board's state shows.
+   */
   choose(action: AssistAction): Promise<AssistChoiceResult> {
     if (!this.host.assist) return Promise.reject(new Error("Assisted Mode is not available"));
     this.choosing++;
-    return withTimeout(this.host.assist.choose(action), ASSIST_CHOICE_TIMEOUT_MS).then(choiceResult, (error: unknown) => {
+    let gaveUp = false;
+    const answer = this.host.assist.choose(action).then(choiceResult, (error: unknown) => {
       // The move was refused: nothing of it follows for the drop to answer.
       this.dropIntent = null;
       throw error;
-    }).finally(() => { this.choosing--; });
+    });
+    answer.then(() => { if (gaveUp) void this.refresh(); }, () => { if (gaveUp) void this.refresh(); });
+    const slow = setTimeout(() => this.onSlowChoice?.(), ASSIST_SLOW_MS);
+    let lostTimer: ReturnType<typeof setTimeout> | undefined;
+    const lost = new Promise<never>((_, reject) => {
+      lostTimer = setTimeout(() => { gaveUp = true; reject({ error: ASSIST_NO_ANSWER }); }, ASSIST_LOST_MS);
+    });
+    return Promise.race([answer, lost]).finally(() => {
+      clearTimeout(slow);
+      clearTimeout(lostTimer);
+      this.choosing--;
+    });
   }
 
   /**

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { assistFeedback } from "./assist-feedback";
+import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
+import { isNoAnswer } from "../../core/YGOAssistController";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistChooseRowEvent } from "../../core/YGODuelUIEvents";
 import { YGOClientType } from "ygo-core";
@@ -185,7 +186,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     const onMenuDone = (payload?: { error?: unknown; notices?: string[] }) => {
       setPendingKey(null);
       holdAfterChoice();
-      if (payload?.error) setError(assistErrorMessage(payload.error));
+      // No answer (yet) is not a refusal: a calm notice, the panel stays usable.
+      if (payload?.error) (isNoAnswer(payload.error) ? setNotice : setError)(assistErrorMessage(payload.error));
       if (payload?.notices?.length) setNotice(payload.notices.join(" · "));
       refresh();
     };
@@ -203,7 +205,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     duel.events.on("assist-choice-start", onMenuStart);
     duel.events.on("assist-choice-done", onMenuDone);
     duel.events.on("assist-notice", onNotice);
+    // A choice waiting on the engine (the bot's turn search holds it for up to a minute): say so.
+    controller.onSlowChoice = () => setNotice(ASSIST_SLOW_TEXT);
     return () => {
+      controller.onSlowChoice = null;
       duel.ygo.events.off("chat-message", onDuelNotice);
       duel.events.off("enable-game-actions", onEnable);
       duel.events.off("assist-choice-start", onMenuStart);
@@ -415,7 +420,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         // Most commonly "stale options" — the real engine's state moved on
         // between query and click. Not fatal: refresh() below re-syncs.
         duel.logger.warn("AssistedOptionsPanel", "choice rejected", (isCommandData(err) ? err.error : undefined) ?? err);
-        setError(assistErrorMessage(err));
+        (isNoAnswer(err) ? setNotice : setError)(assistErrorMessage(err));
       })
       .finally(() => {
         setPendingKey(null);

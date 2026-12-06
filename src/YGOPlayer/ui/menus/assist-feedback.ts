@@ -1,3 +1,6 @@
+/** A choice still waiting for the server after a while (a long bot think holds the engine). */
+export const ASSIST_SLOW_TEXT = "Still waiting for the server… the bot may still be thinking.";
+
 /** "Working on your move…" while a choice waits for the server's answer. */
 export const ASSIST_WORKING_TEXT = "Working on your move…";
 

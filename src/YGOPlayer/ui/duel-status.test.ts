@@ -76,7 +76,7 @@ describe("assistErrorMessage", () => {
     const freeForm = "In Assisted Mode the rules engine runs attacks. To attack freely, turn on Manual attacks in the settings.";
     expect(assistErrorMessage({ success: false, error: freeForm })).toBe(freeForm);
     expect(assistErrorMessage({ success: false, error: "That monster can't attack right now." })).toBe("That monster can't attack right now.");
-    expect(assistErrorMessage({ error: "no answer" })).toMatch(/didn't answer in time/);
+    expect(assistErrorMessage({ error: "no answer" })).toMatch(/No answer from the server yet/);
     expect(assistErrorMessage({ success: false, error: "stale options" })).toMatch(/pick again/);
   });
 });
