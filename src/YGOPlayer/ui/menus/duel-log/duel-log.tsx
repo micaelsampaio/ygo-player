@@ -118,14 +118,42 @@ export function isSetByMove(logs: YGODuelEvents.DuelLog[], index: number): boole
     && next?.type === YGODuelEvents.LogType.ChangeCardPosition && next.id === log.id && next.originZone === log.zone && next.position === "facedown";
 }
 
+type Target = { id: number; zone?: string; position?: string };
+const withTargetsCache = new WeakMap<YGODuelEvents.DuelLog, { key: string; value: YGODuelEvents.DuelLog }>();
+const setLogCache = new WeakMap<YGODuelEvents.DuelLog, YGODuelEvents.DuelLog>();
+
+/**
+ * The log with its activation's targets, the same object while they stay the same, so the
+ * memoised row doesn't re-render on every log update (a fresh `{ ...log, targets }` did).
+ */
+export function withTargets(log: YGODuelEvents.DuelLog, targets: Target[]): YGODuelEvents.DuelLog {
+  if (!targets.length) return log;
+  const key = targets.map((t) => `${t.id}:${t.zone ?? ""}:${t.position ?? ""}`).join("|");
+  const cached = withTargetsCache.get(log);
+  if (cached?.key === key) return cached.value;
+  const value = { ...log, targets } as YGODuelEvents.DuelLog;
+  withTargetsCache.set(log, { key, value });
+  return value;
+}
+
+/** A "Set" row's log (an effect's move + flip folded into one), the same object for the same log. */
+export function asSetLog(log: YGODuelEvents.DuelLog): YGODuelEvents.DuelLog {
+  let value = setLogCache.get(log);
+  if (!value) {
+    value = { ...log, type: "Set" } as unknown as YGODuelEvents.DuelLog;
+    setLogCache.set(log, value);
+  }
+  return value;
+}
+
 export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState[] }) {
   // The core sends the same array each time, so it is kept by reference and a
   // version bump re-renders, instead of copying every log on every update.
   // The rows are memoised on their log, so only new rows render.
-  const logsRef = useRef<YGODuelEvents.DuelLog[]>([]);
+  const logsRef = useRef<YGODuelEvents.DuelLog[]>(duel?.ygo?.duelLog?.logs ?? []);
   const [logsVersion, logsChanged] = useReducer((version: number) => version + 1, 0);
   const logs = logsRef.current;
-  const [isVisible, setVisible] = useState(false);
+  const [isVisible, setVisible] = useState(() => menus.some((menu) => menu.type === "duel-log"));
   const duelLogsContainer = useRef<HTMLDivElement>(null);
   const scrollBottomRef = useRef<boolean>(true);
   const scrollTimerRef = useRef<number>(-1);
@@ -214,14 +242,15 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
         </button>
       </div>
       <div className="ygo-logs">
-        {logs.map((log, index) => {
+        {/* Closed, the log renders no rows: they are built when it opens (logRows keeps each row's props stable). */}
+        {isVisible && logs.map((log, index) => {
           if (log.type === YGODuelEvents.LogType.Target) return null;
           if (isRevealOfItsToHand(logs, index) || isPartOfItsActivation(logs, index)) return null;
           // The flip of a "Set" pair is its move's row.
           if (index > 0 && isSetByMove(logs, index - 1)) return null;
           const Component = rowFor(log);
           if (isSetByMove(logs, index)) {
-            return <DefaultLogRow key={index + "Set"} duel={duel} ygo={duel.ygo} log={{ ...log, type: "Set" } as never} />;
+            return <DefaultLogRow key={index + "Set"} duel={duel} ygo={duel.ygo} log={asSetLog(log) as never} />;
           }
 
           const targets = targetsOf(logs, index);
@@ -231,7 +260,7 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
               duel={duel}
               ygo={duel.ygo}
               index={index}
-              log={targets.length ? ({ ...log, targets } as typeof log) : log}
+              log={withTargets(log, targets)}
             />
           );
         })}

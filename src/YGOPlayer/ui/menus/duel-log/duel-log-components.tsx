@@ -1,7 +1,11 @@
-import { memo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useDuelPerspective } from "../../duel-perspective";
 
-export const DuelLogRow = memo(function ({ log, children }: { log: { player: number }, children: ReactNode }) {
+/**
+ * A row's frame. Not memoised: its `children` are new elements on every render of the row, so a
+ * memo here never matched; the row components themselves are the memoised layer.
+ */
+export function DuelLogRow({ log, children }: { log: { player: number }, children: ReactNode }) {
 
     const perspective = useDuelPerspective();
     const player = `ygo-player-${perspective.getPlayerCssIndex(log.player)}`;
@@ -9,7 +13,7 @@ export const DuelLogRow = memo(function ({ log, children }: { log: { player: num
     return <div className={`ygo-duel-log-row ${player}`}>
         {children}
     </div>
-});
+}
 
 export function DuelLogContainer({ children }: { children: ReactNode }) {
     return <div className="ygo-duel-log-content">

@@ -1,8 +1,9 @@
+import { memo } from "react";
 import { YGOCore, YGODuelEvents } from "ygo-core";
 import { YGODuel } from "../../../core/YGODuel";
 import { DuelLogContainer, DuelLogRow } from "./duel-log-components";
 
-export function LifePointsLogRow({
+export const LifePointsLogRow = memo(function LifePointsLogRow({
   log,
 }: {
   log: YGODuelEvents.LifePoints;
@@ -45,4 +46,4 @@ export function LifePointsLogRow({
       </DuelLogContainer>
     </DuelLogRow>
   );
-}
+});

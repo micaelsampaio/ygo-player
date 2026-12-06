@@ -193,3 +193,33 @@ describe("a face-down target in the activation's row (Nobleman of Crossout)", ()
     expect(html).not.toContain("Man-Eater Bug");
   });
 });
+
+describe("duel log rows stay still (render cost)", () => {
+  it("an activation's row gets the same log object while its targets don't change", async () => {
+    const { withTargets } = await import("./duel-log");
+    const log = { type: YGODuelEvents.LogType.Activate, player: 1, commandId: 1, id: 10 } as YGODuelEvents.DuelLog;
+    const a = withTargets(log, [{ id: 20, zone: "M-1" }]);
+    expect(withTargets(log, [{ id: 20, zone: "M-1" }])).toBe(a);
+    expect(withTargets(log, [{ id: 20, zone: "M-1" }, { id: 21 }])).not.toBe(a);
+    expect(withTargets(log, [])).toBe(log);
+  });
+
+  it("a folded Set row gets the same log object every time", async () => {
+    const { asSetLog } = await import("./duel-log");
+    const log = { type: YGODuelEvents.LogType.MoveCard, player: 0, commandId: 1, id: 10 } as YGODuelEvents.DuelLog;
+    expect(asSetLog(log)).toBe(asSetLog(log));
+    expect((asSetLog(log) as { type: string }).type).toBe("Set");
+  });
+
+  it("renders no rows while the log is closed, and its rows when open", async () => {
+    const { DuelLogMenu } = await import("./duel-log");
+    const logs = [{ type: YGODuelEvents.LogType.DuelTurn, player: 0, commandId: 1, turn: 1 } as YGODuelEvents.DuelLog];
+    const duel = { events: new EventBus<YGODuelUIEvents>(), ygo: { duelLog: { logs }, state: { getCardData: () => null } } } as unknown as YGODuel;
+    const perspective: any = { getPlayerCssIndex: (p: number) => p, isPlayerPOV: () => true };
+    const render = (menus: unknown[]) => renderToStaticMarkup(
+      <DuelPerspectiveContext.Provider value={perspective}><DuelLogMenu duel={duel} menus={menus as never} /></DuelPerspectiveContext.Provider>,
+    );
+    expect(render([])).not.toContain("ygo-duel-log-row");
+    expect(render([{ group: "game-overlay", type: "duel-log", visible: true }])).toContain("ygo-duel-log-row");
+  });
+});
