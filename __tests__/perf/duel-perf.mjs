@@ -14,12 +14,10 @@ import fs from "fs";
 
 export const BUDGETS = {
   /**
-   * Draw calls in a drawn frame, p95 over the run. 200 = measured (p95 169 on 2026-12-07, peaks
-   * 205-222 in earlier runs) plus a margin; the first 150 was an unmeasured target.
+   * Draw calls in a drawn frame, p95 over the run. 150 since the peak fixes (p95 135, max 159 on
+   * 2026-12-07; before them p95 169-170, so 200 was the interim budget).
    */
-  drawCallsP95: 200,
-  /** Aspirational, not checked: the next draw-call optimisation aims for p95 <= this. */
-  drawCallsP95Target: 150,
+  drawCallsP95: 150,
   /** Frame time p95 at 1x CPU (ms), from the player's own sampler. */
   frameP95Ms: 20,
   /** Long tasks longer than this (ms) ... */
