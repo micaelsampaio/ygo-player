@@ -58,6 +58,16 @@ export function renderMode(search: string = currentSearch()): RenderMode {
   return param === "always" ? "always" : "auto";
 }
 
+/** The hidden perf HUD (core/perf-monitor.ts, ui/components/perf): `?perf=1` in the page URL. Read here only. */
+export function perfHudEnabled(search: string = currentSearch()): boolean {
+  try {
+    const value = new URLSearchParams(search).get("perf");
+    return value === "1" || value === "true";
+  } catch {
+    return false;
+  }
+}
+
 export interface RenderStats {
   /** Ticks of the animation loop seen. */
   ticks: number;

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { isEngineRoom } from "../domain/chain-mode";
 import { storedChainStops } from "../ui/menus/duel-preferences";
 import { globalUniforms, YGOPlayerCore } from "./YGOPlayerCore";
+import { FrameSampler } from "./perf-monitor";
 import { YGODuelState, YGOUiElement } from "../types";
 import { YGOCore, YGOReplayData, YGOServerGameStateData, YGOGameUtils, YGOClientType, YGOCommandScope, YGOCommands, YGOPlayerRemoteActions } from "ygo-core";
 import { YGOEntity } from "./YGOEntity";
@@ -141,6 +142,7 @@ export class YGODuel {
     this.settings.events.on("onSettingsChanged", () => {
       this.requestRender("settings");
     });
+    this.frameSampler.observeLongTasks();
     this.core.renderer.setAnimationLoop(this.update.bind(this));
     this.camera = this.core.camera;
     this.entities = [];
@@ -622,8 +624,12 @@ export class YGODuel {
     return this.renderScheduler.stats;
   }
 
+  /** Frame times and long tasks (core/perf-monitor.ts): the perf HUD and the slow-duel suggestion. */
+  public readonly frameSampler = new FrameSampler();
+
   public update() {
     const now = performance.now();
+    this.frameSampler.add(now);
     if (!shouldDrawFrame(this.slim, now, this.lastFrameAt)) return;
     this.lastFrameAt = now;
     this.core.tick();
@@ -878,6 +884,7 @@ export class YGODuel {
   }
 
   public destroyDuelInstance() {
+    this.frameSampler.stop();
     try {
       this.gameController.destroyEntity();
     } catch (error) {
