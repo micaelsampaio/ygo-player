@@ -1,5 +1,5 @@
 /**
- * A live bot duel against a LOCAL socket server (perf/local-socket.ts), for duel-perf.mjs.
+ * A live bot duel against a LOCAL socket server (perf/local-socket.cts), for duel-perf.mjs.
  * window.__start({ deck, botDeck, assistedMode }) creates the duel and connects the player.
  * Never point it at a prod server.
  */

@@ -1,9 +1,13 @@
 /**
  * A local ygo-socket-server for the perf spec: the API's bot-duel spec is built here
  * (no API, no signing). Run from a ygo-socket-server checkout:
- *   SOCKET_SERVER_SRC=<checkout>/src node -r <checkout>/node_modules/ts-node/register local-socket.ts
+ *   SOCKET_SERVER_SRC=<checkout>/src node -r <checkout>/node_modules/ts-node/register local-socket.cts
+ *   (.cts: __tests__/package.json is "type": "module", so a .ts here would load as ESM, without require)
  * with PORT=3013, the ocgcore env (OCGCORE_PATH, OCGCORE_SCRIPTS_PATH, OCGCORE_CARDS_JSON),
- * CARDS_CDN_URL pointing at a local card CDN, TS_NODE_TRANSPILE_ONLY=1, TS_NODE_PREFER_TS_EXTS=true
+ * CARDS_CDN_URL pointing at a local card CDN whose cards.json knows the decks' cards
+ * (ygo-socket-server's src/config/cards.json; ygo-data's copy is older), JUDGE_ENABLED=true (else
+ * "Bot duels are not available right now"), TS_NODE_PROJECT=<checkout>/tsconfig.json, TS_NODE_TRANSPILE_ONLY=1,
+ * TS_NODE_PREFER_TS_EXTS=true
  * (else ts-node loads effectStrings.json for effectStrings.ts), and GUEST_BOT_DUELS_PER_HOUR raised.
  * Local only: never prod.
  */

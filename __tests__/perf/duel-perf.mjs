@@ -2,12 +2,13 @@
 //
 // Plays a scripted live bot duel against a LOCAL socket server and fails when a budget is
 // exceeded. Needs, all on 127.0.0.1:
-//   - the socket server from local-socket.ts on :3013 (HUMAN_FIRST=1 so the scripted human attacks);
+//   - the socket server from local-socket.cts on :3013 (HUMAN_FIRST=1 so the scripted human attacks);
 //   - a card CDN on :8093 (ygo-data/data, with CORS);
 //   - this harness served by Vite on :5193 (root: ygo-player/__tests__).
 // Run with Playwright's library (from ygo101-web), one process:
 //   PLAYWRIGHT_FROM=<ygo101-web>/package.json DECKS=<decks.json> rtk proxy node __tests__/perf/duel-perf.mjs
-// DECKS is { deck: {mainDeck, extraDeck}, botDeck: {...} }. CPU=4 throttles the CPU (budgets are for 1x).
+// DECKS is { deck: {mainDeck, extraDeck}, botDeck: {...} }. CHROME_PATH picks the browser binary when
+// that Playwright wants a build that isn't installed. CPU=4 throttles the CPU (budgets are for 1x).
 import { createRequire } from "module";
 import fs from "fs";
 
