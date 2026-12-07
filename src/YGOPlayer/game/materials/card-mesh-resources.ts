@@ -12,11 +12,31 @@ let cardPlaneGeometry: THREE.PlaneGeometry | undefined;
 let depthMaterial: THREE.MeshBasicMaterial | undefined;
 const colorMaterials = new Map<number, THREE.MeshBasicMaterial>();
 
+/**
+ * Draws a card box in 3 parts instead of 6 (item 33): its four edge faces (BoxGeometry's
+ * groups 0-3, contiguous in the index) share the edge material, so they are one group drawn
+ * with material 0; the front (4) and back (5) keep their own. The 6-entry material arrays
+ * (buildCardFaceMaterials) stay as they are: a group picks its material by index.
+ */
+export function mergeCardEdgeGroups(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const groups = geometry.groups;
+  if (groups.length !== 6) return geometry;
+  const [first, , , fourth, front, back] = groups;
+  const edgesContiguous = groups.slice(0, 4).every((g, i) => i === 0 || g.start === groups[i - 1].start + groups[i - 1].count);
+  if (!edgesContiguous) return geometry;
+  geometry.clearGroups();
+  geometry.addGroup(first.start, fourth.start + fourth.count - first.start, 0);
+  geometry.addGroup(front.start, front.count, 4);
+  geometry.addGroup(back.start, back.count, 5);
+  return geometry;
+}
+
 /** Box used by every card mesh (width x height x depth of a card). */
 export function getCardGeometry(): THREE.BoxGeometry {
   if (!cardGeometry) {
     const height = CARD_HEIGHT_SIZE, width = height / CARD_RATIO, depth = CARD_DEPTH;
     cardGeometry = new THREE.BoxGeometry(width, height, depth);
+    mergeCardEdgeGroups(cardGeometry);
   }
   return cardGeometry;
 }

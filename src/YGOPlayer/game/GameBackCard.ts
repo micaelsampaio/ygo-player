@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { YGOEntity } from "../core/YGOEntity";
 import type { YGODuel } from '../core/YGODuel';
-import { CARD_DEPTH, CARD_HEIGHT_SIZE, CARD_RATIO } from '../constants';
+import { getCardGeometry } from './materials/card-mesh-resources';
 
 export class GameBackCard extends YGOEntity {
     private duel: YGODuel;
@@ -11,8 +11,8 @@ export class GameBackCard extends YGOEntity {
 
         this.duel = duel;
 
-        const height = CARD_HEIGHT_SIZE, width = height / CARD_RATIO, depth = CARD_DEPTH;
-        const geometry = new THREE.BoxGeometry(width, height, depth);
+        // The shared card box: the same size, and drawn in 3 parts (card-mesh-resources.ts).
+        const geometry = getCardGeometry();
         const backTexture = this.duel.assets.getTexture(backCardPath);
         const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture });  // Back
         const depthMaterial = new THREE.MeshBasicMaterial({ color: 0xb5b5b5 }); // Depth
