@@ -4,6 +4,7 @@ import { YGOEntity } from "../core/YGOEntity";
 import type { YGOUiElement } from "../types";
 import type { YGOMouseEvents } from '../core/components/YGOMouseEvents';
 import { GameBackCard } from './GameBackCard';
+import { PileStack } from './pile-stack';
 import { CARD_HEIGHT_SIZE, CARD_RATIO } from '../constants';
 import type { GameCard } from './GameCard';
 import { Card } from 'ygo-core';
@@ -19,6 +20,8 @@ export class ExtraDeck extends YGOEntity implements YGOUiElement {
     public faceDownRotation: THREE.Euler;
     private hoverGameObject: THREE.Mesh;
     private cards: GameBackCard[];
+    /** The pile drawn as one body plus its top card (game/pile-stack.ts). */
+    public readonly stack: PileStack;
     public faceUpCards: GameCard[];
     public isMenuVisible: boolean;
     public canInteract: boolean;
@@ -70,6 +73,8 @@ export class ExtraDeck extends YGOEntity implements YGOUiElement {
 
         this.faceUpCards = [];
         this.hoverGameObject.visible = false;
+        this.stack = new PileStack(this.duel.core.scene, () => this.cards.map(c => c.gameObject));
+        this.stack.update();
     }
 
     getCardTransform(): THREE.Object3D {
@@ -92,6 +97,7 @@ export class ExtraDeck extends YGOEntity implements YGOUiElement {
         for (let i = 0; i < this.cards.length; ++i) {
             this.cards[i].gameObject.visible = i < deckSize;
         }
+        this.stack.update();
 
         for (let i = 0; i < this.faceUpCards.length; ++i) {
             const card = this.faceUpCards[i];

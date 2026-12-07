@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { YGODuel } from "../core/YGODuel";
 import { YGOTaskSequence } from "../core/components/tasks/YGOTaskSequence";
 import { Deck } from "./Deck";
+import { HIDDEN_LAYER, PILE_STEP } from "./pile-stack";
+import { CARD_DEPTH } from "../constants";
 
 /** What the Deck touches: the scene, textures, mouse events, actions and the core field. */
 function fakeDuel({ deckSize = 40, autoChangePlayer = false } = {}) {
@@ -31,7 +33,8 @@ describe("Deck", () => {
     const { duel, scene, registerElement } = fakeDuel();
     const deck = newDeck(duel);
     expect(scene.children).toContain(deck.gameObject);
-    expect(scene.children).toHaveLength(61);
+    // The click area, 60 cards and the pile's body (game/pile-stack.ts).
+    expect(scene.children).toHaveLength(62);
     expect(registerElement).toHaveBeenCalledWith(deck);
     expect(deck.getDeckSize()).toBe(60);
   });
@@ -117,5 +120,82 @@ describe("Deck", () => {
     const add = vi.spyOn(sequence, "add");
     expect(deck.createShuffleAnimation({ sequence })).toBe(sequence);
     expect(add).not.toHaveBeenCalled();
+  });
+
+  describe("drawn as one body plus its top card (item 33)", () => {
+    const onCamera = (o: THREE.Object3D) => o.visible && o.layers.test(new THREE.Layers());
+    const cardsOf = (scene: THREE.Scene, deck: Deck) => scene.children.filter((o) => o !== deck.gameObject && o !== deck.stack.body);
+
+    it("only the top card and the body are on the camera's layer", () => {
+      const { duel, scene } = fakeDuel({ deckSize: 33 });
+      const deck = newDeck(duel);
+      deck.updateDeck();
+      const cards = cardsOf(scene, deck);
+      expect(cards.filter((c) => c.visible)).toHaveLength(33);
+      expect(cards.filter(onCamera)).toEqual([deck.getCardTransform()]);
+      expect(cards.slice(0, 32).every((c) => c.layers.isEnabled(HIDDEN_LAYER))).toBe(true);
+      expect(deck.stack.body.visible).toBe(true);
+      expect(deck.getDeckSize()).toBe(33);
+    });
+
+    it("the body fills the pile from the first card's bottom to the top card's bottom", () => {
+      const { duel, scene } = fakeDuel({ deckSize: 10 });
+      const deck = newDeck(duel);
+      deck.updateDeck();
+      const first = cardsOf(scene, deck)[0];
+      const body = deck.stack.body;
+      expect(body.scale.z).toBeCloseTo(9 * PILE_STEP);
+      expect(body.position.z - body.scale.z / 2).toBeCloseTo(first.position.z - CARD_DEPTH / 2);
+      expect(body.position.z + body.scale.z / 2).toBeCloseTo(deck.getCardTransform().position.z - CARD_DEPTH / 2);
+      expect(body.quaternion.angleTo(first.quaternion)).toBeLessThan(1e-6);
+    });
+
+    it("follows the pile's size: a draw, a mill, a deck that runs out", () => {
+      const { duel, scene } = fakeDuel({ deckSize: 40 });
+      const deck = newDeck(duel);
+      deck.updateDeck();
+      deck.updateDeck(35); // a draw of five
+      expect(cardsOf(scene, deck).filter(onCamera)).toEqual([deck.getCardTransform()]);
+      expect(deck.stack.body.scale.z).toBeCloseTo(34 * PILE_STEP);
+      deck.updateDeck(2); // small piles are just their cards
+      expect(deck.stack.body.visible).toBe(false);
+      expect(cardsOf(scene, deck).filter(onCamera)).toHaveLength(2);
+      deck.updateDeck(1);
+      expect(deck.stack.body.visible).toBe(false);
+      expect(cardsOf(scene, deck).filter(onCamera)).toEqual([deck.getCardTransform()]);
+    });
+
+    it("a shuffle draws every card while they move, then the body again", () => {
+      const { duel, scene } = fakeDuel();
+      const deck = newDeck(duel);
+      deck.updateDeck(20);
+      const sequence = deck.createShuffleAnimation({ sequence: new YGOTaskSequence() });
+      sequence.start();
+      sequence.update(0.05);
+      expect(deck.stack.body.visible).toBe(false);
+      expect(cardsOf(scene, deck).filter(onCamera)).toHaveLength(20);
+      for (let i = 0; i < 100 && !sequence.isCompleted(); ++i) sequence.update(0.05);
+      expect(sequence.isCompleted()).toBe(true);
+      expect(deck.stack.body.visible).toBe(true);
+      expect(cardsOf(scene, deck).filter(onCamera)).toEqual([deck.getCardTransform()]);
+      // After the shuffle (and after an undo that resizes it) the pile is whole again.
+      deck.updateDeck(25);
+      expect(deck.getDeckSize()).toBe(25);
+      expect(deck.stack.body.scale.z).toBeCloseTo(24 * PILE_STEP);
+    });
+
+    it("an expansion that never got its collapse (a skipped shuffle) ends by itself", () => {
+      const { duel } = fakeDuel({ deckSize: 30 });
+      const deck = newDeck(duel);
+      deck.updateDeck();
+      const now = vi.spyOn(performance, "now");
+      now.mockReturnValue(1000);
+      deck.stack.expand();
+      expect(deck.stack.body.visible).toBe(false);
+      now.mockReturnValue(1000 + 6000);
+      deck.updateDeck();
+      expect(deck.stack.body.visible).toBe(true);
+      now.mockRestore();
+    });
   });
 });

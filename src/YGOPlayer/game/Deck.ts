@@ -11,6 +11,8 @@ import { PositionTransition } from '../duel-events/utils/position-transition';
 import { Ease } from '../scripts/ease';
 import { MultipleTasks } from '../duel-events/utils/multiple-tasks';
 import { chunkRandomly } from '../scripts/utils';
+import { PileStack } from './pile-stack';
+import { CallbackTransition } from '../duel-events/utils/callback';
 
 export class Deck extends YGOEntity implements YGOUiElement {
 
@@ -19,6 +21,8 @@ export class Deck extends YGOEntity implements YGOUiElement {
     private action: ActionUiMenu;
     public player: number;
     private cards: GameBackCard[];
+    /** The pile drawn as one body plus its top card (game/pile-stack.ts). */
+    public readonly stack: PileStack;
     private hoverGameObject: THREE.Mesh;
     public canInteract: boolean;
 
@@ -60,6 +64,8 @@ export class Deck extends YGOEntity implements YGOUiElement {
         });
 
         this.hoverGameObject.visible = false;
+        this.stack = new PileStack(this.duel.core.scene, () => this.cards.map(c => c.gameObject));
+        this.stack.update();
     }
 
     getCardTransform(): THREE.Object3D {
@@ -77,6 +83,7 @@ export class Deck extends YGOEntity implements YGOUiElement {
         for (let i = 0; i < this.cards.length; ++i) {
             this.cards[i].gameObject.visible = i < deckSize;
         }
+        this.stack.update();
     }
 
     getDeckSize() {
@@ -118,6 +125,8 @@ export class Deck extends YGOEntity implements YGOUiElement {
 
         if (cards.length === 0) return sequence;
 
+        // Every card is drawn on its own while they move (game/pile-stack.ts).
+        sequence.add(new CallbackTransition(() => this.stack.expand()));
         const cardGroups = chunkRandomly(cards, Math.max(1, Math.ceil(cards.length / 4)));
 
         for (let j = 0; j < 4; ++j) {
@@ -142,6 +151,7 @@ export class Deck extends YGOEntity implements YGOUiElement {
             }
             sequence.add(new MultipleTasks(...tasks));
         }
+        sequence.add(new CallbackTransition(() => this.stack.collapse()));
 
         return sequence;
     }
