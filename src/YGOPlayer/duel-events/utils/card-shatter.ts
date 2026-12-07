@@ -84,6 +84,10 @@ function shardMaterial(card: THREE.Object3D, front: boolean): THREE.Material {
   const material = face ? face.clone() : new THREE.MeshBasicMaterial({ color: 0xd8d8d8 });
   material.transparent = true;
   material.side = THREE.DoubleSide;
+  // One pass, not three.js's back-then-front pair for transparent double-sided materials: a
+  // shard is a single flat triangle, so only one of its sides ever faces the camera and the
+  // pair drew the same pixels with twice the calls (18 shards were +36 calls, item 33 peaks).
+  material.forceSinglePass = true;
   material.depthWrite = false;
   material.opacity = 1;
   return material;
