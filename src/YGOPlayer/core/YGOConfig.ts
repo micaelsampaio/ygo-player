@@ -52,7 +52,7 @@ export interface YGOConfig extends YGOProps {
     saveReplay?: (replay: YGOReplayData) => Promise<void>
     reportBug?: (bugReportData: YGOBugReportData) => Promise<void>
     savePuzzle?: (replay: YGOReplayData) => Promise<void>
-    /** Resync a live duel's board from the server's full state (after a desync, item 25d). Default: reload the page. */
+    /** Resync a live duel's board from the server's full state: the "Reload the duel" button after a desync (item 25d). Default: reload the page. */
     reloadDuel?: () => void
   }
 }

@@ -110,6 +110,8 @@ export interface YGODuelUIEvents {
     "assist-options": (options: AssistQueryResult | null) => void;
     "assist-refresh": (payload?: object) => void;
     "assist-notice": (payload?: { message?: string }) => void;
+    /** The board lost track of the server's duel (domain/board-desync.ts): BoardDesyncBanner shows it. */
+    "board-desync": (payload: { notice: import("../domain/board-desync").BoardDesyncNotice }) => void;
     /** The "Your turn" hint banner showed or went away (the first-duel tips wait for it). */
     "turn-hint": (payload: { showing: boolean }) => void;
     "assist-choice-start": (payload?: { code?: number }) => void;

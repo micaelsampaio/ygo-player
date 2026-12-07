@@ -25,6 +25,7 @@ import { ChainLinkBadges } from "./components/chain-links/ChainLinkBadges";
 import { FirstDuelTips } from "./components/first-duel-tips/FirstDuelTips";
 import { PuzzleHUD } from "./puzzle/PuzzleHUD";
 import { DuelPerspectiveContext } from "./duel-perspective";
+import { BoardDesyncBanner } from "./components/board-desync/BoardDesyncBanner";
 
 export type { UiActionState, UiGameConfig, UiMenuState } from "./ui-types";
 
@@ -194,6 +195,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <PhaseBanner duel={duel} />
         <DamageNumbers duel={duel} />
         <ActivationBanner duel={duel} />
+        <BoardDesyncBanner duel={duel} />
         <BattleForecast duel={duel} />
         <PresenceReporter duel={duel} />
         <CardLongPressEffect duel={duel} />

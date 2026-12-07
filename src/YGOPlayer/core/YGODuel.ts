@@ -423,14 +423,18 @@ export class YGODuel {
     };
     let storage: Storage | null = null;
     try { storage = typeof window !== "undefined" ? window.sessionStorage : null; } catch { storage = null; }
+    // The notice with a "Reload the duel" button; nothing reloads by itself.
     handleBoardDesync({
       live: this.client?.type === YGOClientType.PLAYER && this.config.gameMode !== "REPLAY" && !!this.assist,
+      show: (notice) => {
+        this.events.dispatch("system-chat-message", { message: notice.message });
+        this.events.dispatch("board-desync", { notice });
+      },
       notify,
       reloadDuel: this.config.actions?.reloadDuel,
       reloadPage: () => { if (typeof window !== "undefined") window.location.reload(); },
       now: () => Date.now(),
       storage,
-      schedule: (fn, ms) => { setTimeout(fn, ms); },
     });
   }
 
