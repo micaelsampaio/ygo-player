@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { EventBus } from "../scripts/event-bus";
 import type { YGODuelUIEvents } from "./YGODuelUIEvents";
@@ -6,6 +6,7 @@ import {
   AMBIENT_FPS, bindInputRequests, markClockOpacity, bindRenderRequests, RENDER_REQUEST_EVENTS, RenderScheduler, renderMode, TAIL_FRAMES,
 } from "./render-on-demand";
 import { CardTransparentOverlay } from "../game/materials/game-card-material";
+import { YGOPlayerSettingsAdapter } from "./YGOPlayerSettings";
 
 /** A small board: a field plane, a card, a zone highlight, a phase coin with a texture, a light. */
 function board() {
@@ -182,21 +183,27 @@ describe("render requests", () => {
   });
 });
 
-describe("the safe mode switch", () => {
-  const settings = (on: boolean) => ({ getConfigFromPath: (k: "alwaysRender") => (k === "alwaysRender" ? on : undefined) });
-
+describe("the safe mode switch (?render=always only)", () => {
   it("is off by default", () => {
-    expect(renderMode(settings(false), "")).toBe("auto");
-    expect(renderMode(undefined, "")).toBe("auto");
+    expect(renderMode("")).toBe("auto");
+    expect(renderMode("?render=auto")).toBe("auto");
+    expect(renderMode("?render=bogus")).toBe("auto");
   });
 
-  it("is on with the setting", () => {
-    expect(renderMode(settings(true), "")).toBe("always");
+  it("is on with ?render=always", () => {
+    expect(renderMode("?render=always")).toBe("always");
+    expect(renderMode("?x=1&render=always")).toBe("always");
   });
 
-  it("is on with ?render=always, and ?render=auto overrides the setting", () => {
-    expect(renderMode(settings(false), "?render=always")).toBe("always");
-    expect(renderMode(settings(true), "?x=1&render=auto")).toBe("auto");
-    expect(renderMode(settings(false), "?render=bogus")).toBe("auto");
+  it("ignores a stored alwaysRender=true without the query param", () => {
+    const storage = new Map([["ygo_player_settings", JSON.stringify({ alwaysRender: true })]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => { storage.set(k, v); }, removeItem: () => {} });
+    try {
+      const settings = new YGOPlayerSettingsAdapter({ autoSave: false });
+      expect((settings as unknown as { getConfigFromPath(k: string): unknown }).getConfigFromPath("alwaysRender")).toBeUndefined();
+      expect(renderMode("")).toBe("auto");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { EventBus } from "../scripts/event-bus"
 import { deepMerge, getJsonFromLocalStorage, safeStringify } from "../scripts/utils"
 import { safeSetItem } from "../scripts/safe-storage"
+import { isVisualsLevel, migrateVisuals, osPrefersReducedMotion, visualsFlags, type VisualsLevel } from "./slim-mode"
 
 export interface YGOPlayerSettings {
     musicVolume: number
@@ -17,14 +18,15 @@ export interface YGOPlayerSettings {
     chainMode: boolean
     /** Manual duels: a card goes straight to the leftmost free zone instead of asking which one. */
     autoPlaceZone: boolean
+    /** Visuals (core/slim-mode.ts): full, reduced animations or slim. It sets reduceAnimations and
+     * slimMode below (visualsFlags); change it with setVisuals, not those two flags. */
+    visuals: VisualsLevel
     /** Fewer animations: no attack arrow, shake, flash, streaks, sparks, shatter or coin flips;
      * effects become plain fades (as with the OS "reduce motion" setting). */
     reduceAnimations: boolean
     /** Slim mode (core/slim-mode.ts): fewer frames, no shadows or bloom, reduced animations, no
      * command timeline. For slow machines and busy browsers; off unless the player turns it on. */
     slimMode: boolean
-    /** Safe mode for render on demand (core/render-on-demand.ts): draw the field every frame, as before. */
-    alwaysRender: boolean
     /** Assisted Mode: drag a card from the hand onto a zone to play it (core/components/YGOHandDrag). */
     dragFromHand: boolean
     /** Assisted Mode: double-click (double-tap) a card for its quick action (ui/quick-action.ts). */
@@ -64,9 +66,9 @@ const DEFAULT_SETTINGS: YGOPlayerSettings = {
     fieldTheme: "classic",
     chainMode: true,
     autoPlaceZone: false,
+    visuals: "full",
     reduceAnimations: false,
     slimMode: false,
-    alwaysRender: false,
     dragFromHand: true,
     doubleClickAction: true,
     showOpponentActivations: true,
@@ -92,6 +94,11 @@ export class YGOPlayerSettingsAdapter {
         const settings = deepMerge<YGOPlayerSettings>({ ...DEFAULT_SETTINGS }, userSettings);
 
         settings.gameSpeed = Math.min(Math.max(0, settings.gameSpeed), 3);
+        // Item 32: one Visuals level; settings saved before it are migrated from the old flags.
+        settings.visuals = migrateVisuals(userSettings, osPrefersReducedMotion());
+        Object.assign(settings, visualsFlags(settings.visuals));
+        // The old "Always redraw the field" setting (removed, item 32): only ?render=always forces it now.
+        delete (settings as Partial<YGOPlayerSettings> & { alwaysRender?: unknown }).alwaysRender;
 
         return settings;
     }
@@ -174,6 +181,22 @@ export class YGOPlayerSettingsAdapter {
         }
     }
 
+    public getVisuals(): VisualsLevel {
+        return this.data.visuals;
+    }
+
+    /** The Visuals level, with the reduceAnimations / slimMode flags it maps to. */
+    public setVisuals(value: VisualsLevel) {
+        if (!isVisualsLevel(value)) return;
+        const changed = value !== this.data.visuals;
+        this.data.visuals = value;
+        Object.assign(this.data, visualsFlags(value));
+        if (changed) {
+            this.dispatchInternalSave();
+            this.events.dispatch("onSettingsChanged");
+        }
+    }
+
     private dispatchInternalSave() {
         if (this.autoSave) {
             clearTimeout(this.saveTimer);
@@ -188,6 +211,10 @@ export class YGOPlayerSettingsAdapter {
     }
 
     public setConfigFromPath<K extends keyof YGOPlayerSettings>(key: K, value: YGOPlayerSettings[K]) {
+        if (key === "visuals") {
+            this.setVisuals(value as VisualsLevel);
+            return;
+        }
         this.data[key] = value;
         this.events.dispatch("onSettingsChanged");
         this.dispatchInternalSave();

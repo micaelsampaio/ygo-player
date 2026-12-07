@@ -41,3 +41,44 @@ export function shouldDrawFrame(slim: boolean, now: number, lastDrawn: number): 
 export function animationsReduced(settings: SlimSettings | null | undefined): boolean {
   return !!settings?.getConfigFromPath?.("reduceAnimations") || isSlimMode(settings);
 }
+
+/**
+ * The one "Visuals" setting (item 32) replaces the "Reduce animations" and "Slim mode"
+ * checkboxes: Full (everything on), Reduced animations, or Slim (the lightest, with reduced
+ * animations). The level is stored as `visuals`; `reduceAnimations` and `slimMode` stay the
+ * flags every effect reads, and visualsFlags below is the ONE place a level maps to them.
+ */
+export type VisualsLevel = "full" | "reduced" | "slim";
+export const VISUALS_LEVELS: readonly VisualsLevel[] = ["full", "reduced", "slim"];
+
+export function isVisualsLevel(value: unknown): value is VisualsLevel {
+  return typeof value === "string" && (VISUALS_LEVELS as readonly string[]).includes(value);
+}
+
+/** The flags a Visuals level sets (slim includes the reduced animations). */
+export function visualsFlags(level: VisualsLevel): { reduceAnimations: boolean; slimMode: boolean } {
+  return { reduceAnimations: level !== "full", slimMode: level === "slim" };
+}
+
+/** The OS asks for less motion (prefers-reduced-motion: reduce); false when it can't be read. */
+export function osPrefersReducedMotion(): boolean {
+  try {
+    return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Visuals level from the saved settings. A saved `visuals` wins; settings saved before it
+ * (the old checkboxes, read for one release) map slimMode → Slim, else reduceAnimations →
+ * Reduced, else Full; with neither saved, Reduced when the OS asks for less motion, else Full.
+ */
+export function migrateVisuals(saved: unknown, osReduced: boolean): VisualsLevel {
+  const s = saved !== null && typeof saved === "object" ? (saved as Record<string, unknown>) : {};
+  if (isVisualsLevel(s.visuals)) return s.visuals;
+  if (s.slimMode === true) return "slim";
+  if (s.reduceAnimations === true) return "reduced";
+  if ("slimMode" in s || "reduceAnimations" in s) return "full";
+  return osReduced ? "reduced" : "full";
+}

@@ -134,11 +134,10 @@ export class YGODuel {
 
     this.core = new YGOPlayerCore({ canvas });
     this.core.timeScale = this.settings.getGameSpeed();
-    this.renderModeValue = renderMode(this.settings);
+    this.renderModeValue = renderMode();
     bindInputRequests(canvas, (reason) => this.requestRender(reason));
     this.core.events.on("resize", () => this.requestRender("resize"));
     this.settings.events.on("onSettingsChanged", () => {
-      this.renderModeValue = renderMode(this.settings);
       this.requestRender("settings");
     });
     this.core.renderer.setAnimationLoop(this.update.bind(this));

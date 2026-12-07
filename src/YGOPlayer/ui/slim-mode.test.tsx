@@ -35,13 +35,12 @@ describe("slim mode setting", () => {
     const storage = memoryStorage();
     vi.stubGlobal("localStorage", storage);
     const settings = new YGOPlayerSettingsAdapter({ autoSave: false });
-    settings.setConfigFromPath("slimMode", true);
+    settings.setVisuals("slim");
     settings.save();
     const reloaded = new YGOPlayerSettingsAdapter({ autoSave: false });
     expect(isSlimMode(reloaded)).toBe(true);
     expect(animationsReduced(reloaded)).toBe(true);
-    // The player's own "Reduce animations" choice is kept as it was.
-    expect(reloaded.getConfigFromPath("reduceAnimations")).toBe(false);
+    expect(reloaded.getVisuals()).toBe("slim");
   });
 
   it("works without storage (private mode, blocked site data)", () => {
@@ -80,11 +79,11 @@ describe("slim mode root class", () => {
   });
 });
 
-describe("the duel settings' Slim mode toggle", () => {
+describe("the duel settings' Visuals control", () => {
   function settingsDuel(slim: boolean) {
     vi.stubGlobal("localStorage", memoryStorage());
     const settings = new YGOPlayerSettingsAdapter({ autoSave: false });
-    if (slim) settings.setConfigFromPath("slimMode", true);
+    if (slim) settings.setVisuals("slim");
     return {
       settings,
       config: { gameMode: "EDITOR" },
@@ -93,15 +92,28 @@ describe("the duel settings' Slim mode toggle", () => {
       events: { on: () => {}, off: () => {}, dispatch: () => {} },
     } as unknown as YGODuel;
   }
-  const checkbox = (html: string) => html.match(/<input[^>]*id="ygo-setting-slim-mode"[^>]*>/)?.[0];
+  const radio = (html: string, level: string) => html.match(new RegExp(`<input[^>]*id="ygo-setting-visuals-${level}"[^>]*>`))?.[0];
 
-  it("is shown, unchecked by default", () => {
-    const input = checkbox(renderToStaticMarkup(<GameSettingsDialog duel={settingsDuel(false)} />));
-    expect(input).toBeDefined();
-    expect(input).not.toContain("checked");
+  it("shows the three levels, Full checked by default, and no old checkboxes", () => {
+    const html = renderToStaticMarkup(<GameSettingsDialog duel={settingsDuel(false)} />);
+    expect(radio(html, "full")).toContain("checked");
+    expect(radio(html, "reduced")).not.toContain("checked");
+    expect(radio(html, "slim")).not.toContain("checked");
+    expect(html).toContain("Reduced animations");
+    expect(html).toContain("Slim (lightest)");
+    expect(html).not.toContain("ygo-setting-slim-mode");
+    expect(html).not.toContain("ygo-setting-reduce-animations");
   });
 
-  it("is checked when slim mode is on", () => {
-    expect(checkbox(renderToStaticMarkup(<GameSettingsDialog duel={settingsDuel(true)} />))).toContain("checked");
+  it("checks Slim when slim is on", () => {
+    const html = renderToStaticMarkup(<GameSettingsDialog duel={settingsDuel(true)} />);
+    expect(radio(html, "slim")).toContain("checked");
+    expect(radio(html, "full")).not.toContain("checked");
+  });
+
+  it("has no \"Always redraw the field\" checkbox", () => {
+    const html = renderToStaticMarkup(<GameSettingsDialog duel={settingsDuel(false)} />);
+    expect(html).not.toContain("ygo-setting-always-render");
+    expect(html).not.toContain("Always redraw");
   });
 });

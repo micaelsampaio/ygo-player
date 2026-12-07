@@ -11,6 +11,41 @@ import { storedChainStops, storeChainStops, type ChainStops } from "../../duel-p
 import { useCoach } from "../../coach-panel";
 import { isEngineDuel } from "../../../../domain/engine-reachable";
 import { readTurnHintsOn, setTurnHints } from "../../use-turn-hint";
+import type { VisualsLevel } from "../../../../core/slim-mode";
+
+/** The Visuals options (item 32): one control instead of "Reduce animations" and "Slim mode". */
+export const VISUALS_OPTIONS: { level: VisualsLevel; label: string; help: string }[] = [
+  { level: "full", label: "Full", help: "Every effect and animation, as designed." },
+  { level: "reduced", label: "Reduced animations", help: "No attack arrow, shakes, flashes, sparks or coin flips: effects just fade." },
+  { level: "slim", label: "Slim (lightest)", help: "For slow computers: fewer frames, no shadows or glow, reduced animations and no timeline bar." },
+];
+
+/** Visuals: Full / Reduced animations / Slim, a radio group (settings.setVisuals maps it to the effects). */
+function VisualsSetting({ duel }: { duel: YGODuel }) {
+  const [level, setLevel] = useState<VisualsLevel>(() => duel.settings.getVisuals());
+  const choose = (next: VisualsLevel) => { duel.settings.setVisuals(next); setLevel(duel.settings.getVisuals()); };
+  return <fieldset className="ygo-mt-3" style={{ border: 0, padding: 0, margin: 0 }} role="radiogroup" aria-label="Visuals">
+    <legend style={{ padding: 0 }}>Visuals</legend>
+    {VISUALS_OPTIONS.map(({ level: value, label, help }) => {
+      const id = `ygo-setting-visuals-${value}`;
+      return <div key={value} className="ygo-flex ygo-mt-2" style={{ alignItems: "flex-start" }}>
+        <input
+          id={id}
+          style={{ display: "inline-block", width: "auto" }}
+          type="radio"
+          name="ygo-setting-visuals"
+          value={value}
+          checked={level === value}
+          onChange={() => choose(value)}
+        />
+        <label htmlFor={id} style={{ display: "inline-block", flexGrow: 1 }}>
+          {label}
+          <div style={{ fontSize: 12, opacity: 0.75 }}>{help}</div>
+        </label>
+      </div>;
+    })}
+  </fieldset>;
+}
 
 /**
  * "Your turn hints": the line above the hand that says what to press next (ui/turn-hint.ts).
@@ -205,44 +240,7 @@ export function GameSettingsDialog({ duel }: { duel: YGODuel }) {
             </div>
           </div>
 
-          <div className="ygo-flex ygo-mt-3">
-            <input
-              id="ygo-setting-reduce-animations"
-              style={{ display: "inline-block", width: "auto" }}
-              type="checkbox"
-              checked={!!settings.getConfigFromPath("reduceAnimations")}
-              onChange={e => onChangeCheckBox(e, "reduceAnimations")}
-            />
-            <label htmlFor="ygo-setting-reduce-animations" style={{ display: "inline-block", flexGrow: 1 }} title="No attack arrow, screen shake, flashes, sparks, card shatter or coin flips: effects just fade">
-              Reduce animations
-            </label>
-          </div>
-
-          <div className="ygo-flex ygo-mt-3">
-            <input
-              id="ygo-setting-slim-mode"
-              style={{ display: "inline-block", width: "auto" }}
-              type="checkbox"
-              checked={!!settings.getConfigFromPath("slimMode")}
-              onChange={e => onChangeCheckBox(e, "slimMode")}
-            />
-            <label htmlFor="ygo-setting-slim-mode" style={{ display: "inline-block", flexGrow: 1 }} title="For slow computers or a busy browser: the field draws fewer frames, without shadows or glow, with reduced animations and no timeline bar">
-              Slim mode (lighter visuals)
-            </label>
-          </div>
-
-          <div className="ygo-flex ygo-mt-3">
-            <input
-              id="ygo-setting-always-render"
-              style={{ display: "inline-block", width: "auto" }}
-              type="checkbox"
-              checked={!!settings.getConfigFromPath("alwaysRender")}
-              onChange={e => onChangeCheckBox(e, "alwaysRender")}
-            />
-            <label htmlFor="ygo-setting-always-render" style={{ display: "inline-block", flexGrow: 1 }} title="The field is normally redrawn only when something on it changes. If part of the board ever looks stuck, turn this on to redraw it all the time (uses more of your computer)">
-              Always redraw the field
-            </label>
-          </div>
+          <VisualsSetting duel={duel} />
 
           <div className="ygo-flex ygo-mt-3">
             <input

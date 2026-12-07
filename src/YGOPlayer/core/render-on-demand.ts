@@ -17,8 +17,9 @@
  *    braziers, holo tiles): then at AMBIENT_FPS while nothing else changes.
  *
  * Safe mode "always render" brings back the old loop (a frame every tick):
- * the player setting `alwaysRender`, or `?render=always` in the page URL,
- * both read in renderMode() only.
+ * only `?render=always` in the page URL, a hidden support / debug fallback read
+ * in renderMode() only. (The old "Always redraw the field" setting is gone, item
+ * 32; a stored `alwaysRender` is ignored.)
  */
 import * as THREE from "three";
 
@@ -38,11 +39,6 @@ const AMBIENT_FRAME_MS = 1000 / AMBIENT_FPS - 2;
 
 export type RenderMode = "auto" | "always";
 
-/** What renderMode reads (a YGOPlayerSettingsAdapter satisfies it). */
-export interface RenderModeSettings {
-  getConfigFromPath?(key: "alwaysRender"): unknown;
-}
-
 function currentSearch(): string {
   try {
     return typeof location !== "undefined" ? location.search : "";
@@ -51,17 +47,15 @@ function currentSearch(): string {
   }
 }
 
-/** The one place the render mode is decided: `?render=always|auto` wins, then the `alwaysRender` setting. */
-export function renderMode(settings: RenderModeSettings | null | undefined, search: string = currentSearch()): RenderMode {
+/** The one place the render mode is decided: `?render=always` forces the old loop; anything else is "auto". */
+export function renderMode(search: string = currentSearch()): RenderMode {
   let param: string | null = null;
   try {
     param = new URLSearchParams(search).get("render");
   } catch {
     param = null;
   }
-  if (param === "always") return "always";
-  if (param === "auto") return "auto";
-  return settings?.getConfigFromPath?.("alwaysRender") === true ? "always" : "auto";
+  return param === "always" ? "always" : "auto";
 }
 
 export interface RenderStats {
