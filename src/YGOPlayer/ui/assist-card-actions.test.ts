@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CANT_ATTACK_TEXT, CHECKING_MOVES_TEXT, cardActionRows, isMasterDuelStyle, NO_MOVES_TEXT, noMovesText, OPPONENT_TURN_TEXT, rowMatchesCard, WAITING_ENGINE_TEXT } from "./assist-card-actions";
+import { CANT_ATTACK_TEXT, CHAIN_OPEN_TEXT, CHECKING_MOVES_TEXT, PROMPT_OPEN_TEXT, cardActionRows, isMasterDuelStyle, NO_MOVES_TEXT, noMovesText, OPPONENT_TURN_TEXT, rowMatchesCard, WAITING_ENGINE_TEXT } from "./assist-card-actions";
 import { LOC_EXTRA, LOC_GRAVE, LOC_HAND, LOC_MZONE, LOC_SZONE } from "./assist-prompt";
 
 const CARDS: Record<number, { name: string; type: string }> = {
@@ -88,6 +88,17 @@ describe("noMovesText: an empty card menu says why", () => {
     expect(noMovesText(battle, { inFlight: 0, boardPhase: "Battle", localTurn: true })).toBe(NO_MOVES_TEXT);
     // Your Battle Phase, a monster the engine doesn't list as an attacker.
     expect(noMovesText(battle, { inFlight: 0, boardPhase: "Battle", localTurn: true, fieldMonster: true })).toBe(CANT_ATTACK_TEXT);
+  });
+
+  it("names the open choice or chain window that holds the attacks back (item 39), never a bare 'No moves'", () => {
+    const view = { inFlight: 0, boardPhase: "Battle", localTurn: true, fieldMonster: true };
+    const prompt = { available: true, pending: "prompt", ygoPhase: "Battle", prompt: { kind: "card" } } as any;
+    const chain = { available: true, pending: "chain", ygoPhase: "Battle", respond: { activatable: [], canPass: true, forced: false, chainLength: 0 } } as any;
+    expect(noMovesText(prompt, view)).toBe(PROMPT_OPEN_TEXT);
+    expect(noMovesText(chain, view)).toBe(CHAIN_OPEN_TEXT);
+    // A chain window outside the Battle Phase, or on a hand card: nothing about attacking.
+    expect(noMovesText({ ...chain, ygoPhase: "Main Phase 1" }, { ...view, boardPhase: "Main Phase 1" })).toBe(NO_MOVES_TEXT);
+    expect(noMovesText(chain, { ...view, fieldMonster: false })).toBe(NO_MOVES_TEXT);
   });
 });
 

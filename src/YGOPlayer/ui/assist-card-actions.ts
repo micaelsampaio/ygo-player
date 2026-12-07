@@ -86,6 +86,8 @@ export const CHECKING_MOVES_TEXT = "Checking this card's moves…";
 export const WAITING_ENGINE_TEXT = "Waiting for the engine…";
 export const OPPONENT_TURN_TEXT = "It's your opponent's turn: nothing to do with this card now.";
 export const CANT_ATTACK_TEXT = "It can't attack now: it already attacked this turn, or isn't in Attack Position.";
+export const PROMPT_OPEN_TEXT = "Finish the open choice first (its dialog), then this card's moves come back.";
+export const CHAIN_OPEN_TEXT = "A chain window is open: respond or Continue in the panel first, then you can attack.";
 
 /**
  * Why a card menu has no engine moves, so an empty menu never reads as "this card can't" when the
@@ -100,6 +102,10 @@ export function noMovesText(
   if (!result || !result.available) return view.localTurn ? WAITING_ENGINE_TEXT : OPPONENT_TURN_TEXT;
   const shownPhase = (result as { ygoPhase?: string }).ygoPhase;
   if (shownPhase && view.boardPhase && shownPhase !== view.boardPhase) return WAITING_ENGINE_TEXT;
+  // The engine is in the middle of something (item 39): an effect's or an attack's choice, or a
+  // chain window in your Battle Phase. Attacks are offered again once it is answered.
+  if (result.pending === "prompt") return PROMPT_OPEN_TEXT;
+  if (result.pending === "chain" && view.localTurn && view.fieldMonster && view.boardPhase === "Battle") return CHAIN_OPEN_TEXT;
   // Your Battle Phase, the engine's current list: a monster of yours it doesn't list as an attacker.
   if (result.pending === "battle" && view.localTurn && view.fieldMonster) return CANT_ATTACK_TEXT;
   return NO_MOVES_TEXT;
