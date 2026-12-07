@@ -21,7 +21,7 @@ export function perfHudLines(r: PerfReport): string[] {
 export function PerfHudView({ report, onCopy, copied }: { report: PerfReport; onCopy(): void; copied: boolean | null }) {
   return (
     <div className="ygo-perf-hud" role="status" aria-label="Performance" style={{
-      position: "absolute", top: 8, left: 8, zIndex: 60, padding: "6px 8px", borderRadius: 4, pointerEvents: "auto",
+      position: "absolute", top: 8, left: 8, zIndex: 150, padding: "6px 8px", borderRadius: 4, pointerEvents: "auto",
       background: "rgba(0, 0, 0, 0.75)", color: "#d1fae5", font: "11px/1.35 ui-monospace, Menlo, monospace", maxWidth: "calc(100vw - 16px)",
     }}>
       {perfHudLines(report).map((line) => <div key={line.slice(0, 12)}>{line}</div>)}

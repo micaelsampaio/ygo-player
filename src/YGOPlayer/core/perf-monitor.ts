@@ -23,7 +23,7 @@ export function percentile(values: readonly number[], p: number): number | null 
 }
 
 export interface FrameSummary {
-  /** Frames in the window, per second. */
+  /** Frames per second over the frames in the window (their own time, so not low on a young duel). */
   fps: number;
   p50: number | null;
   p95: number | null;
@@ -104,8 +104,11 @@ export class FrameSampler {
     for (let i = 0; i < this.times.length; i++) if (this.times[i] >= from) deltas.push(this.deltas[i]);
     const span = Math.min(ms, this.windowMs) / 1000;
     const round = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+    // Per second of the frames themselves, not of the window: a duel a few seconds old, or a
+    // window with a hidden tab's gap in it, would otherwise read as a low fps.
+    const covered = deltas.reduce((sum, d) => sum + d, 0);
     return {
-      fps: Math.round((deltas.length / span) * 10) / 10,
+      fps: covered > 0 ? Math.round((deltas.length * 1000 / covered) * 10) / 10 : 0,
       p50: round(percentile(deltas, 0.5)),
       p95: round(percentile(deltas, 0.95)),
       p99: round(percentile(deltas, 0.99)),

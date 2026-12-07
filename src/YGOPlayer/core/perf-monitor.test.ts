@@ -29,6 +29,16 @@ describe("FrameSampler", () => {
     expect(f.fps).toBeCloseTo(59.9, 0);
     expect(f.windowS).toBe(WINDOW_MS / 1000);
   });
+  it("fps of a duel younger than the window, or with a gap, is the frames' own rate", () => {
+    const s = new FrameSampler();
+    let t = 0;
+    for (let i = 0; i < 180; i++) { t += 16.7; s.add(t); } // 3 s old
+    expect(s.frames(t).fps).toBeCloseTo(59.9, 0);
+    t += 4000; s.add(t); // a hidden tab
+    for (let i = 0; i < 60; i++) { t += 40; s.add(t); }
+    expect(s.frames(t, 2000).fps).toBe(25);
+    expect(new FrameSampler().frames(0).fps).toBe(0);
+  });
   it("old frames leave the window; a hidden tab's gap isn't a frame", () => {
     const s = new FrameSampler();
     let t = 0;

@@ -7,7 +7,7 @@ export const SLOW_DUEL_TEXT = "This duel is running slowly on this device. Try V
 export function SlowDuelSuggestionView({ onSwitch, onDismiss }: { onSwitch(): void; onDismiss(): void }) {
   return (
     <div className="ygo-slow-duel" role="status" style={{
-      position: "absolute", bottom: 70, left: "50%", transform: "translateX(-50%)", zIndex: 55,
+      position: "absolute", bottom: 70, left: "50%", transform: "translateX(-50%)", zIndex: 125, width: "max-content",
       display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 6, fontSize: 13,
       background: "rgba(20, 24, 32, 0.92)", border: "1px solid rgba(148, 163, 184, 0.5)", color: "#e5e7eb", maxWidth: "calc(100vw - 32px)",
     }}>
