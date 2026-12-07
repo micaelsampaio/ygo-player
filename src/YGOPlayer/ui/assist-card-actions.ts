@@ -80,3 +80,27 @@ export function isMasterDuelStyle(duel: Pick<YGODuel, "assist" | "ygo"> | null |
   const options = duel?.ygo?.options as { assistedMode?: boolean; botDuel?: unknown } | undefined;
   return !!duel?.assist && !!options?.assistedMode && !!options?.botDuel;
 }
+
+export const NO_MOVES_TEXT = "No moves for this card right now";
+export const CHECKING_MOVES_TEXT = "Checking this card's moves…";
+export const WAITING_ENGINE_TEXT = "Waiting for the engine…";
+export const OPPONENT_TURN_TEXT = "It's your opponent's turn: nothing to do with this card now.";
+export const CANT_ATTACK_TEXT = "It can't attack now: it already attacked this turn, or isn't in Attack Position.";
+
+/**
+ * Why a card menu has no engine moves, so an empty menu never reads as "this card can't" when the
+ * options are only late: still being asked for, or from a moment the board isn't at (the board
+ * shows another phase than the options were built in, an undo / a chain still catching up).
+ */
+export function noMovesText(
+  result: AssistQueryResult | null | undefined,
+  view: { inFlight: number; boardPhase?: string; localTurn: boolean; fieldMonster?: boolean },
+): string {
+  if (view.inFlight > 0) return CHECKING_MOVES_TEXT;
+  if (!result || !result.available) return view.localTurn ? WAITING_ENGINE_TEXT : OPPONENT_TURN_TEXT;
+  const shownPhase = (result as { ygoPhase?: string }).ygoPhase;
+  if (shownPhase && view.boardPhase && shownPhase !== view.boardPhase) return WAITING_ENGINE_TEXT;
+  // Your Battle Phase, the engine's current list: a monster of yours it doesn't list as an attacker.
+  if (result.pending === "battle" && view.localTurn && view.fieldMonster) return CANT_ATTACK_TEXT;
+  return NO_MOVES_TEXT;
+}

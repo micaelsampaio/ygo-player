@@ -96,7 +96,7 @@ describe("sectionsFor", () => {
     expect(sections[0].rows[0].label).toBe("#999");
   });
 
-  it("Battle Phase: Activate rows are always quick, attacks keyed by attackingId", () => {
+  it("Battle Phase: Activate rows are always quick, attacks keyed by the attacking copy (code and zone)", () => {
     const sections = sectionsFor(duel, {
       available: true,
       pending: "battle",
@@ -105,7 +105,7 @@ describe("sectionsFor", () => {
     });
     expect(sections.map((s) => s.title)).toEqual(["Quick effects", "Attack"]);
     expect(sections[0].rows[0].tone).toBe("quick");
-    expect(sections[1].rows[0]).toMatchObject({ key: "Attack:5", commandType: "Attack", data: { attackingId: 5 }, highlight: false });
+    expect(sections[1].rows[0]).toMatchObject({ key: `Attack:5:0:${LOC_MZONE}:1`, commandType: "Attack", data: { attackingId: 5, ctrl: 0, loc: LOC_MZONE, seq: 1 }, highlight: false });
   });
 
   it("chain window: quick Activate rows plus a Pass row; Space takes the Pass row", () => {

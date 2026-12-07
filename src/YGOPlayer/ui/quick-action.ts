@@ -12,10 +12,8 @@ import type { YGODuel } from "../core/YGODuel";
 import { handDragAvailable } from "../core/components/YGOHandDrag";
 import { quickActionRow, type QuickActionPlace } from "../domain/default-action";
 import { createDoubleTapDetector, menuOpenDelay, type DoubleTapDetector } from "../domain/double-tap";
-import { zoneToLocation } from "../domain/assist-routing";
-import { doubleClickPosition, LOC_MZONE } from "../domain/assist-prompt";
+import { doubleClickPosition } from "../domain/assist-prompt";
 import { cardActionRows, type CardActionRow } from "./assist-card-actions";
-import { sectionsFor } from "./assist-sections";
 
 interface QuickState {
   taps: DoubleTapDetector;
@@ -73,26 +71,13 @@ function opponentMonsters(duel: YGODuel): number {
   return [...(field.monsterZone ?? []), ...(field.extraMonsterZone ?? [])].filter(Boolean).length;
 }
 
-/** Battle Phase: the Attack row of the monster in `zone` (Attack rows name the card by code only). */
-function attackRows(duel: YGODuel, code: number, zone: string): CardActionRow[] {
-  const result = duel.assistController.options;
-  if (!result?.available || result.pending !== "battle") return [];
-  const where = zoneToLocation(zone);
-  if (!where || where.loc !== LOC_MZONE) return [];
-  const attackable = result.options?.attackable ?? [];
-  if (!attackable.some((ref) => ref.code === code && (ref.loc & LOC_MZONE) !== 0 && (where.seq === null || ref.seq === where.seq))) return [];
-  return sectionsFor(duel, result).flatMap((s) => s.rows)
-    .filter((row) => row.commandType === "Attack" && row.code === code)
-    .map((row) => ({ key: row.key, label: "Attack", commandType: row.commandType, data: row.data, count: row.count }));
-}
-
 /** The move a double-click on your card in `zone` runs right now, or null. */
 export function quickActionFor(duel: YGODuel, card: Card | null | undefined, zone: string, place: QuickActionPlace, player: number): CardActionRow | null {
   if (!card || !quickActionEnabled(duel) || !duel.perspective.isPlayer(player)) return null;
   const result = duel.assistController.options;
   if (!result?.available) return null;
+  // Battle Phase attacks are among the card's rows (per attacking copy, matched by zone).
   const rows = cardActionRows(duel, result, card.id, zone);
-  if (place === "field" && result.pending === "battle") rows.push(...attackRows(duel, card.id, zone));
   return quickActionRow(rows, {
     pending: result.pending,
     place,

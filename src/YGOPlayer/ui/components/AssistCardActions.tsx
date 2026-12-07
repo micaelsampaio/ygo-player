@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Card } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistQueryResult } from "../../domain/assist-query";
-import { cardActionRows, type CardActionRow } from "../assist-card-actions";
+import { cardActionRows, noMovesText, type CardActionRow } from "../assist-card-actions";
 
 /**
  * Master Duel style: the engine's legal moves for this card, at the top of its card menu.
@@ -11,7 +11,12 @@ import { cardActionRows, type CardActionRow } from "../assist-card-actions";
  */
 export function AssistCardActions({ duel, card, zone }: { duel: YGODuel; card: Card; zone: string }) {
   const [options, setOptions] = useState<AssistQueryResult | null>(() => duel.assistController.options);
-  useEffect(() => duel.assistController.subscribe(setOptions), [duel]);
+  useEffect(() => {
+    const unsubscribe = duel.assistController.subscribe(setOptions);
+    // Opened with nothing to go by (or the board moved on since): ask again, the menu fills in.
+    void duel.assistController.refresh();
+    return unsubscribe;
+  }, [duel]);
   const rows = cardActionRows(duel, options, card.id, zone);
 
   const run = (row: CardActionRow) => {
@@ -20,7 +25,14 @@ export function AssistCardActions({ duel, card, zone }: { duel: YGODuel; card: C
   };
 
   if (rows.length === 0) {
-    return <div className="ygo-card-menu-empty" role="status">No moves for this card right now</div>;
+    const state = duel.ygo?.state;
+    const text = noMovesText(options, {
+      inFlight: duel.assistController.inFlight,
+      boardPhase: state?.phase,
+      localTurn: state?.turnPlayer === duel.perspective?.playerIndex,
+      fieldMonster: /^(M|EMZ)2?-/.test(zone),
+    });
+    return <div className="ygo-card-menu-empty" role="status">{text}</div>;
   }
   return <>
     {rows.map((row) => (

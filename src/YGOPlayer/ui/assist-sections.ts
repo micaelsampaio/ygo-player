@@ -177,7 +177,10 @@ export function sectionsFor(duel: YGODuel, result: AssistQueryResult): Section[]
   return [
     // The Battle Phase only allows Spell Speed 2+.
     { title: "Quick effects", rows: cardRows(duel, options.activatable, "Activate", "id", true, () => "quick") },
-    { title: "Attack", rows: cardRows(duel, options.attackable, "Attack", "attackingId") },
+    // Per attacking copy (its zone): a card menu matches the row to the clicked monster by zone, and the
+    // server holds the attack to that copy. A code-only row never matched a field card (item 25c:
+    // "No moves for this card right now" on an attacker the engine listed).
+    { title: "Attack", rows: cardRows(duel, options.attackable, "Attack", "attackingId", false, undefined, { exact: true }) },
     nextPhaseSection,
   ].filter((s) => s.rows.length > 0);
 }

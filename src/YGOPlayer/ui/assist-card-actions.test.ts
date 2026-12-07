@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardActionRows, isMasterDuelStyle, rowMatchesCard } from "./assist-card-actions";
+import { CANT_ATTACK_TEXT, CHECKING_MOVES_TEXT, cardActionRows, isMasterDuelStyle, NO_MOVES_TEXT, noMovesText, OPPONENT_TURN_TEXT, rowMatchesCard, WAITING_ENGINE_TEXT } from "./assist-card-actions";
 import { LOC_EXTRA, LOC_GRAVE, LOC_HAND, LOC_MZONE, LOC_SZONE } from "./assist-prompt";
 
 const CARDS: Record<number, { name: string; type: string }> = {
@@ -40,6 +40,54 @@ describe("cardActionRows", () => {
     expect(cardActionRows(duel, chain, 100, "GY").map((r) => r.label)).toEqual(["Chain: Activate"]);
     expect(cardActionRows(duel, { available: true, pending: "prompt", prompt: { kind: "yesNo" } } as any, 100, "GY")).toEqual([]);
     expect(cardActionRows(duel, null, 100, "GY")).toEqual([]);
+  });
+});
+
+describe("cardActionRows: Battle Phase attacks on the card's own menu (item 25c)", () => {
+  // Ivo's turn-2 board, his side (ygo-core player 1): Aruha M2-1, Abominable M2-3, Yama in the EMZ (ocgcore seq 5 = EMZ2-2).
+  const ARUHA = 26236560, ABOMINABLE = 1966438, YAMA = 24269961;
+  const names: Record<number, { name: string; type: string }> = {
+    [ARUHA]: { name: "Unchained Twins - Aruha", type: "Effect Monster" },
+    [ABOMINABLE]: { name: "Abominable Unchained Soul", type: "Effect Monster" },
+    [YAMA]: { name: "Unchained Soul Lord of Yama", type: "Link Monster" },
+  };
+  const board: any = { ygo: { state: { getCardData: (code: number) => names[code] } } };
+  const battle = (attackable: any[]) => ({ available: true, pending: "battle", ygoPhase: "Battle", nextPhase: "Main Phase 2", options: { attackable, activatable: [], toMain2: false, toEnd: false } }) as any;
+  const all = [ref(ARUHA, LOC_MZONE, 0), ref(ABOMINABLE, LOC_MZONE, 2), ref(YAMA, LOC_MZONE, 5)];
+
+  it("every attacker the engine lists has Attack on its menu (it was 'No moves for this card right now')", () => {
+    const result = battle(all);
+    expect(cardActionRows(board, result, ABOMINABLE, "M2-3")).toMatchObject([{ label: "Attack", commandType: "Attack", data: { attackingId: ABOMINABLE, loc: LOC_MZONE, seq: 2 } }]);
+    expect(cardActionRows(board, result, ARUHA, "M2-1").map((r) => r.label)).toEqual(["Attack"]);
+    expect(cardActionRows(board, result, YAMA, "EMZ2-2").map((r) => r.label)).toEqual(["Attack"]);
+  });
+
+  it("after the first attack the others keep theirs; the one that attacked has none", () => {
+    const result = battle(all.slice(1));
+    expect(cardActionRows(board, result, ARUHA, "M2-1")).toEqual([]);
+    expect(cardActionRows(board, result, ABOMINABLE, "M2-3").map((r) => r.label)).toEqual(["Attack"]);
+    expect(cardActionRows(board, result, YAMA, "EMZ2-2").map((r) => r.label)).toEqual(["Attack"]);
+  });
+
+  it("two copies of one card: each zone its own row (the server holds the attack to that copy)", () => {
+    const result = battle([ref(ABOMINABLE, LOC_MZONE, 2)]);
+    expect(cardActionRows(board, result, ABOMINABLE, "M2-3").map((r) => r.label)).toEqual(["Attack"]);
+    expect(cardActionRows(board, result, ABOMINABLE, "M2-4")).toEqual([]);
+  });
+});
+
+describe("noMovesText: an empty card menu says why", () => {
+  const battle = { available: true, pending: "battle", ygoPhase: "Battle", options: { attackable: [], activatable: [] } } as any;
+  it("still asking, the engine elsewhere, the opponent's turn, or really nothing", () => {
+    expect(noMovesText(battle, { inFlight: 1, boardPhase: "Battle", localTurn: true })).toBe(CHECKING_MOVES_TEXT);
+    expect(noMovesText({ available: false } as any, { inFlight: 0, boardPhase: "Battle", localTurn: true })).toBe(WAITING_ENGINE_TEXT);
+    expect(noMovesText({ available: false } as any, { inFlight: 0, boardPhase: "Battle", localTurn: false })).toBe(OPPONENT_TURN_TEXT);
+    expect(noMovesText(null, { inFlight: 0, localTurn: true })).toBe(WAITING_ENGINE_TEXT);
+    // Options built for another phase than the board shows (an undo, a chain catching up).
+    expect(noMovesText({ ...battle, ygoPhase: "Main Phase 1" }, { inFlight: 0, boardPhase: "Battle", localTurn: true })).toBe(WAITING_ENGINE_TEXT);
+    expect(noMovesText(battle, { inFlight: 0, boardPhase: "Battle", localTurn: true })).toBe(NO_MOVES_TEXT);
+    // Your Battle Phase, a monster the engine doesn't list as an attacker.
+    expect(noMovesText(battle, { inFlight: 0, boardPhase: "Battle", localTurn: true, fieldMonster: true })).toBe(CANT_ATTACK_TEXT);
   });
 });
 
