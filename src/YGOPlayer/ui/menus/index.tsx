@@ -30,6 +30,3 @@ export const MENUS = {
     "duel-endgame-overlay": DuelEndGameOverlay,
     "zero-lp-prompt": ZeroLpPrompt,
 } satisfies Record<string, ComponentType<never>>;
-
-/** The `type` of a "set-ui-menu" / "toggle-ui-menu" event that renders a component. */
-export type YGOUiMenuType = keyof typeof MENUS;

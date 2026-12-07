@@ -141,5 +141,3 @@ export interface HandDragUiState {
     /** The zone under the pointer is a target. */
     overZone: boolean;
 }
-
-export type YGODuelUIEventName = keyof YGODuelUIEvents;

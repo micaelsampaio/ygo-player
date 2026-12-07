@@ -16,12 +16,6 @@ export const STAT_COLORS: Record<StatTone, string> = {
 /** A printed value shown as the secondary number (e.g. DEF while in attack position). */
 export const STAT_SECONDARY_BASE_COLOR = "#c3cad6";
 
-/** The outline and drop shadow that keep the numerals readable on any field. */
-export const STAT_OUTLINE_COLOR = "rgba(6, 10, 24, 0.95)";
-export const STAT_SHADOW_COLOR = "rgba(0, 0, 0, 0.7)";
-
-export const STAT_FONT_FAMILY = `"Barlow Condensed", "Arial Narrow", Arial, sans-serif`;
-
 /**
  * Compares `current` with `base`. Unknown values ("?" ATK, missing data) never
  * count as boosted or lowered.

@@ -34,6 +34,3 @@ export const ACTIONS = {
     "card-zone-attack-menu": CardZoneAttackMenuAction,
     "duel-phase-menu": DuelPhaseActionsMenu,
 } satisfies Record<string, ComponentType<never>>;
-
-/** The `type` of a "set-ui-action" event that renders a component. */
-export type YGOUiActionType = keyof typeof ACTIONS;
