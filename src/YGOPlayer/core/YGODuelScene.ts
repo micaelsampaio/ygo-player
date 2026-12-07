@@ -3,6 +3,7 @@ import { buildColiseum } from "./field-builders/coliseum";
 import { FieldAnimator } from "./field-builders/layout";
 import { DEFAULT_FIELD_THEME, FieldTheme, fieldTheme } from "./field-themes";
 import * as THREE from "three";
+import { mergeStaticDecor } from "../game/meshes/merge-static-decor";
 import { YGOAnimationObject } from "../game/YGOAnimationObject";
 import { YGOGameFieldObject } from "../game/YGOGameFieldObject";
 import { YGOTurnPlayer } from "../game/YGOTurnPlayer";
@@ -125,6 +126,8 @@ export class YGODuelScene {
         this.duel.core.scene.add(directionalLight.target);
 
         if (gameField) {
+            // The scenery's static blocks in one draw call per side (game/meshes/merge-static-decor.ts).
+            mergeStaticDecor(gameField);
             const clonedGameField = gameField.clone();
             const gameFields = this.duel.perspective.playerPOV === 0 ? [gameField, clonedGameField] : [clonedGameField, gameField]
 
