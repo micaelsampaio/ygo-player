@@ -124,7 +124,7 @@ describe("Deck", () => {
 
   describe("drawn as one body plus its top card (item 33)", () => {
     const onCamera = (o: THREE.Object3D) => o.visible && o.layers.test(new THREE.Layers());
-    const cardsOf = (scene: THREE.Scene, deck: Deck) => scene.children.filter((o) => o !== deck.gameObject && o !== deck.stack.body);
+    const cardsOf = (scene: THREE.Scene, deck: Deck) => scene.children.filter((o) => o !== deck.gameObject && o !== deck.stack.body && o !== deck.stack.swarm);
 
     it("only the top card and the body are on the camera's layer", () => {
       const { duel, scene } = fakeDuel({ deckSize: 33 });
@@ -165,7 +165,7 @@ describe("Deck", () => {
       expect(cardsOf(scene, deck).filter(onCamera)).toEqual([deck.getCardTransform()]);
     });
 
-    it("a shuffle draws every card while they move, then the body again", () => {
+    it("a shuffle draws every card while they move (as one instanced mesh), then the body again", () => {
       const { duel, scene } = fakeDuel();
       const deck = newDeck(duel);
       deck.updateDeck(20);
@@ -173,15 +173,50 @@ describe("Deck", () => {
       sequence.start();
       sequence.update(0.05);
       expect(deck.stack.body.visible).toBe(false);
-      expect(cardsOf(scene, deck).filter(onCamera)).toHaveLength(20);
+      const swarm = deck.stack.swarm!;
+      expect(onCamera(swarm)).toBe(true);
+      expect(swarm.count).toBe(20);
+      expect(cardsOf(scene, deck).filter(onCamera)).toHaveLength(0);
       for (let i = 0; i < 100 && !sequence.isCompleted(); ++i) sequence.update(0.05);
       expect(sequence.isCompleted()).toBe(true);
       expect(deck.stack.body.visible).toBe(true);
+      expect(swarm.visible).toBe(false);
       expect(cardsOf(scene, deck).filter(onCamera)).toEqual([deck.getCardTransform()]);
+      expect(cardsOf(scene, deck).some((c) => c.userData.drawnInstanced)).toBe(false);
       // After the shuffle (and after an undo that resizes it) the pile is whole again.
       deck.updateDeck(25);
       expect(deck.getDeckSize()).toBe(25);
       expect(deck.stack.body.scale.z).toBeCloseTo(24 * PILE_STEP);
+    });
+
+    it("the swarm puts each visible card where it is at render time, with the card's look", () => {
+      const { duel, scene } = fakeDuel({ deckSize: 12 });
+      const deck = newDeck(duel, 1);
+      deck.updateDeck();
+      deck.stack.expand();
+      const cards = cardsOf(scene, deck).filter((c) => c.visible) as THREE.Mesh[];
+      expect(cards).toHaveLength(12);
+      expect(cards.every((c) => c.layers.isEnabled(HIDDEN_LAYER) && c.userData.drawnInstanced)).toBe(true);
+      cards[3].position.x += 1.5;
+      cards[7].rotation.z += 0.4;
+      const swarm = deck.stack.swarm!;
+      const version = swarm.instanceMatrix.version;
+      scene.updateMatrixWorld(); // what a render does first
+      expect(swarm.instanceMatrix.version).toBeGreaterThan(version);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < cards.length; i++) {
+        cards[i].updateMatrix();
+        swarm.getMatrixAt(i, m);
+        // The instance buffer is 32-bit floats.
+        m.elements.forEach((v, j) => expect(v).toBeCloseTo(cards[i].matrix.elements[j], 5));
+      }
+      expect(swarm.material).toBe(cards[0].material);
+      expect(swarm.geometry).toBe(cards[0].geometry);
+      expect(swarm.frustumCulled).toBe(false);
+      // Only one swarm per pile, however many shuffles.
+      deck.stack.collapse();
+      deck.stack.expand();
+      expect(scene.children.filter((o) => o.name === "PILE_STACK_SWARM")).toHaveLength(1);
     });
 
     it("an expansion that never got its collapse (a skipped shuffle) ends by itself", () => {

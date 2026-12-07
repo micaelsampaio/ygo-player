@@ -138,6 +138,19 @@ describe("render on demand", () => {
     expect(b.tick()).toBe(false);
   });
 
+  it("a pile card off the camera's layer doesn't draw on a move, unless its pile's swarm draws it", () => {
+    const b = board();
+    b.card.layers.set(31);
+    b.settle();
+    b.card.position.x += 1;
+    expect(b.tick()).toBe(false);
+    b.card.userData.drawnInstanced = true; // an expanded pile (game/pile-stack.ts)
+    b.tick();
+    b.settle();
+    b.card.position.x += 1;
+    expect(b.tick()).toBe(true);
+  });
+
   it("an explicit request draws the next frames (UI events, input, server messages)", () => {
     const b = board();
     b.settle();

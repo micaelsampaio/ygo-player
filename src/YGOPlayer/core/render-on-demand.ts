@@ -179,9 +179,10 @@ export class SceneSignature {
     this.push(o.id);
     this.push(o.visible ? 1 : 0);
     if (!o.visible) return;
-    // Off the camera's layers (a pile's hidden cards): changes there draw nothing.
+    // Off the camera's layers (a pile's hidden cards): changes there draw nothing. A card an
+    // expanded pile draws as an instance (game/pile-stack.ts) is off the layer but still shows.
     this.push(o.layers.mask);
-    if (o.layers.mask !== 0 && !(o.layers.mask & 1)) return;
+    if (o.layers.mask !== 0 && !(o.layers.mask & 1) && !o.userData.drawnInstanced) return;
     const p = o.position, q = o.quaternion, s = o.scale;
     this.push(p.x); this.push(p.y); this.push(p.z);
     this.push(q.x); this.push(q.y); this.push(q.z); this.push(q.w);
