@@ -47,6 +47,7 @@ import { buildCorePlayers, collectCardIds, fetchCardsInto, resolveLocalPlayer, r
 import { YGOAssistController } from "./YGOAssistController";
 import { YGOCoachController } from "./YGOCoachController";
 import { YGOPlayerLogger } from "./YGOPlayerLogger";
+import { handleBoardDesync } from "../domain/board-desync";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
 import type { YGOAssistActions } from "../types";
 import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
@@ -404,6 +405,33 @@ export class YGODuel {
   // @deprecated
   public startDuel() {
 
+  }
+
+  private boardDesynced = false;
+
+  /**
+   * A timeline move couldn't be applied to this board (core/components/commands-controller/recover.ts):
+   * resync it from the server (domain/board-desync.ts). Once per page: the resync reloads it.
+   */
+  public onBoardDesync(error: unknown) {
+    this.logger.error("YGODuel", "board out of sync with the server", error);
+    if (this.boardDesynced) return;
+    this.boardDesynced = true;
+    const notify = (message: string) => {
+      this.events.dispatch("system-chat-message", { message });
+      this.events.dispatch("assist-notice", { message });
+    };
+    let storage: Storage | null = null;
+    try { storage = typeof window !== "undefined" ? window.sessionStorage : null; } catch { storage = null; }
+    handleBoardDesync({
+      live: this.client?.type === YGOClientType.PLAYER && this.config.gameMode !== "REPLAY" && !!this.assist,
+      notify,
+      reloadDuel: this.config.actions?.reloadDuel,
+      reloadPage: () => { if (typeof window !== "undefined") window.location.reload(); },
+      now: () => Date.now(),
+      storage,
+      schedule: (fn, ms) => { setTimeout(fn, ms); },
+    });
   }
 
   public updateField() {

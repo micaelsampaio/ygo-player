@@ -10,6 +10,7 @@ import { Goto } from "./goto";
 import { Play } from "./play";
 import { Redo } from "./redo";
 import { Undo } from "./undo";
+import { inRecover, type RecoverDuel } from "./recover";
 
 export { YGOCommandsControllerState };
 
@@ -183,9 +184,8 @@ export class YGOCommandsController extends YGOComponent {
     if (Number.isInteger(this.pauseRequestedCommandId)) {
       if (this.duel.ygo.peek()?.commandId !== this.pauseRequestedCommandId) {
         const nextCommandId = this.pauseRequestedCommandId as number;
-        this.startRecover(); // start recovers clear pause command id
-        this.duel.ygo.goToCommand(nextCommandId as number);
-        this.endRecover();
+        // start recovers clear pause command id
+        inRecover({ commands: this, logger: this.duel.logger, onBoardDesync: (error: unknown) => this.duel.onBoardDesync?.(error) } as unknown as RecoverDuel, () => this.duel.ygo.goToCommand(nextCommandId as number));
       }
       this.setState(YGOCommandsControllerState.IDLE);
       this.pauseRequestedCommandId = false;
@@ -304,8 +304,18 @@ export class YGOCommandsController extends YGOComponent {
 
     while (this.commandsQueue.length > 0) {
       const cmd = this.commandsQueue.shift(); // FIFO — keep server order
-      cmd?.exec();
-      cmd?.finish();
+      // One command that can't apply (a desync) must not stop the rest from draining, nor leave
+      // a recover that called this half-started (item 25d).
+      try {
+        cmd?.exec();
+      } catch (error) {
+        this.duel.logger.error("YGOCommandsController", "queued command failed while draining, skipping it", error, cmd);
+      }
+      try {
+        cmd?.finish();
+      } catch (error) {
+        this.duel.logger.error("YGOCommandsController", "queued command failed to finish while draining", error, cmd);
+      }
     }
 
     this.commandsQueue.length = 0;

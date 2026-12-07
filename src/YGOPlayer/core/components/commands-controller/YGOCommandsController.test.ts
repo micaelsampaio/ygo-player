@@ -213,6 +213,67 @@ describe("YGOCommandsController", () => {
       expect(log).toEqual(["exec:current", "finish:current"]);
     });
   });
+
+  describe("a timeline move the board can't follow (item 25d: hidden bot card, 'card not found in S2-1')", () => {
+    function desyncDuel() {
+      const { duel, dispatched } = createDuel();
+      const hidden = () => { throw new Error('card "0 - undefined" not found in "S2-1"'); };
+      const d: any = { ...duel, clearActions: vi.fn(), onBoardDesync: vi.fn() };
+      d.ygo = { ...duel.ygo, goToCommand: vi.fn(hidden), undo: vi.fn(), redo: vi.fn() };
+      const controller = new YGOCommandsController(d);
+      d.commands = controller;
+      return { d, controller, dispatched };
+    }
+
+    it("a failing jump (goto) ends the recover, asks for a resync, and the commands queued after it still play", () => {
+      const { d, controller } = desyncDuel();
+      const log: string[] = [];
+      controller.goToCommand({ commandId: 7 });
+      for (let i = 0; i < 41; i++) controller.exec(new TestCommand(`c${i}`, log));
+      vi.runAllTimers();
+      expect(controller.isRecovering()).toBe(false);
+      expect(d.onBoardDesync).toHaveBeenCalledTimes(1);
+      expect(log.filter((l) => l.startsWith("exec:"))).toHaveLength(41);
+      expect(controller.isBusy()).toBe(false);
+    });
+
+    it("a failing undo (run immediately) neither throws nor leaves the controller recovering", () => {
+      const { d, controller } = desyncDuel();
+      expect(() => controller.previousCommand({ commandId: 7 })).not.toThrow();
+      expect(controller.isRecovering()).toBe(false);
+      expect(d.onBoardDesync).toHaveBeenCalledTimes(1);
+      expect(d.updateField).toHaveBeenCalled();
+      const log: string[] = [];
+      controller.exec(new TestCommand("after", log));
+      vi.runAllTimers();
+      expect(log).toEqual(["exec:after", "finish:after"]);
+    });
+
+    it("failing redo / play: no throw, the recover ends, nothing is redone on the half-moved board", () => {
+      const { d, controller } = desyncDuel();
+      controller.nextCommand({ commandId: 9 });
+      vi.runAllTimers();
+      controller.play({ commandId: 9 });
+      vi.runAllTimers();
+      expect(controller.isRecovering()).toBe(false);
+      expect(d.ygo.redo).not.toHaveBeenCalled();
+      expect(d.onBoardDesync).toHaveBeenCalledTimes(2);
+    });
+
+    it("a queued command that throws while a recover drains the queue doesn't stop the drain or the recover", () => {
+      const { duel } = createDuel();
+      const controller = new YGOCommandsController(duel as any);
+      const log: string[] = [];
+      controller.exec(new TestCommand("slow", log, { withHandler: true }));
+      controller.exec(new TestCommand("bad", log, { throws: true }));
+      controller.exec(new TestCommand("ok", log));
+      expect(() => controller.startRecover()).not.toThrow();
+      controller.endRecover();
+      expect(log).toContain("exec:ok");
+      expect(controller.isRecovering()).toBe(false);
+      expect(controller.isBusy()).toBe(false);
+    });
+  });
 });
 
 describe("isAnimating (render on demand, item 33)", () => {

@@ -1,4 +1,5 @@
 import { JSONCommand, YGOClient, YGOCommands, YGOGameUtils, YGOServerGameStateData } from "ygo-core";
+import { inRecover } from "./components/commands-controller/recover";
 import type { YGOCommandPayload, YGOReplayData, YGOServerCommandRequest } from "ygo-core";
 import type { YGODuel } from "./YGODuel";
 import { Command } from "ygo-core";
@@ -402,11 +403,12 @@ export class YGOServerActions extends YGOComponent {
       await this.duel.createYGO(gameState);
 
       if (gameState.commands.length > 0) {
-        this.duel.commands.startRecover();
-        gameState.commands.forEach(command => {
-          this.processServerCommand("server:exec", command);
+        // Always ends the recover, even if a command can't apply (item 25d).
+        inRecover(this.duel, () => {
+          gameState.commands.forEach(command => {
+            this.processServerCommand("server:exec", command);
+          });
         });
-        this.duel.commands.endRecover();
         // The opening hand is known now: its textures go ahead of the rest of the board's.
         this.duel.preloadOpeningHand();
 

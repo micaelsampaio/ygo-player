@@ -1,6 +1,7 @@
 import { BaseControllerCommand } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
+import { inRecover } from "./recover";
 
 export class Goto extends BaseControllerCommand {
 
@@ -15,9 +16,7 @@ export class Goto extends BaseControllerCommand {
       return;
     }
 
-    this.duel.commands.startRecover();
-    this.duel.ygo.goToCommand(this.commandId)
-    this.duel.commands.endRecover();
+    inRecover(this.duel, () => this.duel.ygo.goToCommand(this.commandId));
     this.duel.commands.setState(YGOCommandsControllerState.IDLE);
     this.duel.updateField();
     this.duel.clearActions();

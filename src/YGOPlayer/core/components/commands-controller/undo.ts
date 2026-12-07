@@ -1,5 +1,6 @@
 import type { YGODuel } from "../../YGODuel";
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
+import { inRecover } from "./recover";
 
 export class Undo extends BaseControllerCommand {
 
@@ -16,10 +17,10 @@ export class Undo extends BaseControllerCommand {
       return;
     }
 
-    this.duel.commands.startRecover()
-    this.duel.ygo.goToCommand(this.commandId)
-    this.duel.ygo.undo();
-    this.duel.commands.endRecover()
+    inRecover(this.duel, () => {
+      this.duel.ygo.goToCommand(this.commandId)
+      this.duel.ygo.undo();
+    });
     this.duel.updateField();
     this.duel.clearActions();
   }
