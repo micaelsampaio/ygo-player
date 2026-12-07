@@ -5,6 +5,7 @@ import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers, PileViewer } from "./pile-viewer";
 import { useOfferedPileCodes } from "./use-offered-pile";
 import { LOC_GRAVE } from "../assist-prompt";
+import { onCardImageError } from "../card-image-fallback";
 
 export function Graveyard({
   duel,
@@ -40,6 +41,7 @@ export function Graveyard({
             alt={card.name}
             crossOrigin="anonymous"
             src={duel.assets.cardImageUrl(card)}
+            onError={onCardImageError(duel, card)}
             className={own && offered.has(card.id) ? "ygo-card ygo-card-offered" : "ygo-card"}
           />
         </div>

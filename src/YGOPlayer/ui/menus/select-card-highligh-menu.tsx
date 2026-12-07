@@ -11,6 +11,7 @@ import { CardDetailStats } from "./menu-panel/components/card-detail-stats";
 import { clickableProps } from "../components/a11y";
 import "./menu-panel/components/card-detail.css";
 import "./card-highlight.css";
+import { onCardImageError } from "../card-image-fallback";
 
 /** The enlarged card (click the card name / art in the panel, or long-press a card). */
 export function SelectedCardHighlightedMenu({
@@ -57,7 +58,7 @@ export function SelectedCardHighlightedMenu({
       <span className="ygo-md-corners" aria-hidden="true" />
 
       <div className="ygo-md-highlight-art">
-        <img src={card.images.small_url} alt={card.name} />
+        <img src={card.images.small_url} alt={card.name} onError={onCardImageError(duel, card)} />
       </div>
 
       <div className="ygo-md-highlight-info">

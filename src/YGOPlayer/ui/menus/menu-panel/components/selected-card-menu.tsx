@@ -9,6 +9,7 @@ import { AttributeIcon } from "../../../components/attribute-icon/AttributeIcon"
 import { cardBadge, cardFrameKind, cardNameFontSize, cardTypeStrip } from "./card-detail-info";
 import { CardDetailStats } from "./card-detail-stats";
 import "./card-detail.css";
+import { onCardImageError } from "../../../card-image-fallback";
 
 export function SelectedCardMenu({
   duel,
@@ -76,7 +77,7 @@ export function SelectedCardMenu({
 
       <div className="ygo-md-card-body">
         <div className="ygo-md-card-image" {...clickableProps(openCardHighlighted)}>
-          <img crossOrigin="anonymous" src={card.images.small_url} alt={card.name} />
+          <img crossOrigin="anonymous" src={card.images.small_url} alt={card.name} onError={onCardImageError(duel, card)} />
         </div>
 
         <CardDetailStats card={card} subtype={cardData}>

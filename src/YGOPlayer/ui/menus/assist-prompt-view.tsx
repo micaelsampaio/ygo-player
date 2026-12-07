@@ -26,6 +26,7 @@ import { dropPlaceAnswer, dropPositionAnswer } from "../../domain/hand-drag";
 import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
+import { applyImageFallback, cardImageFallbacks } from "../card-image-fallback";
 
 /**
  * The panel's container (its offsetParent), found from an element rendered
@@ -476,6 +477,8 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
 
   if (inDialog) {
     const imageOf = (code: number) => (code === 0 ? duel.createCdnUrl("/images/card_back.png") : duel.ygo?.state?.getCardData(code)?.images?.small_url);
+    // A card whose image fails (a token has none: item 38): the token image / tile, else the card back.
+    const fallbacksOf = (code: number) => cardImageFallbacks(duel, code === 0 ? null : duel.ygo?.state?.getCardData(code));
     const subjectCode = prompt.code || decodeDescription(prompt.description)?.code;
     const terms = [
       ...PROMPT_KEYWORDS,
@@ -502,7 +505,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
           dialogBody = <CardThumbGroups disabled={busy} groups={thumbGroups([{
             ref: c,
             view: {
-              key: `only:${only}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), selected: true,
+              key: `only:${only}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), imageFallbacks: fallbacksOf(c.code), selected: true,
               badge: candidates.length > 1 ? `×${candidates.length}` : undefined, onClick: confirmOnly, onHover: hoverFor(c),
             },
           }])} />;
@@ -522,7 +525,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
           return {
             ref: c,
             view: {
-              key: group.key, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), selected: picked > 0,
+              key: group.key, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), imageFallbacks: fallbacksOf(c.code), selected: picked > 0,
               badge: copies > 1 ? `×${copies}` : undefined,
               coachTag: pickTag(coachPick, group.indices),
               check: picked > 0 ? (multi && copies > 1 ? String(picked) : "✓") : undefined,
@@ -545,7 +548,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         dialogBody = <CardThumbGroups disabled={busy} groups={thumbGroups(candidates.map((c, i) => ({
           ref: c,
           view: {
-            key: `${i}:${c.code}:${c.loc}:${c.seq}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code),
+            key: `${i}:${c.code}:${c.loc}:${c.seq}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), imageFallbacks: fallbacksOf(c.code),
             coachTag: c.selected ? undefined : pickTag(coachPick, [i]),
             selected: !!c.selected, check: c.selected ? "✓" : undefined, busy: pendingKey === `pick:${i}`,
             onClick: () => respond(`pick:${i}`, { index: i }), onHover: hoverFor(c),
@@ -562,7 +565,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         const image = subjectCode ? imageOf(subjectCode) : undefined;
         dialogBody = image ? (
           <div className="ygo-md-prompt-subject">
-            <img src={image} alt={nameOf(subjectCode as number) ?? ""} className="ygo-md-prompt-thumb-img" draggable={false} />
+            <img src={image} alt={nameOf(subjectCode as number) ?? ""} className="ygo-md-prompt-thumb-img" draggable={false} onError={(e) => applyImageFallback(e.currentTarget, fallbacksOf(subjectCode as number))} />
           </div>
         ) : null;
         footer = <>

@@ -8,6 +8,7 @@ import { stopPropagationCallback } from "../../scripts/utils";
 import { clickableProps } from "../components/a11y";
 import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers } from "./pile-viewer";
+import { onCardImageError } from "../card-image-fallback";
 
 const NO_CARDS: never[] = [];
 
@@ -186,6 +187,7 @@ export function ViewDeckPopup({
                 alt={card.name}
                 crossOrigin="anonymous"
                 src={duel.assets.cardImageUrl(card)}
+                onError={onCardImageError(duel, card)}
                 className="ygo-card"
               />
             ))}

@@ -4,6 +4,7 @@ import { Card, FieldZone, YGOCommands, YGOGameUtils } from "ygo-core";
 import { YGODuel } from "../../core/YGODuel";
 import { YGOSelect } from "../components/select";
 import { YGOInput } from "../components/Input";
+import { onCardImageError } from "../card-image-fallback";
 
 const levelOptions = [
     { label: "1", value: "1" },
@@ -78,7 +79,7 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
             </div>
             <div className="ygo-flex ygo-gap-4 ygo-mt-3 ygo-card-stats-dialog-menu">
                 <div>
-                    <img className="ygo-card" crossOrigin="anonymous" src={card.images.small_url} />
+                    <img className="ygo-card" crossOrigin="anonymous" src={card.images.small_url} onError={onCardImageError(duel, card)} />
                 </div>
                 <div>
                     <table className="ygo-data-table ygo-table-space-2">

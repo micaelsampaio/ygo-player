@@ -11,6 +11,7 @@ import {
   readDeckContents,
 } from "./deck-search";
 import "./style.css";
+import { onCardImageError } from "../../card-image-fallback";
 
 const TARGETS: DeckTakeTarget[] = ["hand", "graveyard", "banish"];
 
@@ -142,7 +143,7 @@ export function DeckSearchPopup({ duel, visible = true }: { duel: YGODuel; visib
                     onClick={() => setSelected(isSelected ? null : entry.id)}
                   >
                     {data?.images?.small_url
-                      ? <img alt="" src={data.images.small_url} className="ygo-card" />
+                      ? <img alt="" src={data.images.small_url} className="ygo-card" onError={onCardImageError(duel, data)} />
                       : <span className="ygo-deck-search-card-name">{name}</span>}
                     {entry.count > 1 && <span className="ygo-deck-search-count">×{entry.count}</span>}
                   </button>

@@ -8,6 +8,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { highlightSegments, LocationGroup, LocationKind } from "./prompt-dialog";
 import "./style.css";
+import { applyImageFallback } from "../../card-image-fallback";
 
 const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 /** Mouse clicks don't focus the tab: Space stays the panel's Continue / Don't respond. */
@@ -94,6 +95,8 @@ export interface ThumbView {
   code: number;
   name: string;
   imageUrl?: string;
+  /** Tried in order when imageUrl fails (ui/card-image-fallback.ts): never a broken image. */
+  imageFallbacks?: string[];
   selected?: boolean;
   busy?: boolean;
   /** "×2" or a picked count, shown at the card's corner. */
@@ -136,7 +139,7 @@ export function CardThumbGroups({ groups, disabled }: { groups: LocationGroup<Th
                 onBlur={() => t.onHover?.(false)}
               >
                 {t.imageUrl
-                  ? <img src={t.imageUrl} alt="" className="ygo-md-prompt-thumb-img" draggable={false} />
+                  ? <img src={t.imageUrl} alt="" className="ygo-md-prompt-thumb-img" draggable={false} onError={(e) => applyImageFallback(e.currentTarget, t.imageFallbacks ?? [])} />
                   : <span className="ygo-md-prompt-thumb-img ygo-md-prompt-thumb-back" aria-hidden="true">{t.code === 0 ? "" : t.name}</span>}
                 {t.badge && <span className="ygo-md-prompt-thumb-badge">{t.badge}</span>}
                 {t.coachTag && <span className="ygo-coach-pick-tag">{t.coachTag}</span>}

@@ -5,6 +5,7 @@ import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers, PileViewer } from "./pile-viewer";
 import { useOfferedPileCodes } from "./use-offered-pile";
 import { LOC_REMOVED } from "../assist-prompt";
+import { onCardImageError } from "../card-image-fallback";
 
 export function Banish({
   duel,
@@ -48,6 +49,7 @@ export function Banish({
                 <img
                   crossOrigin="anonymous"
                   src={isVisible ? duel.assets.cardImageUrl(card) : duel.createCdnUrl("/images/card_back.png")}
+                  onError={onCardImageError(duel, isVisible ? card : null)}
                   className={own && isVisible && offered.has(card.id) ? "ygo-card ygo-card-offered" : "ygo-card"}
                 />
                 {isPlayerPOV && card?.position?.includes("facedown") && (

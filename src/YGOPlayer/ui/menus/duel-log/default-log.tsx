@@ -9,6 +9,7 @@ import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
 
 import { clickableProps } from "../../components/a11y";
+import { onCardImageError } from "../../card-image-fallback";
 const HIDE_CARD_COMMANDS = new Set<CardMoveLog["type"]>([
   "Draw From Deck"
 ])
@@ -70,6 +71,7 @@ export const DefaultLogRow = memo(
                       {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
                       crossOrigin="anonymous"
                       src={duel.assets.cardImageUrl(card)}
+                      onError={onCardImageError(duel, card)}
                       style={{ width: "45px", transform: defenseData }}
                     />
                   </>

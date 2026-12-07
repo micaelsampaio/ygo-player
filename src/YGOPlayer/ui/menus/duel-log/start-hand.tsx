@@ -5,6 +5,7 @@ import { DuelLogContainer, DuelLogRow } from "./duel-log-components";
 import { pileCardPressHandlers } from "../pile-viewer";
 
 import { clickableProps } from "../../components/a11y";
+import { onCardImageError } from "../../card-image-fallback";
 export const StartHandLogRow = memo(function ({
   log,
   duel,
@@ -41,6 +42,7 @@ export const StartHandLogRow = memo(function ({
                     {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
                     crossOrigin="anonymous"
                     src={duel.assets.cardImageUrl(card)}
+                    onError={onCardImageError(duel, card)}
                     style={{ width: "40px" }}
                   />
                 </div>

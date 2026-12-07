@@ -14,6 +14,7 @@ import type { OptionRow } from "../../assist-sections";
 import { isShareTag, SHARE_SOURCE } from "../../../domain/coach";
 import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } from "./prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
+import { cardImageFallbacks } from "../../card-image-fallback";
 import { countdownAnnouncement, countdownText, useAutoPassCountdown, type CountdownMemory } from "./auto-pass-countdown";
 
 /** One window's identity for its countdown: the decision it is, its question and its cards (not the row objects, re-made each render). */
@@ -79,6 +80,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     code: row.code as number,
     name: row.label,
     imageUrl: duel.ygo?.state?.getCardData(row.code as number)?.images?.small_url,
+    imageFallbacks: cardImageFallbacks(duel, duel.ygo?.state?.getCardData(row.code as number)),
     selected: row.key === picked?.key,
     busy: pendingKey === row.key,
     badge: row.count > 1 ? `×${row.count}` : undefined,

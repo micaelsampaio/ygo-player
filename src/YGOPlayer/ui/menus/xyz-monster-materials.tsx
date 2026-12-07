@@ -3,6 +3,7 @@ import type { YGODuel } from "../../core/YGODuel";
 import { ActionUiMenu } from "../../actions/ActionUiMenu";
 import { Card, FieldZone } from "ygo-core";
 import { stopPropagationCallback } from "../../scripts/utils";
+import { onCardImageError } from "../card-image-fallback";
 
 export function XyzMonsterMaterialsMenu({
   duel,
@@ -60,6 +61,7 @@ export function XyzMonsterMaterialsMenu({
             key={material.index}
             crossOrigin="anonymous"
             src={duel.assets.cardImageUrl(material)}
+            onError={onCardImageError(duel, material)}
             className="ygo-card"
           />
         </div>

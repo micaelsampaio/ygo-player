@@ -4,6 +4,7 @@ import { Card, YGOGameUtils } from "ygo-core";
 import { pileCardProps } from "../components/pile-menu";
 import { summonableExtraDeckCodes } from "./extra-deck-highlight";
 import { pileCardPressHandlers, PileViewer } from "./pile-viewer";
+import { onCardImageError } from "../card-image-fallback";
 
 export function ExtraDeck({
   duel,
@@ -47,6 +48,7 @@ export function ExtraDeck({
               }}
               crossOrigin="anonymous"
               src={duel.assets.cardImageUrl(card)}
+              onError={onCardImageError(duel, card)}
               className={offered ? "ygo-card ygo-card-offered" : "ygo-card"}
               title={offered ? `${card.name}: can be Special Summoned now` : undefined}
             />
