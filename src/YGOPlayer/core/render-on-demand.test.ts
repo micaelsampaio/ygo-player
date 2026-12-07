@@ -101,6 +101,36 @@ describe("render on demand", () => {
     });
   }
 
+  it("a material shared by two meshes: a change to it or to either mesh draws", () => {
+    const b = board();
+    const shared = new THREE.MeshBasicMaterial({ color: 0x888888 });
+    const one = new THREE.Mesh(new THREE.PlaneGeometry(), shared);
+    const two = new THREE.Mesh(new THREE.PlaneGeometry(), shared);
+    b.scene.add(one, two);
+    b.settle();
+    shared.color.set(0x999999);
+    expect(b.tick()).toBe(true);
+    b.settle();
+    two.position.y += 1;
+    expect(b.tick()).toBe(true);
+    b.settle();
+    one.visible = false; // the second mesh now describes the material
+    expect(b.tick()).toBe(true);
+  });
+
+  it("a playing command draws every tick without a check, and the board settles after it", () => {
+    const b = board();
+    b.settle();
+    const before = b.scheduler.stats.forced;
+    b.card.position.x += 1;
+    expect(b.framesOver(20, { busy: true })).toBe(20);
+    expect(b.scheduler.stats.forced - before).toBe(20);
+    // The first check after compares against the state before the command: drawn, then still.
+    expect(b.tick()).toBe(true);
+    b.settle();
+    expect(b.framesOver(30)).toBe(0);
+  });
+
   it("a hidden object's changes don't draw (they aren't on screen)", () => {
     const b = board();
     b.settle();

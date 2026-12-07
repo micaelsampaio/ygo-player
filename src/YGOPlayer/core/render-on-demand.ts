@@ -73,6 +73,8 @@ export interface RenderStats {
   changes: number;
   /** Frames drawn only for clock-driven materials. */
   ambient: number;
+  /** Frames drawn without a check (the safe mode, a playing command). */
+  forced: number;
 }
 
 type Uniforms = Record<string, { value: unknown }>;
@@ -240,7 +242,7 @@ export interface RenderFrameInput {
 
 /** Decides, tick by tick, whether a frame is drawn. */
 export class RenderScheduler {
-  public readonly stats: RenderStats = { ticks: 0, frames: 0, skipped: 0, requests: 0, reasons: {}, changes: 0, ambient: 0 };
+  public readonly stats: RenderStats = { ticks: 0, frames: 0, skipped: 0, requests: 0, reasons: {}, changes: 0, ambient: 0, forced: 0 };
   private pending = TAIL_FRAMES;
   private lastDrawAt = -Infinity;
   private readonly signature: SceneSignature;
@@ -259,9 +261,17 @@ export class RenderScheduler {
   /** Whether this tick draws a frame (and counts it). */
   shouldDraw(now: number, input: RenderFrameInput): boolean {
     this.stats.ticks++;
-    // Captured every tick, so the next comparison is against the latest state.
-    const changed = this.signature.capture(input.scenes, input.camera, input.extra);
     let draw = input.always || input.busy;
+    if (draw) {
+      // A frame is drawn anyway (the safe mode, a playing command): no check this tick. The
+      // first check after it compares against an older state and so draws its tail too.
+      this.stats.frames++;
+      this.stats.forced++;
+      this.lastDrawAt = now;
+      return true;
+    }
+    // Captured every tick otherwise, so the next comparison is against the latest state.
+    const changed = this.signature.capture(input.scenes, input.camera, input.extra);
     if (changed) {
       this.pending = Math.max(this.pending, TAIL_FRAMES);
     }

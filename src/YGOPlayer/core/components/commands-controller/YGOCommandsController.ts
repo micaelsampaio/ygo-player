@@ -69,6 +69,11 @@ export class YGOCommandsController extends YGOComponent {
     return !!this.isLocked() || this.commandsQueue.length > 0;
   }
 
+  /** A command's animation is running right now (not merely queued or waiting on a timer). */
+  isAnimating() {
+    return !!this.currentCommand?.handler;
+  }
+
   getState() {
     return this.state;
   }

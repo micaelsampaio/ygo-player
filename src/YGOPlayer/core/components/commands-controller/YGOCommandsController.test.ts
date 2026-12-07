@@ -214,3 +214,15 @@ describe("YGOCommandsController", () => {
     });
   });
 });
+
+describe("isAnimating (render on demand, item 33)", () => {
+  it("is true only while a command's animation runs, not for a queue or a 'playing' state alone", () => {
+    const controller = Object.create(YGOCommandsController.prototype) as YGOCommandsController & { currentCommand?: { handler?: unknown } };
+    controller.currentCommand = undefined;
+    expect(controller.isAnimating()).toBe(false);
+    controller.currentCommand = { handler: undefined };
+    expect(controller.isAnimating()).toBe(false);
+    controller.currentCommand = { handler: {} };
+    expect(controller.isAnimating()).toBe(true);
+  });
+});

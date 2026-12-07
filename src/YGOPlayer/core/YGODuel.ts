@@ -606,7 +606,9 @@ export class YGODuel {
     const canvas = this.core.renderer.domElement;
     const draw = this.renderScheduler.shouldDraw(now, {
       always: this.renderModeValue === "always",
-      busy: !!this.commands?.isBusy?.(),
+      // Only a running animation forces frames: a queue waiting on a timer, or a controller left
+      // in "playing" (a failed rewind), is covered by the scene check like any still board.
+      busy: !!this.commands?.isAnimating?.(),
       scenes: [this.core.scene, this.core.sceneOverlay],
       camera: this.core.camera,
       extra: [canvas.width, canvas.height, this.core.renderFlags()],
