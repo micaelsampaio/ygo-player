@@ -7,22 +7,27 @@ import { HIDDEN_LAYER, PILE_STEP } from "./pile-stack";
 import { CARD_DEPTH } from "../constants";
 
 /** What the Deck touches: the scene, textures, mouse events, actions and the core field. */
-function fakeDuel({ deckSize = 40, autoChangePlayer = false } = {}) {
+function fakeDuel({ deckSize = 40, autoChangePlayer = false, hidden = false, room = "" } = {}) {
   const scene = new THREE.Scene();
   const registerElement = vi.fn();
   const setAction = vi.fn();
+  const clearAction = vi.fn();
+  const dispatch = vi.fn();
   const setActivePlayer = vi.fn();
+  const mainDeck = Array.from({ length: deckSize }, (_, i) => ({ id: hidden ? 0 : 1000 + i }));
   const duel = {
     core: { scene },
     assets: { getTexture: () => new THREE.Texture() },
     perspective: { isPlayerPOV: (player: number) => player === 0 },
     gameController: { getComponent: () => ({ registerElement }) },
-    actionManager: { setAction },
+    actionManager: { setAction, clearAction },
+    events: { dispatch },
     config: { autoChangePlayer },
     setActivePlayer,
-    ygo: { getField: () => ({ mainDeck: new Array(deckSize) }) },
+    serverActions: room ? { room: { id: () => room } } : undefined,
+    ygo: { getField: () => ({ mainDeck: new Array(deckSize) }), state: { fields: [{ mainDeck }, { mainDeck }] } },
   } as unknown as YGODuel;
-  return { duel, scene, registerElement, setAction, setActivePlayer };
+  return { duel, scene, registerElement, setAction, clearAction, dispatch, setActivePlayer };
 }
 
 const position = new THREE.Vector3(-8, -6, 0);
@@ -71,15 +76,36 @@ describe("Deck", () => {
     expect(opponent.quaternion.angleTo(own.quaternion.clone().multiply(halfTurn))).toBeLessThan(1e-6);
   });
 
-  it("a click opens the deck menu, switching the active player when configured to", () => {
+  it("a right click opens the deck menu, switching the active player when configured to", () => {
     const { duel, setAction, setActivePlayer } = fakeDuel({ autoChangePlayer: true });
     const deck = newDeck(duel, 1);
     const event = {} as MouseEvent;
-    deck.onMouseClick(event);
+    deck.onMouseContextMenu(event);
     expect(setActivePlayer).toHaveBeenCalledWith(1);
     const action = setAction.mock.calls[0][0];
     expect(action.eventType).toBe("deck-menu");
     expect(action.eventData).toEqual({ duel, deck, mouseEvent: event });
+  });
+
+  it("a left click opens the deck at once, no menu in between (item 37)", () => {
+    const { duel, setAction, clearAction, dispatch } = fakeDuel();
+    const deck = newDeck(duel);
+    deck.onMouseClick({} as MouseEvent);
+    expect(setAction).not.toHaveBeenCalled();
+    expect(clearAction).toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith("toggle-ui-menu", { group: "game-popup", type: "view-main-deck", data: { duel, deck } });
+  });
+
+  it("a hidden deck: a left click searches your own through the server, else opens the menu", () => {
+    const own = fakeDuel({ hidden: true, room: "r1" });
+    newDeck(own.duel, 0).onMouseClick({} as MouseEvent);
+    expect(own.dispatch).toHaveBeenCalledWith("toggle-ui-menu", { group: "game-popup", type: "deck-search", data: {} });
+    expect(own.setAction).not.toHaveBeenCalled();
+
+    const theirs = fakeDuel({ hidden: true, room: "r1" });
+    newDeck(theirs.duel, 1).onMouseClick({} as MouseEvent);
+    expect(theirs.dispatch).not.toHaveBeenCalled();
+    expect(theirs.setAction.mock.calls[0][0].eventType).toBe("deck-menu");
   });
 
   it("ignores the mouse when the player can't control it", () => {
@@ -87,6 +113,7 @@ describe("Deck", () => {
     const deck = newDeck(duel);
     deck.canInteract = false;
     deck.onMouseClick({} as MouseEvent);
+    deck.onMouseContextMenu({} as MouseEvent);
     deck.onMouseEnter();
     expect(setAction).not.toHaveBeenCalled();
     expect(deck.gameObject.children[0].visible).toBe(false);

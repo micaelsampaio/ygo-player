@@ -13,6 +13,7 @@ import { MultipleTasks } from '../duel-events/utils/multiple-tasks';
 import { chunkRandomly } from '../scripts/utils';
 import { PileStack } from './pile-stack';
 import { CallbackTransition } from '../duel-events/utils/callback';
+import { deckOpenAction } from '../ui/actions/deck-open';
 
 export class Deck extends YGOEntity implements YGOUiElement {
 
@@ -95,7 +96,21 @@ export class Deck extends YGOEntity implements YGOUiElement {
         return 0;
     }
 
+    /**
+     * Left click / tap / Enter: the Deck's list at once (the menu's "View Deck"); a Deck whose
+     * order is hidden opens the server's search instead (your own), else its menu.
+     */
     onMouseClick(event: MouseEvent): void {
+        if (!this.canInteract) return;
+        const open = deckOpenAction(this.duel, this.player);
+        if (open === "menu") { this.onMouseContextMenu(event); return; }
+        this.duel.actionManager.clearAction();
+        if (open === "view") this.duel.events.dispatch("toggle-ui-menu", { group: "game-popup", type: "view-main-deck", data: { duel: this.duel, deck: this } });
+        else this.duel.events.dispatch("toggle-ui-menu", { group: "game-popup", type: "deck-search", data: {} });
+    }
+
+    /** Right click / long-press / menu key: the Deck menu (Shuffle, Mill, View, Search, Draw). */
+    onMouseContextMenu(event: MouseEvent): void {
         if (!this.canInteract) return;
         if (this.duel.config.autoChangePlayer) {
             this.duel.setActivePlayer(this.player);

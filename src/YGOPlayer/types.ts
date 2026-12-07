@@ -34,6 +34,11 @@ export interface YGOUiElement {
   isUiElementHover?: boolean;
   isUiCardElement?: boolean;
   onMouseClick?(event: MouseEvent): void;
+  /**
+   * A pile zone's action menu (Deck, Extra Deck): a right click, a touch long-press, or the
+   * menu key / Shift+F10 while it is under the pointer. Its left click opens the pile instead.
+   */
+  onMouseContextMenu?(event: MouseEvent): void;
   onMouseDown?(event: MouseEvent): void;
   onMouseUp?(event: MouseEvent): void;
   onMouseEnter?(event: MouseEvent): void;

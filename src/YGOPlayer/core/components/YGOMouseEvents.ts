@@ -34,6 +34,23 @@ export function markClickHandled(event: MouseEvent) {
     (event as MouseEvent & { ygoClickHandled?: boolean }).ygoClickHandled = true;
 }
 
+/** A touch held this long without moving opens the pile zone's menu (its right click). */
+export const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP_PX = 10;
+/** A browser's own contextmenu after a long-press / the menu key (Android, Windows): already handled. */
+const CONTEXT_MENU_ECHO_MS = 800;
+
+/** Shift+F10 or the menu key: the keyboard's right click. */
+export function isMenuKey(event: Pick<KeyboardEvent, "key" | "shiftKey">): boolean {
+    return event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+    const el = target as HTMLElement | null;
+    if (!el || typeof el.tagName !== "string") return false;
+    return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName) || !!el.closest?.("[role=dialog],[role=menu]");
+}
+
 function isClickHandled(event: MouseEvent): boolean {
     return !!(event as MouseEvent & { ygoClickHandled?: boolean }).ygoClickHandled;
 }
@@ -45,6 +62,13 @@ export class YGOMouseEvents extends YGOComponent {
     /** The game object pressed on mouse down (compared on mouse up / click). */
     private mouseDownElement: UiObject | null;
     private hoverElement: YGOUiElement | null;
+    /** The last pointer position on the board (the keyboard's open / menu acts there). */
+    private lastPointer = { clientX: 0, clientY: 0 };
+    private longPress: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+    /** The click that ends a long-press (it opened the menu, it is not also a tap). */
+    private swallowClick = false;
+    private contextMenuOpenedAt = -Infinity;
+    private onKeyDown = (event: KeyboardEvent) => this.event_OnKeyDown(event);
     public mousePositionOnScreen: THREE.Vector2 = new THREE.Vector2(0, 0);
     public events: EventBus<YGOMouseEventsEvents>;
 
@@ -70,9 +94,74 @@ export class YGOMouseEvents extends YGOComponent {
         this.eventsReference.onClick = this.event_OnMouseClick.bind(this);
         // Pointer events (mouse and touch alike) only feed drags; clicks and hover stay on the mouse events.
         this.eventsReference.onPointerDown = (e: { nativeEvent: PointerEvent }) => this.event_OnPointerDown(e.nativeEvent);
-        this.eventsReference.onPointerMove = (e: { nativeEvent: PointerEvent }) => this.dragHandler?.onPointerMove(e.nativeEvent);
-        this.eventsReference.onPointerUp = (e: { nativeEvent: PointerEvent }) => this.dragHandler?.onPointerUp(e.nativeEvent);
-        this.eventsReference.onPointerCancel = (e: { nativeEvent: PointerEvent }) => this.dragHandler?.onPointerCancel(e.nativeEvent);
+        this.eventsReference.onPointerMove = (e: { nativeEvent: PointerEvent }) => { this.trackLongPress(e.nativeEvent); this.dragHandler?.onPointerMove(e.nativeEvent); };
+        this.eventsReference.onPointerUp = (e: { nativeEvent: PointerEvent }) => { this.cancelLongPress(); this.dragHandler?.onPointerUp(e.nativeEvent); };
+        this.eventsReference.onPointerCancel = (e: { nativeEvent: PointerEvent }) => { this.cancelLongPress(); this.dragHandler?.onPointerCancel(e.nativeEvent); };
+        // A pile zone's menu: right click (only on the zones that have one), long-press, menu key.
+        this.eventsReference.onContextMenu = (e: { nativeEvent: MouseEvent }) => this.event_OnContextMenu(e.nativeEvent);
+        if (typeof document !== "undefined") document.addEventListener("keydown", this.onKeyDown);
+    }
+
+    /** The pile zone under the pointer that has a menu (Deck, Extra Deck), if any. */
+    private menuElementAt(event: { clientX: number; clientY: number }): YGOUiElement | null {
+        const elements = this.getIntersectsElements(event as MouseEvent);
+        const element = (this.getCardInHandFromInterseptions(elements)?.object ?? elements[0]?.object)?.uiElementRef;
+        return element?.onMouseContextMenu ? element : null;
+    }
+
+    private event_OnContextMenu(event: MouseEvent) {
+        // A held play's cancel (cancel-held-play.ts) or a dialog already took this right click.
+        if (event.defaultPrevented) return;
+        const element = this.menuElementAt(event);
+        if (!element) return;
+        event.preventDefault();
+        if (performance.now() - this.contextMenuOpenedAt < CONTEXT_MENU_ECHO_MS) return;
+        this.openContextMenu(element, event);
+    }
+
+    private openContextMenu(element: YGOUiElement, event: MouseEvent) {
+        this.contextMenuOpenedAt = performance.now();
+        element.onMouseContextMenu!(event);
+    }
+
+    private startLongPress(event: PointerEvent) {
+        this.cancelLongPress();
+        this.swallowClick = false;
+        if (event.pointerType !== "touch") return;
+        const element = this.menuElementAt(event);
+        if (!element) return;
+        const { clientX, clientY } = event;
+        this.longPress = {
+            x: clientX, y: clientY,
+            timer: setTimeout(() => {
+                this.longPress = null;
+                this.swallowClick = true;
+                this.openContextMenu(element, new MouseEvent("contextmenu", { clientX, clientY }));
+            }, LONG_PRESS_MS),
+        };
+    }
+
+    private trackLongPress(event: PointerEvent) {
+        if (!this.longPress) return;
+        if (Math.hypot(event.clientX - this.longPress.x, event.clientY - this.longPress.y) > LONG_PRESS_SLOP_PX) this.cancelLongPress();
+    }
+
+    private cancelLongPress() {
+        if (this.longPress) clearTimeout(this.longPress.timer);
+        this.longPress = null;
+    }
+
+    /** Enter opens the pile zone under the pointer, the menu key / Shift+F10 its menu. */
+    private event_OnKeyDown(event: KeyboardEvent) {
+        if (event.defaultPrevented || event.repeat || isTypingTarget(event.target)) return;
+        const menu = isMenuKey(event);
+        if (!menu && event.key !== "Enter") return;
+        const element = this.hoverElement;
+        if (!element?.onMouseContextMenu) return;
+        event.preventDefault();
+        const at = new MouseEvent(menu ? "contextmenu" : "click", { clientX: this.lastPointer.clientX, clientY: this.lastPointer.clientY });
+        if (menu) this.openContextMenu(element, at);
+        else element.onMouseClick?.(at);
     }
 
     /** The objects among `objects` under the screen point (same projection as the clicks). */
@@ -90,6 +179,7 @@ export class YGOMouseEvents extends YGOComponent {
     }
 
     private event_OnPointerDown(event: PointerEvent) {
+        this.startLongPress(event);
         if (!this.dragHandler) return;
         const elements = this.getIntersectsElements(event);
         const element = this.getCardInHandFromInterseptions(elements)?.object ?? elements[0]?.object;
@@ -103,7 +193,8 @@ export class YGOMouseEvents extends YGOComponent {
     }
 
     public onDestroy(): void {
-
+        this.cancelLongPress();
+        if (typeof document !== "undefined") document.removeEventListener("keydown", this.onKeyDown);
     }
 
     public registerElement(element: YGOUiElement) {
@@ -175,6 +266,12 @@ export class YGOMouseEvents extends YGOComponent {
             this.mouseDownElement = null;
             return;
         }
+        // The tap that ends a long-press: the menu is open, the pile is not also opened.
+        if (this.swallowClick) {
+            this.swallowClick = false;
+            this.mouseDownElement = null;
+            return;
+        }
         const elements = this.getIntersectsElements(event);
         const elementCardInHand = this.getCardInHandFromInterseptions(elements);
 
@@ -204,6 +301,7 @@ export class YGOMouseEvents extends YGOComponent {
     }
 
     private event_OnMouseMove(event: MouseEvent) {
+        this.lastPointer = { clientX: event.clientX, clientY: event.clientY };
         if (this.dragHandler?.isDragging()) return;
         const elements = this.getIntersectsElements(event);
         const elementCardInHand = this.getCardInHandFromInterseptions(elements);
