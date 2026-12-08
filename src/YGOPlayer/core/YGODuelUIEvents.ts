@@ -120,6 +120,8 @@ export interface YGODuelUIEvents {
     "local-decision": (payload: { open: boolean }) => void;
     /** The card detail opened from the activation banner / a duel log row is up, or closed (ui/detail-thinking.ts). */
     "card-detail-thinking": (payload: { open: boolean }) => void;
+    /** The options panel: a prompt or any chain window reached the local player (ui/local-deciding.ts relayDecisionOpen), or no longer. Relayed as duel:deciding. */
+    "relay-decision": (payload: { open: boolean }) => void;
     "assist-choice-start": (payload?: { code?: number }) => void;
     "assist-choice-done": (payload?: { error?: unknown; notices?: string[] }) => void;
     /** A card menu picked one of the engine's moves (Master Duel style): the options panel sends it. */

@@ -66,9 +66,33 @@ export function localDecisionOpen(i: LocalDecisionInputs): boolean {
 /** The event the options panel sends whenever localDecisionOpen changes. */
 export const LOCAL_DECISION_EVENT = "local-decision";
 
+/**
+ * What the OTHER duelist is told (duel:deciding, item 58b, Ivo's option C): an effect's prompt on
+ * screen, or ANY chain window that reached us (real, bluff with only Don't respond, open windows),
+ * either turn. Which windows reach us is the player's chain stops choice (the engine decides:
+ * socket assistedPvp.e2e "whether Bob gets the chain window"): Off = none, so no signal; Bluff =
+ * every window, so nothing told apart; Auto = only with a card to chain, the tell the chain stops
+ * selector discloses (AUTO_TELL_TEXT). Not localDecisionOpen itself: for an open window (no chain
+ * yet) that one reads respond.responding, which depends on our cards and would tell a bluff
+ * window from a real one.
+ */
+export function relayDecisionOpen(i: Pick<LocalDecisionInputs, "enabled" | "gameActive" | "isActive" | "busy" | "pending" | "promptShown">): boolean {
+  if (!i.enabled || !i.gameActive || !i.isActive || i.busy) return false;
+  if (i.pending === "prompt") return i.promptShown;
+  return i.pending === "chain";
+}
+
+/** The event the options panel sends whenever relayDecisionOpen changes (DecidingReporter relays it). */
+export const RELAY_DECISION_EVENT = "relay-decision";
+
 type DecidingEvents = {
   on: (event: typeof LOCAL_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
   off: (event: typeof LOCAL_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
+};
+
+type RelayEvents = {
+  on: (event: typeof RELAY_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
+  off: (event: typeof RELAY_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
 };
 
 /**
@@ -127,7 +151,8 @@ export function opponentDecidingShown(s: {
 /**
  * Item 58b: the opponent's own engine questions (inside an effect, on their turn too), told to us
  * through ygo-socket-server's duel:deciding (transport/handlers/deciding.handler.ts). The sender's
- * options panel dispatches local-decision; DecidingSender turns those into { deciding } events.
+ * options panel dispatches relay-decision (relayDecisionOpen: prompts and every chain window that
+ * reached us); DecidingSender turns those into { deciding } events.
  * Only that boolean goes over the wire, never the question. Not a duel command: never recorded,
  * replays never show it. Duels between two people only (reportsZoneViewing: no bot, solo, puzzle
  * or replay); the server drops it for spectators and bot rooms too.
@@ -149,7 +174,7 @@ const realTimers: Timers = {
 };
 
 /**
- * Coalesces the local-decision events into the duel:deciding events sent: an open is sent only
+ * Coalesces the relay-decision events into the duel:deciding events sent: an open is sent only
  * once it has held DECIDING_DELAY_MS (the same rule as our own pill, so a window auto-passed or
  * replaced never reaches the other side), a close is sent at once for an open that was sent (and
  * cancels one that wasn't), an unchanged state is not sent twice, and an open is re-sent every
@@ -203,7 +228,7 @@ export class DecidingSender {
 }
 
 type ReporterDuel = Pick<YGODuel, "client" | "config"> & {
-  events: DecidingEvents;
+  events: RelayEvents;
   ygo?: { options?: unknown };
   serverActions?: { room?: { id?: () => string | null; send?: (event: string, data?: Record<string, unknown>) => boolean } };
 };
@@ -219,9 +244,9 @@ export function DecidingReporter({ duel }: { duel: ReporterDuel }): null {
     if (!enabled) return undefined;
     const sender = new DecidingSender((deciding) => { duel.serverActions?.room?.send?.(DECIDING_RELAY_EVENT, { deciding }); });
     const onDecision = (payload: { open: boolean }) => sender.update(!!payload?.open);
-    duel.events.on(LOCAL_DECISION_EVENT, onDecision);
+    duel.events.on(RELAY_DECISION_EVENT, onDecision);
     return () => {
-      duel.events.off(LOCAL_DECISION_EVENT, onDecision);
+      duel.events.off(RELAY_DECISION_EVENT, onDecision);
       sender.dispose();
     };
   }, [duel, enabled]);

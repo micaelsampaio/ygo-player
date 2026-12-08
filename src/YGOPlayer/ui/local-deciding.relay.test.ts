@@ -63,6 +63,8 @@ import {
   DecidingReporter,
   DecidingSender,
   LOCAL_DECISION_EVENT,
+  RELAY_DECISION_EVENT,
+  relayDecisionOpen,
   localDecisionOpen,
   type LocalDecisionInputs,
   OPPONENT_DECIDING_EVENT,
@@ -90,7 +92,7 @@ function renderHook<T>(hook: () => T): { current: () => T; rerender: () => void;
   return { current: () => result, rerender: render, unmount: () => harness.unmount() };
 }
 
-type Bus = EventBus<Pick<YGODuelUIEvents, "local-decision" | "opponent-deciding">>;
+type Bus = EventBus<Pick<YGODuelUIEvents, "local-decision" | "relay-decision" | "opponent-deciding">>;
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { harness.unmount(); vi.useRealTimers(); });
@@ -162,15 +164,15 @@ describe("DecidingReporter (the sending side)", () => {
     return { duel, events, send };
   };
 
-  it("sends { deciding } from the options panel's local-decision events, false on answer and on unmount", () => {
+  it("sends { deciding } from the options panel's relay-decision events, false on answer and on unmount", () => {
     const { duel, events, send } = duelWith({});
     const view = renderHook(() => DecidingReporter({ duel }));
-    events.dispatch(LOCAL_DECISION_EVENT, { open: true });
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS);
     expect(send).toHaveBeenLastCalledWith("duel:deciding", { deciding: true });
-    events.dispatch(LOCAL_DECISION_EVENT, { open: false });
+    events.dispatch(RELAY_DECISION_EVENT, { open: false });
     expect(send).toHaveBeenLastCalledWith("duel:deciding", { deciding: false });
-    events.dispatch(LOCAL_DECISION_EVENT, { open: true });
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS);
     view.unmount();
     expect(send).toHaveBeenLastCalledWith("duel:deciding", { deciding: false });
@@ -186,7 +188,7 @@ describe("DecidingReporter (the sending side)", () => {
   ])("sends nothing in %s", (_label, options) => {
     const { duel, events, send } = duelWith(options);
     renderHook(() => DecidingReporter({ duel }));
-    events.dispatch(LOCAL_DECISION_EVENT, { open: true });
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS * 2);
     expect(send).not.toHaveBeenCalled();
   });
@@ -194,14 +196,14 @@ describe("DecidingReporter (the sending side)", () => {
   it("sends nothing outside a server room, or for a spectator", () => {
     const local = duelWith({}, null);
     renderHook(() => DecidingReporter({ duel: local.duel }));
-    local.events.dispatch(LOCAL_DECISION_EVENT, { open: true });
+    local.events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS * 2);
     expect(local.send).not.toHaveBeenCalled();
     harness.unmount();
     const spectator = duelWith({});
     spectator.duel.client = { type: YGOClientType.SPECTATOR };
     renderHook(() => DecidingReporter({ duel: spectator.duel }));
-    spectator.events.dispatch(LOCAL_DECISION_EVENT, { open: true });
+    spectator.events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS * 2);
     expect(spectator.send).not.toHaveBeenCalled();
   });
@@ -287,15 +289,19 @@ describe("the opponent's pill follows the signal, and falls back without it", ()
   });
 });
 
-describe("hidden information: a bluff window relays exactly like a real one (item 60)", () => {
-  // As the engine offers them in PvP (socket assistedPvp.e2e "whether Bob gets the chain window"):
-  // Ash Blossom answering Graceful Charity, and chain stops 'bluff' with nothing to chain.
-  const real: LocalDecisionInputs = {
+describe("option C: every question that reaches us is relayed, a bluff window exactly like a real one", () => {
+  const base: LocalDecisionInputs = {
     enabled: true, gameActive: true, isActive: true, busy: false, pending: "chain", promptShown: false,
-    chainRows: 1, botDuel: false, isLocalTurn: false, respond: { chainLength: 1, forced: false, responding: true },
+    chainRows: 0, botDuel: false, isLocalTurn: false, respond: { chainLength: 0, forced: false, responding: false },
   };
-  const bluff: LocalDecisionInputs = { ...real, chainRows: 0, respond: { chainLength: 1, forced: false, responding: false } };
+  // As the engine offers them in PvP (socket assistedPvp.e2e "whether Bob gets the chain window").
+  const real: LocalDecisionInputs = { ...base, chainRows: 1, respond: { chainLength: 1, forced: false, responding: true } };
+  const bluff: LocalDecisionInputs = { ...base, respond: { chainLength: 1, forced: false, responding: false } };
+  const openReal: LocalDecisionInputs = { ...base, chainRows: 1, respond: { chainLength: 0, forced: false, responding: true } };
+  const openBluff: LocalDecisionInputs = base;
+  const prompt: LocalDecisionInputs = { ...base, pending: "prompt", promptShown: true, respond: undefined };
 
+  /** Replays what the options panel dispatches for `window` (both events), then its answer and unmount. */
   const run = (window: LocalDecisionInputs, answerAfterMs: number) => {
     const events: Bus = new EventBus();
     const log: Array<[number, unknown, unknown]> = [];
@@ -303,23 +309,43 @@ describe("hidden information: a bluff window relays exactly like a real one (ite
     const send = vi.fn((event: string, data: unknown) => { log.push([Date.now() - start, event, data]); return true; });
     const duel = { client: { type: YGOClientType.PLAYER }, config: {}, events, ygo: { options: {} }, serverActions: { room: { id: () => "r1", send } } } as any;
     const view = renderHook(() => DecidingReporter({ duel }));
-    // What the options panel dispatches for the window, then for the answer (busy) and its unmount.
-    events.dispatch(LOCAL_DECISION_EVENT, { open: localDecisionOpen(window) });
+    const dispatch = (w: LocalDecisionInputs) => {
+      events.dispatch(LOCAL_DECISION_EVENT, { open: localDecisionOpen(w) });
+      events.dispatch(RELAY_DECISION_EVENT, { open: relayDecisionOpen(w) });
+    };
+    dispatch(window);
     vi.advanceTimersByTime(answerAfterMs);
-    events.dispatch(LOCAL_DECISION_EVENT, { open: localDecisionOpen({ ...window, busy: true }) });
+    dispatch({ ...window, busy: true });
     vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS);
     view.unmount();
     return log;
   };
+  const EMITTED = [
+    [DECIDING_DELAY_MS, "duel:deciding", { deciding: true }],
+    [DECIDING_DELAY_MS + 200, "duel:deciding", { deciding: false }],
+  ];
 
-  it("same events, same timing, same payload, answered fast or slow", () => {
+  it.each([
+    ["a real window with a response (Ash on Charity)", real],
+    ["a bluff window with only Don't respond", bluff],
+    ["an open window (no chain yet) with a response", openReal],
+    ["an open bluff window with nothing", openBluff],
+    ["an effect prompt", prompt],
+  ])("%s emits duel:deciding, in either turn", (_label, w) => {
+    for (const isLocalTurn of [false, true]) expect(run({ ...w, isLocalTurn }, DECIDING_DELAY_MS + 200)).toEqual(EMITTED);
+  });
+
+  it("a real and a bluff window give the identical sequence (events, timing, payload), answered fast or slow", () => {
     for (const answerAfterMs of [100, DECIDING_DELAY_MS + 200, DECIDING_KEEPALIVE_MS + 1000]) {
       expect(run(bluff, answerAfterMs)).toEqual(run(real, answerAfterMs));
+      expect(run(openBluff, answerAfterMs)).toEqual(run(openReal, answerAfterMs));
     }
-    expect(run(bluff, DECIDING_DELAY_MS + 200)).toEqual([
-      [DECIDING_DELAY_MS, "duel:deciding", { deciding: true }],
-      [DECIDING_DELAY_MS + 200, "duel:deciding", { deciding: false }],
-    ]);
     expect(run(bluff, 100)).toEqual([]);
+  });
+
+  it("nothing for the idle / Battle Phase menu, or a prompt not on screen", () => {
+    for (const w of [{ ...base, pending: "idle" }, { ...base, pending: "battle" }, { ...prompt, promptShown: false }]) {
+      expect(run(w, DECIDING_DELAY_MS * 2)).toEqual([]);
+    }
   });
 });

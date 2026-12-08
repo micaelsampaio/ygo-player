@@ -34,7 +34,7 @@ import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
 import { readNewToBotDuels, useTurnHint } from "./use-turn-hint";
 import { TurnHintBanner } from "./turn-hint-banner";
 import { endTurn } from "../../domain/phase-navigation";
-import { LOCAL_DECISION_EVENT, localDecisionOpen } from "../local-deciding";
+import { LOCAL_DECISION_EVENT, RELAY_DECISION_EVENT, localDecisionOpen, relayDecisionOpen } from "../local-deciding";
 
 /** The name the server posts its duel notices under (ygo-socket-server duel/notice.ts DUEL_NOTICE_NAME). */
 const DUEL_NOTICE_NAME = "ℹ️ Duel";
@@ -418,6 +418,20 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     duel.events.dispatch(LOCAL_DECISION_EVENT, { open: decisionOpen });
   }, [duel, decisionOpen]);
   useEffect(() => () => duel.events.dispatch(LOCAL_DECISION_EVENT, { open: false }), [duel]);
+  // What the other duelist is told (duel:deciding): every question that reached us, prompt or chain
+  // window, never whether we can respond (relayDecisionOpen; chain stops decide what reaches us).
+  const relayOpen = relayDecisionOpen({
+    enabled,
+    gameActive: duel.isGameActive !== false,
+    isActive,
+    busy,
+    pending: result.available ? result.pending : null,
+    promptShown: !!prompt && prompt !== answeredPrompt,
+  });
+  useEffect(() => {
+    duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen });
+  }, [duel, relayOpen]);
+  useEffect(() => () => duel.events.dispatch(RELAY_DECISION_EVENT, { open: false }), [duel]);
 
   if (!enabled) return null;
 
