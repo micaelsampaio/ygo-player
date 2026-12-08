@@ -5,6 +5,7 @@ import type { BotThinkingState } from "./bot-thinking";
 import { isSeatedPlayer, type DuelTurnState } from "./use-duel-turn-state";
 import { WAITING_DELAY_MS } from "./components/player-hud/WaitingBanner";
 import { useDetailThinking } from "./detail-thinking";
+import { reportsZoneViewing } from "./components/player-hud/zone-viewing";
 
 /**
  * "Thinking…" on our own plate while the engine waits on us (item 58), and "Opponent is
@@ -106,9 +107,9 @@ export function useLocalDeciding(duel: Pick<YGODuel, "client" | "config" | "isGa
 /**
  * A duel against a person: the opponent holds priority in OUR turn, i.e. we passed it to them and
  * they choose whether to respond (the signal the board's "Waiting for the opponent…" already
- * uses; nothing new is sent). Not in a bot duel (the bot keeps "Bot is thinking…"), solo, or a
- * test that controls both sides. Their own choices inside an effect or on their own turn carry
- * no signal to us yet (see the item 58 report: a socket relay would be needed).
+ * uses). Not in a bot duel (the bot keeps "Bot is thinking…"), solo, or a test that controls
+ * both sides. The fallback for an opponent whose client sends no duel:deciding (item 58b, below):
+ * once one arrives in this duel, that signal alone decides.
  */
 export function opponentDecidingShown(s: {
   isPlayerClient: boolean;
@@ -123,9 +124,186 @@ export function opponentDecidingShown(s: {
   return s.isPlayerClient && s.gameActive && s.turn >= 1 && s.isLocalTurn && !s.hasPriority;
 }
 
-/** The opponent's "Opponent is thinking…" pill, after the same delay as the waiting banner. */
-export function useOpponentDeciding(duel: Pick<YGODuel, "isGameActive"> & { ygo: { options?: unknown } }, turnState: DuelTurnState): BotThinkingState {
-  const deciding = opponentDecidingShown({
+/**
+ * Item 58b: the opponent's own engine questions (inside an effect, on their turn too), told to us
+ * through ygo-socket-server's duel:deciding (transport/handlers/deciding.handler.ts). The sender's
+ * options panel dispatches local-decision; DecidingSender turns those into { deciding } events.
+ * Only that boolean goes over the wire, never the question. Not a duel command: never recorded,
+ * replays never show it. Duels between two people only (reportsZoneViewing: no bot, solo, puzzle
+ * or replay); the server drops it for spectators and bot rooms too.
+ */
+export const DECIDING_RELAY_EVENT = "duel:deciding";
+/** While a question stays open its state is sent again this often (a tab that closes mid-question
+ * leaves the other side's pill up no longer than DECIDING_STALE_MS). */
+export const DECIDING_KEEPALIVE_MS = 30_000;
+/** The receiver drops an "open" it has heard nothing about for this long. */
+export const DECIDING_STALE_MS = 75_000;
+
+type Timers = {
+  setTimeout: (fn: () => void, ms: number) => unknown;
+  clearTimeout: (id: unknown) => void;
+};
+const realTimers: Timers = {
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+};
+
+/**
+ * Coalesces the local-decision events into the duel:deciding events sent: an open is sent only
+ * once it has held DECIDING_DELAY_MS (the same rule as our own pill, so a window auto-passed or
+ * replaced never reaches the other side), a close is sent at once for an open that was sent (and
+ * cancels one that wasn't), an unchanged state is not sent twice, and an open is re-sent every
+ * DECIDING_KEEPALIVE_MS.
+ */
+export class DecidingSender {
+  private sent = false;
+  private openTimer: unknown = null;
+  private keepAliveTimer: unknown = null;
+
+  constructor(
+    private send: (deciding: boolean) => void,
+    private timers: Timers = realTimers,
+    private delayMs = DECIDING_DELAY_MS,
+  ) {}
+
+  update(open: boolean): void {
+    if (open) {
+      if (this.sent || this.openTimer !== null) return;
+      this.openTimer = this.timers.setTimeout(() => {
+        this.openTimer = null;
+        this.sent = true;
+        this.send(true);
+        this.armKeepAlive();
+      }, this.delayMs);
+      return;
+    }
+    if (this.openTimer !== null) this.timers.clearTimeout(this.openTimer);
+    this.openTimer = null;
+    if (!this.sent) return;
+    this.sent = false;
+    if (this.keepAliveTimer !== null) this.timers.clearTimeout(this.keepAliveTimer);
+    this.keepAliveTimer = null;
+    this.send(false);
+  }
+
+  /** The duel UI unmounts: closes what was sent open, at once. */
+  dispose(): void {
+    this.update(false);
+  }
+
+  private armKeepAlive(): void {
+    if (this.keepAliveTimer !== null) this.timers.clearTimeout(this.keepAliveTimer);
+    this.keepAliveTimer = this.timers.setTimeout(() => {
+      this.keepAliveTimer = null;
+      if (!this.sent) return;
+      this.send(true);
+      this.armKeepAlive();
+    }, DECIDING_KEEPALIVE_MS);
+  }
+}
+
+type ReporterDuel = Pick<YGODuel, "client" | "config"> & {
+  events: DecidingEvents;
+  ygo?: { options?: unknown };
+  serverActions?: { room?: { id?: () => string | null; send?: (event: string, data?: Record<string, unknown>) => boolean } };
+};
+
+/** Tells the other duelist while an engine question waits on us (DecidingSender). Renders nothing. */
+export function DecidingReporter({ duel }: { duel: ReporterDuel }): null {
+  const enabled = reportsZoneViewing({
+    isPlayerClient: isSeatedPlayer(duel),
+    roomId: duel.serverActions?.room?.id?.() ?? null,
+    options: duel.ygo?.options,
+  });
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const sender = new DecidingSender((deciding) => { duel.serverActions?.room?.send?.(DECIDING_RELAY_EVENT, { deciding }); });
+    const onDecision = (payload: { open: boolean }) => sender.update(!!payload?.open);
+    duel.events.on(LOCAL_DECISION_EVENT, onDecision);
+    return () => {
+      duel.events.off(LOCAL_DECISION_EVENT, onDecision);
+      sender.dispose();
+    };
+  }, [duel, enabled]);
+  return null;
+}
+
+/** A duel:deciding event as the receiver gets it: the boolean, or null when it isn't one. */
+export function readDeciding(data: unknown): boolean | null {
+  if (!data || typeof data !== "object") return null;
+  const deciding = (data as Record<string, unknown>).deciding;
+  return typeof deciding === "boolean" ? deciding : null;
+}
+
+/** The duel event duel:deciding is dispatched as (core/room-events.ts). */
+export const OPPONENT_DECIDING_EVENT = "opponent-deciding";
+
+type OpponentDecidingEvents = {
+  on: (event: typeof OPPONENT_DECIDING_EVENT, listener: (data: unknown) => void) => void;
+  off: (event: typeof OPPONENT_DECIDING_EVENT, listener: (data: unknown) => void) => void;
+};
+
+/**
+ * Follows the opponent's duel:deciding events and calls `onChange` with whether they are deciding
+ * (false once closed, or when an open was not heard about for DECIDING_STALE_MS). Returns the stop
+ * function.
+ */
+export function watchOpponentDeciding(events: OpponentDecidingEvents, onChange: (deciding: boolean) => void): () => void {
+  let staleTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearStale = () => {
+    if (staleTimer) clearTimeout(staleTimer);
+    staleTimer = null;
+  };
+  const onDeciding = (data: unknown) => {
+    const deciding = readDeciding(data);
+    if (deciding === null) return;
+    clearStale();
+    onChange(deciding);
+    if (deciding) staleTimer = setTimeout(() => { staleTimer = null; onChange(false); }, DECIDING_STALE_MS);
+  };
+  events.on(OPPONENT_DECIDING_EVENT, onDeciding);
+  return () => {
+    events.off(OPPONENT_DECIDING_EVENT, onDeciding);
+    clearStale();
+  };
+}
+
+type OpponentDecidingInputs = Parameters<typeof opponentDecidingShown>[0];
+
+/**
+ * What the opponent's plate shows. `signal` is the last duel:deciding heard in this duel (null:
+ * none yet, i.e. an older client or no question so far): with one, it alone decides, shown at once
+ * (the sender already held it DECIDING_DELAY_MS); without, the priority rule
+ * (opponentDecidingShown) after WAITING_DELAY_MS.
+ */
+export function opponentDecidingMode(signal: boolean | null, s: OpponentDecidingInputs): { deciding: boolean; immediate: boolean } {
+  if (signal === null) return { deciding: opponentDecidingShown(s), immediate: false };
+  const o = (s.options ?? {}) as { botDuel?: unknown; solo?: unknown; controlOpponentCards?: unknown; puzzle?: unknown };
+  if (o.botDuel || o.solo || o.controlOpponentCards || o.puzzle) return { deciding: false, immediate: true };
+  return { deciding: signal && s.isPlayerClient && s.gameActive, immediate: true };
+}
+
+/** The last duel:deciding heard in this duel (watchOpponentDeciding), null until one arrives. */
+export function useOpponentDecidingSignal(duel: { events?: Partial<OpponentDecidingEvents> }): boolean | null {
+  const [signal, setSignal] = useState<boolean | null>(null);
+  useEffect(() => {
+    const events = duel.events;
+    if (!events?.on || !events?.off) return undefined;
+    return watchOpponentDeciding(events as OpponentDecidingEvents, setSignal);
+  }, [duel]);
+  return signal;
+}
+
+/**
+ * The opponent's "Opponent is thinking…" pill: from their duel:deciding signal when their client
+ * sends it, else from the priority rule after the same delay as the waiting banner.
+ */
+export function useOpponentDeciding(
+  duel: Pick<YGODuel, "isGameActive"> & { ygo: { options?: unknown }; events?: Partial<OpponentDecidingEvents> },
+  turnState: DuelTurnState,
+): BotThinkingState {
+  const signal = useOpponentDecidingSignal(duel);
+  const { deciding, immediate } = opponentDecidingMode(signal, {
     isPlayerClient: turnState.isPlayerClient,
     gameActive: !!duel.isGameActive,
     turn: turnState.turn,
@@ -133,11 +311,12 @@ export function useOpponentDeciding(duel: Pick<YGODuel, "isGameActive"> & { ygo:
     hasPriority: turnState.hasPriority,
     options: duel.ygo?.options,
   });
-  const [shown, setShown] = useState(false);
+  const [delayed, setDelayed] = useState(false);
   useEffect(() => {
-    if (!deciding) { setShown(false); return; }
-    const timer = setTimeout(() => setShown(true), WAITING_DELAY_MS);
+    if (!deciding || immediate) { setDelayed(false); return; }
+    const timer = setTimeout(() => setDelayed(true), WAITING_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [deciding]);
-  return { shown: shown && deciding, announcement: shown && deciding ? OPPONENT_DECIDING_TEXT : "" };
+  }, [deciding, immediate]);
+  const shown = deciding && (immediate || delayed);
+  return { shown, announcement: shown ? OPPONENT_DECIDING_TEXT : "" };
 }

@@ -6,11 +6,11 @@
  *
  * Server side: transport/handlers/puzzle.handler.ts (puzzle:*), room.handler.ts
  * (duel:preferences:set), transport/handlers/deckSearch.handler.ts (duel:deck:*) and
- * transport/handlers/zoneViewing.handler.ts (duel:viewing).
+ * transport/handlers/zoneViewing.handler.ts (duel:viewing) and deciding.handler.ts (duel:deciding).
  */
 
 /** Server event → the duel event (duel.events) it is dispatched as. */
-export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken" | "opponent-zone-viewing";
+export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken" | "opponent-zone-viewing" | "opponent-deciding";
 
 export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "puzzle:state": "puzzle-state",
@@ -19,6 +19,8 @@ export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "duel:deck:taken": "deck-search-taken",
   // The other duelist's open pile viewer, zone name only (ui/components/player-hud/zone-viewing.ts).
   "duel:viewing": "opponent-zone-viewing",
+  // The other duelist has an engine question open, or no longer: a boolean only (ui/local-deciding.ts).
+  "duel:deciding": "opponent-deciding",
 };
 
 /**

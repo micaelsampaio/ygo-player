@@ -11,6 +11,7 @@ import { PlayerHUD } from "./components/player-hud/PlayerHUD";
 import { TurnBanner } from "./components/player-hud/TurnBanner";
 import { WaitingBanner } from "./components/player-hud/WaitingBanner";
 import { ZoneViewingReporter } from "./components/player-hud/ZoneViewing";
+import { DecidingReporter } from "./local-deciding";
 import { PhaseBanner } from "./components/player-hud/PhaseBanner";
 import { DamageNumbers } from "./components/player-hud/DamageNumbers";
 import { ActivationBanner } from "./components/activation-banner/ActivationBanner";
@@ -204,6 +205,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <BattleForecast duel={duel} />
         <PresenceReporter duel={duel} />
         <ZoneViewingReporter duel={duel} menus={menus} />
+        <DecidingReporter duel={duel} />
         <CardLongPressEffect duel={duel} />
         {/* <RotateYourPhoneModal isPortrait={isPortrait} isMobile={isMobile} /> */}
         <RenderUiRefresh duel={duel}>{() => <LeftMenuPanel duel={duel} isMobileLayout={isMobileLayout} showMenus={showFloatingMenus} />}</RenderUiRefresh>
