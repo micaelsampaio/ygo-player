@@ -13,6 +13,7 @@ import "./menu-panel/components/card-detail.css";
 import "./card-highlight.css";
 import { onCardImageError } from "../card-image-fallback";
 import { splitLineByRanges, type TextRange } from "../../domain/activated-effect";
+import { DETAIL_THINKING_EVENT, THINKING_PAUSE_ATTR } from "../detail-thinking";
 
 /**
  * The enlarged card (click the card name / art in the panel, or long-press a card). Opened from
@@ -24,11 +25,14 @@ export function SelectedCardHighlightedMenu({
   card,
   visible = true,
   highlight,
+  thinking = false,
 }: {
   duel: YGODuel;
   card: Card;
   visible: boolean;
   highlight?: TextRange[];
+  /** Opened from an activation: the local player is thinking while it's up (ui/detail-thinking.ts). */
+  thinking?: boolean;
 }) {
   const closeRef = useRef<HTMLDivElement>(null);
   const nameId = useId();
@@ -44,6 +48,13 @@ export function SelectedCardHighlightedMenu({
     if (!open) return;
     return bindEscapeToCancel(document, () => duel.events.dispatch("close-ui-menu", { group: "card-highlight" }));
   }, [open, duel]);
+
+  // The thinking pause (item 59): on while it's open, off when it closes or is replaced.
+  useEffect(() => {
+    if (!open || !thinking) return;
+    duel.events.dispatch(DETAIL_THINKING_EVENT, { open: true });
+    return () => duel.events.dispatch(DETAIL_THINKING_EVENT, { open: false });
+  }, [open, thinking, duel]);
 
   // Move focus into the dialog, and give it back to whatever opened it on close.
   useEffect(() => {
@@ -61,7 +72,7 @@ export function SelectedCardHighlightedMenu({
   return <Modal.Dialog close={closeDialog} visible className="ygo-md-highlight-dialog" labelledBy={nameId} onContextMenu={() => {
     duel.events.dispatch("close-ui-menu", { type: "selected-card-highlight" });
   }}>
-    <div className={`ygo-md-surface ygo-md-highlight ygo-md-frame-${frame}`}>
+    <div className={`ygo-md-surface ygo-md-highlight ygo-md-frame-${frame}`} {...(thinking ? { [THINKING_PAUSE_ATTR]: "" } : {})}>
       <span className="ygo-md-corners" aria-hidden="true" />
 
       <div className="ygo-md-highlight-art">

@@ -10,6 +10,7 @@ import {
 } from "./activation-banner";
 import { clickableProps } from "../a11y";
 import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
+import { THINKING_PAUSE_ATTR } from "../../detail-thinking";
 import "./style.css";
 
 interface Shown extends ActivationBannerItem {
@@ -134,6 +135,7 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
             className={`ygo-activation-banner ygo-activation-${s.kind}${openable ? " ygo-activation-banner-openable" : ""}${s.held ? " ygo-activation-banner-held" : ""}${s.leaving ? " ygo-activation-banner-leaving" : ""}`}
             style={{ animationDuration: s.leaving ? `${RELEASE_MS}ms` : `${s.ms}ms` }}
             title={title}
+            {...(openable ? { [THINKING_PAUSE_ATTR]: "" } : {})}
             onPointerEnter={() => setHold(s.id, true)}
             onPointerLeave={() => setHold(s.id, false)}
             {...clickableProps<HTMLDivElement>(openable ? (e) => {

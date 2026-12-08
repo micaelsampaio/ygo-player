@@ -104,6 +104,8 @@ export class YGODuel {
   public globalHotKeysManager: HotKeyManager;
   public isGameActive: boolean;
   public continuousAccept: boolean = false;
+  /** The card detail opened from the activation banner / a duel log row is up (ui/detail-thinking.ts): a held OK waits. */
+  public detailThinking = false;
   /** The server no longer has this duel (a reconnect found it gone): no move is sent, locally or to the server. */
   public connectionLost = false;
   /** Assisted Mode server duels: the Chain stops setting (ui/menus/duel-preferences.ts),
@@ -163,6 +165,12 @@ export class YGODuel {
     this.events = new EventBus();
     // Render on demand: the duel's UI events ask for frames (core/render-on-demand.ts).
     bindRenderRequests(this.events as never, (reason) => this.requestRender(reason));
+    // The card detail from the banner / log (item 59): a held OK waits while it's open, and
+    // passes on close if the priority is still ours (no game yet: nothing to pass).
+    this.events.on("card-detail-thinking", ({ open }) => {
+      this.detailThinking = !!open;
+      if (!open && this.ygo) this.autoPassHeldPriority();
+    });
     this.isGameActive = true;
     this.globalHotKeysManager = this.createShortcuts();
 
@@ -274,21 +282,29 @@ export class YGODuel {
 
     this.ygo.events.on("set-duel-turn-priority", () => {
       this.events.dispatch("render-ui");
-      // Holding OK, or chain stops Off in a manual duel against someone (no engine to pass for
-      // them): pass on. Not in solo, where passing only hands priority to your other side.
-      const manualAutoPass = !isEngineRoom(this.ygo.options) && !this.ygo.options.controlOpponentCards
-        && this.client?.type === YGOClientType.PLAYER && storedChainStops() === "off";
-      if (this.continuousAccept || manualAutoPass) {
-        const localPlayer = this.perspective.playerIndex;
-        if (localPlayer >= 0 && this.ygo.state.turnPriority === localPlayer) {
-          this.passPriority();
-        }
-      }
+      this.autoPassHeldPriority();
     });
 
     this.ygo.events.on("player-remote-action", remoteData => {
       this.serverActions.ygo.setPlayerRemoteAction(remoteData);
     })
+  }
+
+  /**
+   * Holding OK, or chain stops Off in a manual duel against someone (no engine to pass for
+   * them): pass on. Not in solo, where passing only hands priority to your other side. Not
+   * while the player is reading a card's detail opened from an activation (detailThinking).
+   */
+  private autoPassHeldPriority() {
+    if (this.detailThinking) return;
+    const manualAutoPass = !isEngineRoom(this.ygo.options) && !this.ygo.options.controlOpponentCards
+      && this.client?.type === YGOClientType.PLAYER && storedChainStops() === "off";
+    if (this.continuousAccept || manualAutoPass) {
+      const localPlayer = this.perspective.playerIndex;
+      if (localPlayer >= 0 && this.ygo.state.turnPriority === localPlayer) {
+        this.passPriority();
+      }
+    }
   }
 
   private bindGameActionEvents() {

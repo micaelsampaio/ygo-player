@@ -16,6 +16,7 @@ import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } fr
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
 import { cardImageFallbacks } from "../../card-image-fallback";
 import { countdownAnnouncement, countdownText, useAutoPassCountdown, type CountdownMemory } from "./auto-pass-countdown";
+import { countdownInteractionIgnored, useDetailThinking } from "../../detail-thinking";
 
 /** One window's identity for its countdown: the decision it is, its question and its cards (not the row objects, re-made each render). */
 export function chainWindowKey(decisionId: number | undefined, title: string, rows: ReadonlyArray<{ key: string }>): string {
@@ -103,12 +104,18 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     return () => canvas.removeEventListener("contextmenu", onContextMenu);
   }, [canvas, duel]);
   const resetKey = chainWindowKey(decisionId, title, rows);
+  // The thinking pause (item 59): an activation's card detail open holds the count; opening,
+  // reading and closing it don't stop it for good, it goes on from there once it's closed.
+  const thinking = useDetailThinking(duel.events as never);
+  const thinkingRef = useRef(thinking);
+  thinkingRef.current = thinking;
   const countdown = useAutoPassCountdown({
     seconds: passRow ? autoPassSeconds : null,
     resetKey,
-    paused: busy,
+    paused: busy || thinking,
     onDone: () => cancelRef.current?.(),
     memory: countdownMemory,
+    ignoreInteraction: (event) => countdownInteractionIgnored(thinkingRef.current, event.target),
   });
   const counting = !!countdown && !countdown.stopped && !countdown.fired;
   const rowOf = new Map(cards.map((r) => [r.key, r]));
@@ -154,7 +161,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
           {counting && (
             <div className="ygo-md-autopass" aria-hidden="true">
               <span>{countdownText(countdown.remaining)}</span>
-              <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s` }} />
+              <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s`, ...(thinking ? { animationPlayState: "paused" } : {}) }} />
             </div>
           )}
           <span className="ygo-visually-hidden" role="status" aria-live="polite">{countdownAnnouncement(countdown, autoPassSeconds)}</span>

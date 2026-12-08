@@ -7,6 +7,7 @@ import { pileCardPressHandlers } from "../pile-viewer";
 import { memo } from "react";
 import { activatedEffectRanges, activatedEffectText } from "../../../domain/activated-effect";
 import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
+import { THINKING_PAUSE_ATTR } from "../../detail-thinking";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
 
@@ -88,6 +89,7 @@ export const DefaultLogRow = memo(
                 <div
                   className={`ygo-text-sm ygo-mb-1 ygo-text-bold ygo-text-center${openDetail ? " ygo-duel-log-open-detail" : ""}`}
                   {...clickableProps(openDetail, openDetail ? `${card.name}: show the card` : undefined)}
+                  {...(openDetail ? { [THINKING_PAUSE_ATTR]: "" } : {})}
                 >
                   {log.type}
                   {log.chainLink ? <span className="ygo-duel-log-chain-link"> · Chain Link {log.chainLink}</span> : null}
@@ -134,6 +136,7 @@ function LogEffectText({ text, onOpen }: { text: string | undefined; onOpen?: ()
   return (
     <div
       className={`ygo-duel-log-effect-text ygo-text-sm ygo-mb-1${onOpen ? " ygo-duel-log-open-detail" : ""}`}
+      {...(onOpen ? { [THINKING_PAUSE_ATTR]: "" } : {})}
       // The header line above is the row's button; the text is a second way in for the pointer.
       onClick={onOpen}
     >

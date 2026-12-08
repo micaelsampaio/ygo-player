@@ -117,6 +117,8 @@ export interface YGODuelUIEvents {
     "turn-hint": (payload: { showing: boolean }) => void;
     /** The options panel: an engine question waits on the local player, shown to them (ui/local-deciding.ts), or no longer. */
     "local-decision": (payload: { open: boolean }) => void;
+    /** The card detail opened from the activation banner / a duel log row is up, or closed (ui/detail-thinking.ts). */
+    "card-detail-thinking": (payload: { open: boolean }) => void;
     "assist-choice-start": (payload?: { code?: number }) => void;
     "assist-choice-done": (payload?: { error?: unknown; notices?: string[] }) => void;
     /** A card menu picked one of the engine's moves (Master Duel style): the options panel sends it. */

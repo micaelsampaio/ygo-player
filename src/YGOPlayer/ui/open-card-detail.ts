@@ -22,7 +22,8 @@ export function openActivatedCardDetail(
   duel.events.dispatch("set-ui-menu", {
     group: "card-highlight",
     type: "selected-card-highlight",
-    data: { duel, card, highlight: highlight?.length ? highlight : undefined },
+    // thinking: the "thinking pause" while it's open (detail-thinking.ts).
+    data: { duel, card, highlight: highlight?.length ? highlight : undefined, thinking: true },
   });
   return true;
 }

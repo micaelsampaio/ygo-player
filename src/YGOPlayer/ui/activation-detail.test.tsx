@@ -105,7 +105,7 @@ describe("opening the card detail from an activation", () => {
     const highlight = activatedEffectRanges(FAIMENA, { zone: "H2-1" });
     expect(openActivatedCardDetail(duel as never, FAIMENA as never, highlight)).toBe(true);
     expect(duel.events.dispatch).toHaveBeenCalledWith("set-ui-menu", {
-      group: "card-highlight", type: "selected-card-highlight", data: { duel, card: FAIMENA, highlight },
+      group: "card-highlight", type: "selected-card-highlight", data: { duel, card: FAIMENA, highlight, thinking: true },
     });
   });
   it("no derivation: the dialog opens without a highlight", () => {

@@ -4,6 +4,7 @@ import { chainDialogFor } from "./menus/chain-dialog-rule";
 import type { BotThinkingState } from "./bot-thinking";
 import { isSeatedPlayer, type DuelTurnState } from "./use-duel-turn-state";
 import { WAITING_DELAY_MS } from "./components/player-hud/WaitingBanner";
+import { useDetailThinking } from "./detail-thinking";
 
 /**
  * "Thinking…" on our own plate while the engine waits on us (item 58), and "Opponent is
@@ -97,7 +98,9 @@ export function useLocalDeciding(duel: Pick<YGODuel, "client" | "config" | "isGa
   const [shown, setShown] = useState(false);
   const seated = isSeatedPlayer(duel);
   useEffect(() => (seated ? watchLocalDeciding(duel.events, setShown) : undefined), [duel, seated]);
-  return { shown: shown && seated && !!duel.isGameActive, announcement: "" };
+  // Reading an activation's card detail (item 59's thinking pause): "Thinking…" at once.
+  const reading = useDetailThinking(duel.events as never);
+  return { shown: (shown || reading) && seated && !!duel.isGameActive, announcement: "" };
 }
 
 /**

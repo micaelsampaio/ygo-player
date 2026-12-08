@@ -79,12 +79,14 @@ export function keyedCountdownStep(prev: KeyedCountdown, action: { key: string; 
  * starts it again; `paused` (a move in flight) holds it. Calls `onDone` once at 0.
  * With `memory`, a remount for the same `resetKey` resumes the count instead of restarting it.
  */
-export function useAutoPassCountdown({ seconds, resetKey, paused, onDone, memory }: {
+export function useAutoPassCountdown({ seconds, resetKey, paused, onDone, memory, ignoreInteraction }: {
   seconds: number | null | undefined;
   resetKey: string;
   paused: boolean;
   onDone: () => void;
   memory?: CountdownMemory | null;
+  /** A touch that doesn't stop it (item 59: opening / reading / closing an activation's card detail, which pauses it instead). */
+  ignoreInteraction?: (event: Event) => boolean;
 }): CountdownState | null {
   const on = !!seconds && seconds > 0;
   const length = on ? (seconds as number) : 0;
@@ -102,6 +104,8 @@ export function useAutoPassCountdown({ seconds, resetKey, paused, onDone, memory
   pausedRef.current = paused;
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const ignoreRef = useRef(ignoreInteraction);
+  ignoreRef.current = ignoreInteraction;
 
   useEffect(() => {
     if (memory && on && keyed.key === key) memory.current = { key: resetKey, seconds: length, state: keyed.state };
@@ -111,7 +115,10 @@ export function useAutoPassCountdown({ seconds, resetKey, paused, onDone, memory
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(() => dispatch({ key, event: { type: "tick", paused: pausedRef.current } }), 1000);
-    const stop = () => dispatch({ key, event: { type: "interact" } });
+    const stop = (event: Event) => {
+      if (ignoreRef.current?.(event)) return;
+      dispatch({ key, event: { type: "interact" } });
+    };
     for (const type of INTERACTIONS) document.addEventListener(type, stop, { capture: true, passive: true });
     return () => {
       clearInterval(timer);
