@@ -103,16 +103,46 @@
   10%, 85% { opacity: 1; }
 }
 
-/* The card's effect text under its name, clamped to three lines. */
+/* The activated effect's text under its name: wraps, up to five lines (a longer one is cut
+   there); hovering or clicking it shows all of it and holds the banner up. The text is the one
+   part that takes the pointer. */
 .ygo-player-core .ygo-activation-banner-text {
   margin-top: 3px;
   font-size: 12px;
   line-height: 1.35;
   color: rgba(236, 236, 240, 0.85);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
+  white-space: pre-line;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ygo-player-core .ygo-activation-banner-text-full {
+  display: block;
+  -webkit-line-clamp: unset;
+  max-height: min(50vh, 320px);
+  overflow-y: auto;
+}
+
+/* Held (hovered / clicked open): fully shown, its timed animation stopped. */
+.ygo-player-core .ygo-activation-banner.ygo-activation-banner-held {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+/* Let go after its time: a short fade. */
+.ygo-player-core .ygo-activation-banner.ygo-activation-banner-leaving {
+  animation-name: ygo-activation-banner-out;
+  animation-timing-function: ease-in;
+}
+
+@keyframes ygo-activation-banner-out {
+  0% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0; transform: translateX(22px); }
 }
 
 @media (max-width: 640px) {

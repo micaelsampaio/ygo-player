@@ -80,3 +80,22 @@ describe("bannerTopUnderHud", () => {
     expect(bannerTopUnderHud({ bottom: 0 }, { top: 0 })).toBeNull();
   });
 });
+
+describe("the banner's text is the activated effect (item 54)", () => {
+  it("the Activate handler passes the chosen clause as desc; the banner shows it whole", async () => {
+    const { activatedEffectText } = await import("../../../domain/activated-effect");
+    const card = {
+      id: 59921227, name: "Blitzclique - Alternator", frameType: "trap", race: "Continuous",
+      desc: "Monsters your opponent controls lose 300 ATK/DEF for each Thunder monster you control. You can only use each of the following effects of \"Blitzclique - Alternator\" once per turn. You can shuffle 1 other \"Blitzclique\" card from your hand or face-up field into the Deck; add 1 Thunder monster with a different name from your Deck to your hand. You can banish this card from your GY; add 1 \"Blitzclique\" Spell or \"Kowloon, Citadel of the Sky\" from your Deck to your hand.",
+    };
+    const desc = activatedEffectText(card, { zone: "S2-2", previousPosition: "facedown" });
+    const b = activationBanner({ cardId: card.id, name: card.name, frameType: "trap", player: 1, chainLink: 2, desc }, on);
+    expect(b?.text).toBe("Monsters your opponent controls lose 300 ATK/DEF for each Thunder monster you control.");
+    expect(b?.text).not.toMatch(/…$/);
+  });
+  it("a hidden activation gets neither banner nor text", async () => {
+    const { activatedEffectText } = await import("../../../domain/activated-effect");
+    expect(activatedEffectText({ id: HIDDEN_CARD_ID, name: "Secret", desc: "Draw 2." }, { zone: "S2-1" })).toBeUndefined();
+    expect(activationBanner({ cardId: HIDDEN_CARD_ID, name: "Secret", player: 1, desc: "Draw 2." }, on)).toBeNull();
+  });
+});

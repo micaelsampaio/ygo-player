@@ -1,10 +1,11 @@
-import { YGOCore, YGOGameUtils } from "ygo-core";
+import { YGOCore, YGODuelEvents, YGOGameUtils } from "ygo-core";
 import { YGODuel } from "../../../core/YGODuel";
 import { DuelLogContainer, DuelLogRow } from "./duel-log-components";
 import type { CardPosition, FieldZone } from "ygo-core";
 import type { CardMoveLog } from "./log-row-props";
 import { pileCardPressHandlers } from "../pile-viewer";
-import { memo } from "react";
+import { memo, useState } from "react";
+import { activatedEffectText } from "../../../domain/activated-effect";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
 
@@ -93,6 +94,7 @@ export const DefaultLogRow = memo(
                     })).join(", ")}
                   </div>
                 ) : null}
+                {log.type === YGODuelEvents.LogType.Activate && !isFaceDown ? <LogEffectText text={activatedEffectText(card, log)} /> : null}
                 <div className="ygo-flex ygo-gap-2">
                   <div>
                     <div className={originZoneClassName}></div>
@@ -114,6 +116,24 @@ export const DefaultLogRow = memo(
     );
   }
 );
+
+/**
+ * An activation row's effect text: the effect it activated (domain/activated-effect.ts), up to
+ * four lines; a click shows all of it (and closes it again).
+ */
+function LogEffectText({ text }: { text: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return null;
+  return (
+    <div
+      className={`ygo-duel-log-effect-text ygo-text-sm ygo-mb-1${open ? " ygo-duel-log-effect-text-open" : ""}`}
+      {...clickableProps(() => setOpen((o) => !o))}
+      aria-expanded={open}
+    >
+      {text}
+    </div>
+  );
+}
 
 /**
  * How an activation's row names a target: a face-down card (Nobleman of Crossout's target, a Set

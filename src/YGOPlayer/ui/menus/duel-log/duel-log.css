@@ -208,3 +208,22 @@
     color: #fca5a5;
     font-weight: 600;
 }
+
+/* An activation's effect text (just the effect it activated), under its line: up to four lines,
+   a click shows all of it. */
+.ygo-player-core .ygo-duel-log-effect-text {
+    color: rgba(236, 236, 240, 0.82);
+    font-size: 12px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.ygo-player-core .ygo-duel-log-effect-text.ygo-duel-log-effect-text-open {
+    display: block;
+    -webkit-line-clamp: unset;
+}

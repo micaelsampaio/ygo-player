@@ -7,6 +7,6 @@ export interface CardActivatedEvent {
   /** The player who activated it. */
   player: number;
   chainLink?: number;
-  /** The card's effect text (shown under its name). */
+  /** The text of the effect it activated (domain/activated-effect.ts; the whole card text when that can't be told), shown under its name. */
   desc?: string;
 }

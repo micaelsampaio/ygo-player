@@ -4,6 +4,7 @@
  * it stays unit-testable.
  */
 import { HIDDEN_CARD_ID } from "ygo-core";
+import { effectDisplayText } from "../../../domain/activated-effect";
 import type { CardActivatedEvent } from "../../../domain/card-activated";
 
 export type { CardActivatedEvent };
@@ -15,7 +16,7 @@ export interface ActivationBannerContent {
   label: string;
   name: string;
   chainLink?: number;
-  /** The card's effect text, trimmed (the banner clamps it to a few lines). */
+  /** The activated effect's text, whitespace collapsed, "●" lines kept apart (the banner shows up to five lines). */
   text?: string;
 }
 
@@ -62,7 +63,7 @@ export function activationBanner(
     label: activationLabel(kind),
     name: event.name!.trim(),
     chainLink: event.chainLink && event.chainLink > 0 ? event.chainLink : undefined,
-    text: event.desc?.replace(/\s+/g, " ").trim() || undefined,
+    text: (event.desc && effectDisplayText(event.desc)) || undefined,
   };
 }
 

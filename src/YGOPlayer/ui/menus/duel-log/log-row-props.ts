@@ -18,6 +18,8 @@ export type CardMoveLog = YGODuelEvents.DuelLog & {
   originZone?: FieldZone;
   zone?: FieldZone;
   position?: CardPosition;
+  /** An activation's: the card's position before it (a Set card flipped by its activation). */
+  previousPosition?: CardPosition;
   chainLink?: number;
   negatedLink?: number;
   /** An activation's targets (the duel log folds its Target logs into it). */

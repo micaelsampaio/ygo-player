@@ -29,6 +29,7 @@ import { modalOverlayFade, moveAndRotate } from "../utils/animation-builders";
 import { startBotSpotlight, takeBotActivation } from "../bot-spotlight";
 import { chainLinkLiftTasks } from "../utils/chain-fx";
 import { MultipleTasks } from "../utils/multiple-tasks";
+import { activatedEffectText } from "../../domain/activated-effect";
 
 interface ActivateCardHandlerProps extends DuelEventHandlerProps {
   event: YGODuelEvents.Activate;
@@ -131,7 +132,8 @@ export class ActivateCardHandler extends YGOCommandHandler {
       frameType: cardReference?.frameType,
       player: event.player,
       chainLink: event.chainLink,
-      desc: cardReference?.desc,
+      // Only the effect it used (by where it was activated), not the whole card (item 54).
+      desc: activatedEffectText(cardReference, event),
     });
 
     if (duel.settings.getConfigFromPath("showCardWhenPlayed")) {

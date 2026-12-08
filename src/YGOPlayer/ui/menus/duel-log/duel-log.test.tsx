@@ -194,6 +194,48 @@ describe("a face-down target in the activation's row (Nobleman of Crossout)", ()
   });
 });
 
+describe("an activation's row: the effect it activated (item 54)", () => {
+  const ALTERNATOR = {
+    id: 59921227, name: "Blitzclique - Alternator", frameType: "trap", race: "Continuous", images: { small_url: "/x.jpg" },
+    desc: "Monsters your opponent controls lose 300 ATK/DEF for each Thunder monster you control. You can only use each of the following effects of \"Blitzclique - Alternator\" once per turn. You can shuffle 1 other \"Blitzclique\" card from your hand or face-up field into the Deck; add 1 Thunder monster with a different name from your Deck to your hand. You can banish this card from your GY; add 1 \"Blitzclique\" Spell or \"Kowloon, Citadel of the Sky\" from your Deck to your hand.",
+  };
+  const row = (log: object, card: object | null) => {
+    const ygo: any = { state: { getCardData: () => card } };
+    const duel: any = { createCdnUrl: (p: string) => p, assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, gameActions: { setSelectedCard: vi.fn() }, config: { options: {} } };
+    const perspective: any = { getPlayerCssIndex: (p: number) => p, isPlayerPOV: () => true, playerIndex: 0 };
+    return renderToStaticMarkup(
+      <DuelPerspectiveContext.Provider value={perspective}>
+        <DefaultLogRow duel={duel} ygo={ygo} log={{ type: "Activate", player: 1, commandId: 1, id: 59921227, ...log } as never} />
+      </DuelPerspectiveContext.Provider>,
+    );
+  };
+
+  it("CL 2, a Set Trap flipped: its card activation's text, not the card's first effects", () => {
+    const html = row({ zone: "S2-2", previousPosition: "facedown", position: "faceup", chainLink: 2 }, ALTERNATOR);
+    expect(html).toContain("ygo-duel-log-effect-text");
+    expect(html).toContain("lose 300 ATK/DEF for each Thunder monster");
+    expect(html).not.toContain("You can shuffle");
+  });
+
+  it("from the GY: its GY effect", () => {
+    const html = row({ zone: "GY2", previousPosition: "faceup", position: "faceup", chainLink: 1 }, ALTERNATOR);
+    expect(html).toContain("You can banish this card from your GY");
+    expect(html).not.toContain("lose 300 ATK/DEF");
+  });
+
+  it("hidden info: no text for a card the viewer can't see, nor for a face-down row", () => {
+    expect(row({ zone: "S2-2", position: "faceup", chainLink: 1 }, null)).not.toContain("ygo-duel-log-effect-text");
+    expect(row({ zone: "S2-2", position: "faceup", chainLink: 1 }, { ...ALTERNATOR, id: 0, name: "" })).not.toContain("ygo-duel-log-effect-text");
+    const faceDown = row({ zone: "M2-1", position: "facedown", chainLink: 1 }, ALTERNATOR);
+    expect(faceDown).not.toContain("ygo-duel-log-effect-text");
+    expect(faceDown).not.toContain("Thunder");
+  });
+
+  it("other rows get no effect text", () => {
+    expect(row({ type: "Send To GY", zone: "GY2" }, ALTERNATOR)).not.toContain("ygo-duel-log-effect-text");
+  });
+});
+
 describe("duel log rows stay still (render cost)", () => {
   it("an activation's row gets the same log object while its targets don't change", async () => {
     const { withTargets } = await import("./duel-log");
