@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HIDDEN_CARD_ID } from "ygo-core";
-import { activatedEffectText, effectClauses, sentences } from "./activated-effect";
+import { activatedEffectRanges, activatedEffectText, effectClauses, sentences } from "./activated-effect";
 
 // Card texts as the card data has them (TCG wording, \r\n line breaks).
 const ALTERNATOR = {
@@ -161,5 +161,161 @@ describe("activatedEffectText: hidden info", () => {
   });
   it("Mulcharmy's ● effects each on a line of their own", () => {
     expect(activatedEffectText(FUWALOS, { zone: "H-3" })!.split("\n").map((l) => l.slice(0, 2))).toEqual(["If", "● ", "● "]);
+  });
+});
+
+// ── Item 66: the engine's description (and option) on the Activate ──────────
+const desc = (code: number, n: number) => String(code * 2 ** 20 + n);
+const MIND_SHUFFLE = {
+  id: 24749710, name: "Mind Shuffle", frameType: "trap", race: "Continuous",
+  desc: "During either player's turn: You can add 1 monster that mentions \"Ritual of Light and Darkness\" from your Deck to your hand, then discard 1 card. You can only use this effect of \"Mind Shuffle\" once per turn. When your opponent activates a card or effect: You can return 1 Level 7 or higher monster you control to the hand; Special Summon 1 monster with a different name from your hand that mentions \"Ritual of Light and Darkness\", ignoring its Summoning conditions. You cannot activate these effects of \"Mind Shuffle\" in the same Chain.",
+};
+const MARTEN = {
+  id: 50546208, name: "Lunalight Yellow Marten", frameType: "effect", race: "Beast-Warrior",
+  desc: "If this card is in your hand or GY: You can target 1 \"Lunalight\" card you control, except \"Lunalight Yellow Marten\"; return it to the hand, and if you do, Special Summon this card in Defense Position, but banish this card when it leaves the field. If this card is sent to the GY by a card effect: You can add 1 \"Lunalight\" Spell/Trap from your Deck to your hand. You can only use each effect of \"Lunalight Yellow Marten\" once per turn.",
+};
+const VIDOLIUM = {
+  id: 70488851, name: "Vidolium the Unstable Power Patron of Unity", frameType: "effect_pendulum", race: "Fiend",
+  desc: "[ Pendulum Effect ] \r\nYou can activate 1 of these effects;\r\n● Destroy this card, and if you do, Special Summon 1 \"Power Patron\" monster from your hand or GY.\r\n● Destroy this card, also for the rest of this turn, \"Power Patron\" monsters you control whose original Level is 12 gain 5000 ATK.\r\nYou can only use this effect of \"Vidolium the Unstable Power Patron of Unity\" once per turn.\r\n\r\n[ Monster Effect ] \r\nCannot be Normal Summoned/Set. Must be Special Summoned (from your Extra Deck or GY) by returning 3 monsters (1 Fusion, 1 Synchro, and 1 Xyz) from your face-up field and/or GY to the Extra Deck. Unaffected by monster effects, except \"Power Patron\" monsters. If this card is added to your Extra Deck face-up: You can add 1 \"Power Patron\" card from your Deck to your hand. You can only use this effect of \"Vidolium the Unstable Power Patron of Unity\" once per turn. If this card is Special Summoned: Banish (face-down) all cards in the GYs.",
+};
+const TTT = {
+  id: 25311006, name: "Triple Tactics Talent", frameType: "spell", race: "Normal",
+  desc: "If your opponent has activated a monster effect during your Main Phase this turn: Activate 1 of these effects;\r\n● Draw 2 cards.\r\n● Take control of 1 monster your opponent controls until the End Phase.\r\n● Look at your opponent's hand, and choose 1 card from it to shuffle into the Deck.\r\nYou can only activate 1 \"Triple Tactics Talent\" per turn.",
+};
+const GUIDANCE_ARMOR = {
+  id: 3103067, name: "Attack Guidance Armor", frameType: "trap", race: "Normal",
+  desc: "When a monster declares an attack: Activate 1 of these effects;\r\n● Destroy the attacking monster.\r\n● Target 1 monster on either field, except the attacking monster; change the attack target to it and perform damage calculation.\r\nYou can only activate 1 \"Attack Guidance Armor\" per turn.",
+};
+// effectStrings.json (BabelCDB str1..): what the socket sends as hint / optionHint.
+const STR = {
+  mindShuffle: ["Add 1 appropriate monster to your hand", "Special Summon 1 appropriate monster"],
+  alternator: ["Add 1 Thunder monster with a different name from your Deck to your hand", "Add 1 \"Blitzclique\" Spell or \"Hideout in the Sky, Coulomb\" from your Deck to your hand"],
+  sharvara: ["Special Summon this card", "Set 1 \"Unchained\" Spell/Trap from your Deck"],
+  faimena: ["Fusion Summon 1 Dragon or Spellcaster Fusion Monster", "Set 1 \"Dracotail\" Spell/Trap from your Deck"],
+  tb11: ["Special Summon 1 \"Maliss\" monster from your Deck", "Activate using \"Maliss <C> TB-11\""],
+  vidolium: ["Special Summon (\"Vidolium the Unstable Power Patron of Unity\")", "Activate 1 of these effects", "Add 1 \"Power Patron\" card from your Deck to your hand", "Banish (face-down) all cards from the GYs", "Special Summon 1 \"Power Patron\" monster", "Your Level 12 \"Power Patron\" monsters gain 5000 ATK"],
+  ttt: ["Activate 1 of these effects", "Draw 2 cards", "Take control of 1 monster your opponent controls", "Look at your opponent's hand"],
+  armor: ["Destroy the attacking monster", "Change the attack target"],
+};
+const FAIMENA = {
+  id: 1498449, name: "Dracotail Faimena", frameType: "effect", race: "Spellcaster",
+  desc: "During the Main Phase (Quick Effect): You can discard this card; Fusion Summon 1 Dragon or Spellcaster Fusion Monster from your Extra Deck, using monsters from your hand or field. If this card is sent to the GY as material for a Fusion Summon: You can Set 1 \"Dracotail\" Spell/Trap from your Deck. You can only use each effect of \"Dracotail Faimena\" once per turn.",
+};
+const RAHU = {
+  id: 32548318, name: "Rahu Dracotail", frameType: "spell", race: "Normal",
+  desc: "Fusion Summon 1 \"Dracotail\" monster from your Extra Deck, using monsters from your hand, Deck, or field, also for the rest of this turn after this card resolves, you cannot Special Summon from the Extra Deck, except Fusion Monsters. You can only activate 1 \"Rahu Dracotail\" per turn.",
+};
+const named = (code: number, n: number, hint?: string, option?: [number, string?]) => ({
+  desc: desc(code, n), ...(hint ? { hint } : {}),
+  ...(option ? { option: desc(code, option[0]), ...(option[1] ? { optionHint: option[1] } : {}) } : {}),
+});
+const marked = (text: string, ranges: { start: number; end: number }[]) => ranges.map((r) => text.slice(r.start, r.end));
+
+describe("item 66: the effect the engine named", () => {
+  it("Mind Shuffle face-up: each of its two field effects (by its string, and by the ordinal without one)", () => {
+    const on = faceUpOnField("S-2");
+    const first = /^During either player's turn: You can add 1 monster .* You can only use this effect of "Mind Shuffle" once per turn\.$/;
+    const second = /^When your opponent activates a card or effect: .*ignoring its Summoning conditions\. You cannot activate these effects of "Mind Shuffle" in the same Chain\.$/;
+    expect(activatedEffectText(MIND_SHUFFLE, { ...on, effect: named(MIND_SHUFFLE.id, 0, STR.mindShuffle[0]) })).toMatch(first);
+    expect(activatedEffectText(MIND_SHUFFLE, { ...on, effect: named(MIND_SHUFFLE.id, 1, STR.mindShuffle[1]) })).toMatch(second);
+    expect(activatedEffectText(MIND_SHUFFLE, { ...on, effect: named(MIND_SHUFFLE.id, 0) })).toMatch(first);
+    expect(activatedEffectText(MIND_SHUFFLE, { ...on, effect: named(MIND_SHUFFLE.id, 1) })).toMatch(second);
+    // The detail underlines the same clause the banner shows.
+    const r = activatedEffectRanges(MIND_SHUFFLE, { ...on, effect: named(MIND_SHUFFLE.id, 1, STR.mindShuffle[1]) });
+    expect(marked(MIND_SHUFFLE.desc, r).join(" ")).toMatch(second);
+    expect(marked(MIND_SHUFFLE.desc, r).join(" ")).not.toMatch(/During either player's turn/);
+    // Today (no engine data): the place can't tell them apart, nothing underlined.
+    expect(activatedEffectRanges(MIND_SHUFFLE, on)).toEqual([]);
+  });
+  it("Blitzclique - Alternator: the shuffle effect and the GY effect by their strings", () => {
+    expect(activatedEffectText(ALTERNATOR, { ...faceUpOnField("S-2"), effect: named(ALTERNATOR.id, 0, STR.alternator[0]) })).toMatch(/^You can shuffle 1 other/);
+    expect(activatedEffectText(ALTERNATOR, { zone: "GY", effect: named(ALTERNATOR.id, 1, STR.alternator[1]) })).toMatch(/^You can banish this card from your GY/);
+  });
+  it("Maliss TB-11 (a Normal Trap, no activated clause to name): its whole text, as today", () => {
+    expect(activatedEffectText(MALISS_TB11, { ...setTrap, effect: named(MALISS_TB11.id, 0, STR.tb11[0]) })).toBe(collapse(MALISS_TB11.desc));
+    expect(marked(MALISS_TB11.desc, activatedEffectRanges(MALISS_TB11, { ...setTrap, effect: named(MALISS_TB11.id, 0, STR.tb11[0]) }))).toEqual([MALISS_TB11.desc]);
+  });
+  it("Unchained Soul of Sharvara: the hand effect and the GY effect", () => {
+    expect(activatedEffectText(SHARVARA, { zone: "H-2", effect: named(SHARVARA.id, 0, STR.sharvara[0]) })).toMatch(/^During the Main Phase, if this card is in your hand/);
+    expect(activatedEffectText(SHARVARA, { zone: "GY", effect: named(SHARVARA.id, 1, STR.sharvara[1]) })).toMatch(/^If this card is sent to the GY: You can Set 1 "Unchained"/);
+  });
+  it("Lunalight Yellow Marten in the GY (the place can't tell): its two effects by the ordinal (no strings)", () => {
+    expect(activatedEffectRanges(MARTEN, { zone: "GY" })).toEqual([]);
+    expect(marked(MARTEN.desc, activatedEffectRanges(MARTEN, { zone: "GY", effect: named(MARTEN.id, 0) }))[0]).toMatch(/^If this card is in your hand or GY: .*leaves the field\.$/);
+    expect(marked(MARTEN.desc, activatedEffectRanges(MARTEN, { zone: "GY", effect: named(MARTEN.id, 1) }))[0]).toMatch(/^If this card is sent to the GY by a card effect: .*to your hand\.$/);
+  });
+  it("Dracotail Faimena (hand / GY) and Rahu (a card activation, no description)", () => {
+    expect(marked(FAIMENA.desc, activatedEffectRanges(FAIMENA, { zone: "H2-1", effect: named(FAIMENA.id, 0, STR.faimena[0]) }))[0]).toMatch(/^During the Main Phase \(Quick Effect\)/);
+    expect(marked(FAIMENA.desc, activatedEffectRanges(FAIMENA, { zone: "GY2", effect: named(FAIMENA.id, 1, STR.faimena[1]) }))[0]).toMatch(/^If this card is sent to the GY as material/);
+    expect(marked(RAHU.desc, activatedEffectRanges(RAHU, { zone: "S2-2", originZone: "H2-1", effect: { desc: "0" } }))).toEqual([RAHU.desc]);
+  });
+  it("never a wrong clause: a tie the ordinal doesn't break, another card's code, a system string -> the place, as today", () => {
+    expect(activatedEffectRanges(MIND_SHUFFLE, { ...faceUpOnField("S-2"), effect: named(MIND_SHUFFLE.id, 5, "Monster hand") })).toEqual([]);
+    expect(activatedEffectRanges(MIND_SHUFFLE, { ...faceUpOnField("S-2"), effect: named(12345, 1) })).toEqual([]);
+    expect(activatedEffectRanges(MIND_SHUFFLE, { ...faceUpOnField("S-2"), effect: { desc: "1160" } })).toEqual([]);
+  });
+  it("hidden / face-down card: nothing, whatever the event says", () => {
+    const effect = named(MIND_SHUFFLE.id, 0, STR.mindShuffle[0]);
+    expect(activatedEffectText({ ...MIND_SHUFFLE, id: HIDDEN_CARD_ID, name: "" }, { ...setTrap, effect })).toBeUndefined();
+    expect(activatedEffectRanges({ ...MIND_SHUFFLE, id: HIDDEN_CARD_ID }, { ...setTrap, effect })).toEqual([]);
+  });
+  it("an old event without effect: exactly today's pick", () => {
+    for (const [card, place] of [[ALTERNATOR, faceUpOnField("S-2")], [SHARVARA, { zone: "GY" }], [MALISS_TB11, setTrap], [FUWALOS, { zone: "H-3" }]] as const) {
+      expect(activatedEffectText(card, { ...place, effect: undefined })).toBe(activatedEffectText(card, place));
+    }
+  });
+});
+
+describe("item 66: \"Activate 1 of these effects\": only the chosen ● line", () => {
+  const pzone = { zone: "S-1", previousPosition: "faceup" };
+  const vid = (option?: [number, string?]) => ({ ...pzone, effect: named(VIDOLIUM.id, 1, STR.vidolium[1], option) });
+  it("Vidolium's Pendulum Effect, option 1: the heading, that ● line and the once-per-turn line", () => {
+    const text = activatedEffectText(VIDOLIUM, vid([4, STR.vidolium[4]]))!;
+    expect(text).toBe("You can activate 1 of these effects;\n● Destroy this card, and if you do, Special Summon 1 \"Power Patron\" monster from your hand or GY. You can only use this effect of \"Vidolium the Unstable Power Patron of Unity\" once per turn.");
+    const m = marked(VIDOLIUM.desc, activatedEffectRanges(VIDOLIUM, vid([4, STR.vidolium[4]]))).join("|");
+    expect(m).toContain("Special Summon 1 \"Power Patron\" monster from your hand or GY.");
+    expect(m).toContain("You can activate 1 of these effects;");
+    expect(m).toContain("once per turn.");
+    expect(m).not.toContain("5000 ATK");
+  });
+  it("Vidolium, option 2", () => {
+    const m = marked(VIDOLIUM.desc, activatedEffectRanges(VIDOLIUM, vid([5, STR.vidolium[5]]))).join("|");
+    expect(m).toContain("gain 5000 ATK.");
+    expect(m).not.toContain("from your hand or GY");
+    expect(activatedEffectText(VIDOLIUM, vid([5, STR.vidolium[5]]))).not.toContain("from your hand or GY");
+  });
+  it("Vidolium, the choice not known (no option, or an old event): the heading only, never both ● lines", () => {
+    for (const place of [vid(), pzone]) {
+      const m = marked(VIDOLIUM.desc, activatedEffectRanges(VIDOLIUM, place)).join("|");
+      expect(m).toContain("You can activate 1 of these effects;");
+      expect(m).not.toContain("●");
+      expect(activatedEffectText(VIDOLIUM, place)).not.toContain("●");
+    }
+  });
+  it("Triple Tactics Talent: each of its three options", () => {
+    const play = { zone: "S-3", originZone: "H-1", previousPosition: "facedown" };
+    const lines = ["Draw 2 cards.", "Take control of 1 monster", "Look at your opponent's hand"];
+    lines.forEach((line, i) => {
+      const place = { ...play, effect: named(TTT.id, 0, STR.ttt[0], [i + 1, STR.ttt[i + 1]]) };
+      const text = activatedEffectText(TTT, place)!;
+      expect(text).toContain(line);
+      for (const other of lines.filter((l) => l !== line)) expect(text).not.toContain(other);
+      const m = marked(TTT.desc, activatedEffectRanges(TTT, place)).join("|");
+      expect(m).toContain("Activate 1 of these effects;");
+      expect(m).toContain(line);
+      expect(m).toContain("per turn.");
+      for (const other of lines.filter((l) => l !== line)) expect(m).not.toContain(other);
+    });
+  });
+  it("Attack Guidance Armor (a \"choose 1\" Normal Trap, its activation has no description): the option's line", () => {
+    const place = { ...setTrap, effect: { desc: "0", option: desc(GUIDANCE_ARMOR.id, 1), optionHint: STR.armor[1] } };
+    const text = activatedEffectText(GUIDANCE_ARMOR, place)!;
+    expect(text).toContain("change the attack target");
+    expect(text).not.toContain("Destroy the attacking monster");
+    expect(activatedEffectText(GUIDANCE_ARMOR, { ...setTrap, effect: { desc: "0", option: desc(GUIDANCE_ARMOR.id, 0), optionHint: STR.armor[0] } })).toContain("Destroy the attacking monster.");
+    expect(activatedEffectText(GUIDANCE_ARMOR, setTrap)).not.toContain("●");
+  });
+  it("Mulcharmy's \"apply these effects\" (both apply): its ● lines stay", () => {
+    expect(activatedEffectText(FUWALOS, { zone: "H-3", effect: named(FUWALOS.id, 0) })).toBe(collapse(FUWALOS.desc));
   });
 });

@@ -1,10 +1,13 @@
 /**
  * The text of the effect an activation used, out of the card's whole text (item 54): the
  * activation banner and the duel log's activation rows show just that clause, not the card's
- * first lines. The engine's chain message carries the effect's description id, but it never
- * reaches the player (the board only gets an ActivateCardCommand), so the effect is told from
- * where the card was activated: a monster's effect in the hand is its hand effect, a card in the
- * GY its GY effect, a Set Trap flipped its card activation, and so on.
+ * first lines. Item 66: a server duel's Activate carries what the engine said (`effect`: the
+ * effect's description id and its database string, and the option an "Activate 1 of these
+ * effects" chose), matched to a clause by its words, else by the description's ordinal. Without
+ * it (old events, an effect the engine didn't name) the effect is told from where the card was
+ * activated: a monster's effect in the hand is its hand effect, a card in the GY its GY effect, a
+ * Set Trap flipped its card activation, and so on. Of a "1 of these effects" clause only the
+ * chosen "●" line is used; when the choice isn't known, none of its "●" lines.
  *
  * The card text (TCG wording, no "(1)" numbers) is cut into effects by sentence: a sentence with
  * a ":" or ";" (outside quotes and brackets) starts an activated effect, the sentences after it
@@ -26,11 +29,24 @@ export interface EffectCard {
   race?: string;
 }
 
+/**
+ * What the rules engine said of the activation (ygo-core ActivatedEffectData, item 66): `desc` is
+ * ocgcore's effect description (decimal: the card's code << 20 plus the index of its database
+ * string), `hint` that string; `option` / `optionHint` the same for the option it chose.
+ */
+export interface ActivationEffectInfo {
+  desc?: string;
+  hint?: string;
+  option?: string;
+  optionHint?: string;
+}
+
 /** Where and how the card was activated (an Activate log's fields). */
 export interface ActivationPlace {
   zone?: FieldZone | string;
   originZone?: FieldZone | string;
   previousPosition?: CardPosition | string;
+  effect?: ActivationEffectInfo;
 }
 
 type Place = "H" | "GY" | "B" | "F";
@@ -183,8 +199,98 @@ interface Pick {
   clauses: Clause[];
   /** The activated effect('s clauses); empty or all of them = the place didn't single it out. */
   chosen: Clause[];
+  /** Of a chosen "1 of these effects" clause, the sentences used (its others, the "●" lines not chosen, left out). */
+  partsOf: Map<Clause, string[]>;
   /** A Spell/Trap's card activation (not an effect of a face-up one). */
   cardActivation: boolean;
+  /** The engine named the effect (item 66): the pick is that effect, never "the whole text". */
+  named: boolean;
+}
+
+// ── The engine's description (item 66) ──────────────────────────────────────
+
+const STRING_STEP = 1 << 20;
+
+/** The card code and database string index a description names; undefined for a system string or none. */
+export function decodeEffectDesc(desc: string | undefined): { code: number; index: number } | undefined {
+  if (!desc || !/^\d+$/.test(desc)) return undefined;
+  const value = Number(desc);
+  if (!Number.isSafeInteger(value)) return undefined;
+  const code = Math.floor(value / STRING_STEP);
+  if (code === 0) return undefined;
+  return { code, index: value % STRING_STEP };
+}
+
+const STOP = new Set(
+  "a an the of to from in on at by for with and or but if then this that these those it its your you their they them can 1 one is are be as any all".split(" "),
+);
+
+/** A text's content words, lowercase, possessives and plurals dropped. */
+function words(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9']+/)) {
+    let w = raw.replace(/'s?$/, "").replace(/'/g, "");
+    if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
+    if (w && !STOP.has(w)) out.add(w);
+  }
+  return out;
+}
+
+/**
+ * Indices of the texts that share the most of `hint`'s words: one index when it is a clear
+ * winner (at least half of the hint's words, and a quarter more than any other), else the tied
+ * best ones (empty when none shares half).
+ */
+function bestByWords(hint: string, texts: string[]): number[] {
+  const want = words(hint);
+  if (want.size === 0) return [];
+  const scores = texts.map((t) => {
+    const have = words(t);
+    let n = 0;
+    for (const w of want) if (have.has(w)) n++;
+    return n / want.size;
+  });
+  const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+  const best = scores[order[0]] ?? 0;
+  if (best < 0.5) return [];
+  const close = order.filter((i) => best - scores[i] < 0.24);
+  return close;
+}
+
+/**
+ * The clause the engine's description names, among the activated ones: its database string matched
+ * by words, else (no string, or a tie the ordinal breaks) the string's index as the ordinal of the
+ * card's activated effects. Undefined when neither tells.
+ */
+function namedClause(card: EffectCard, activated: Clause[], effect: ActivationEffectInfo | undefined): Clause | undefined {
+  const decoded = decodeEffectDesc(effect?.desc);
+  if (!decoded || activated.length === 0) return undefined;
+  const ordinal = decoded.code === card.id && decoded.index < activated.length ? decoded.index : -1;
+  if (effect?.hint) {
+    const best = bestByWords(effect.hint, activated.map((c) => c.text));
+    if (best.length === 1) return activated[best[0]];
+    if (best.length > 1) return best.includes(ordinal) ? activated[ordinal] : undefined;
+  }
+  return ordinal >= 0 ? activated[ordinal] : undefined;
+}
+
+/** "Activate 1 of these effects;" / "apply 1 of the following" / "choose 1:" heading a clause's "●" lines. */
+const CHOOSE_ONE = /\b(activate|apply|use|choose) (1|one) of (these|the following)( effects)?\b|\bchoose (1|one)\s*[;:.]?\s*$/i;
+
+/**
+ * The sentences of a "1 of these effects" clause that the activation used: its heading, the "●"
+ * line the option names (`optionHint` by words) and its other sentences (the once-per-turn rule).
+ * No option known: none of its "●" lines. Undefined for any other clause (all of it).
+ */
+function chosenParts(clause: Clause, effect: ActivationEffectInfo | undefined): string[] | undefined {
+  const bullets = clause.parts.filter((p) => BULLET.test(p));
+  if (bullets.length < 2 || !CHOOSE_ONE.test(clause.parts[0] ?? "")) return undefined;
+  let pick: string | undefined;
+  if (effect?.optionHint && effect.option) {
+    const best = bestByWords(effect.optionHint, bullets.map((b) => b.replace(BULLET, "")));
+    if (best.length === 1) pick = bullets[best[0]];
+  }
+  return clause.parts.filter((p) => !BULLET.test(p) || p === pick);
 }
 
 /** The card's effects and the one(s) its activation at `place` used. Undefined for a hidden card. */
@@ -212,10 +318,15 @@ function pickEffect(card: EffectCard | null | undefined, place: ActivationPlace)
 
   const spellTrap = frame.startsWith("spell") || frame.startsWith("trap");
   const fromHand = placeOfZone(place.originZone) === "H";
-  const cardActivation = spellTrap && at === "F" && (fromHand || place.previousPosition !== "faceup");
+  let cardActivation = spellTrap && at === "F" && (fromHand || place.previousPosition !== "faceup");
 
   let chosen: Clause[];
-  if (cardActivation) {
+  const named = namedClause(card, activated, place.effect);
+  if (named) {
+    // The engine's word: that effect (a Spell/Trap's activation that is one of its effects too).
+    chosen = [named];
+    cardActivation = false;
+  } else if (cardActivation) {
     if (LASTING.test(card.race ?? "")) {
       // A Continuous / Field / Equip card's activation: its "when this card is activated" effect, else what it does while face-up.
       const onActivation = activated.filter((c) => /\bWhen (this card is|you) activate(d)?\b|\bWhen this card is activated\b/i.test(c.text));
@@ -229,7 +340,20 @@ function pickEffect(card: EffectCard | null | undefined, place: ActivationPlace)
   } else {
     chosen = [];
   }
-  return { full, text, clauses, chosen, cardActivation };
+  // A "1 of these effects" clause: only the chosen "●" line (none when the choice isn't known).
+  const partsOf = new Map<Clause, string[]>();
+  if (chosen.length) {
+    for (const c of chosen) {
+      const parts = chosenParts(c, place.effect);
+      if (parts) partsOf.set(c, parts);
+    }
+  }
+  return { full, text, clauses, chosen, partsOf, cardActivation, named: !!named };
+}
+
+/** Whether the pick singles nothing out: no clause, or every clause of the text with nothing left out. */
+function picksAll(pick: Pick): boolean {
+  return pick.chosen.length === pick.clauses.length && pick.partsOf.size === 0 && !pick.named;
 }
 
 /**
@@ -240,13 +364,14 @@ export function activatedEffectText(card: EffectCard | null | undefined, place: 
   const pick = pickEffect(card, place);
   if (!pick) return undefined;
   if (pick === "whole") return collapse(card!.desc!);
-  const { full, text, clauses, chosen } = pick;
-  if (chosen.length === 0 || chosen.length === clauses.length) {
+  const { full, text, chosen, partsOf } = pick;
+  if (chosen.length === 0 || picksAll(pick)) {
     return text === card!.desc ? full : collapse(text);
   }
   const rules = [...new Set(chosen.map((c) => c.shared).filter((r): r is string => !!r))];
   const count = chosen.filter((c) => c.activated).length;
-  return collapse([...chosen.map((c) => c.text), ...rules.map((r) => sharedRule(r, count))].join(" "));
+  const body = chosen.map((c) => (partsOf.get(c) ?? c.parts).join(" "));
+  return collapse([...body, ...rules.map((r) => sharedRule(r, count))].join(" "));
 }
 
 /** A [start, end) span of a card's text (its `desc` as the card data has it). */
@@ -261,14 +386,15 @@ export interface TextRange {
  * spans of `card.desc`, adjacent sentences merged. Empty when the place doesn't single the effect
  * out (several effects, the whole text as a fallback) or for a hidden card: then nothing is
  * underlined. A card with one effect, or a Normal / Quick-Play Spell/Trap's card activation that
- * is all of its text, is underlined whole.
+ * is all of its text, is underlined whole. Of a "1 of these effects" clause, the "●" line not
+ * chosen is never underlined.
  */
 export function activatedEffectRanges(card: EffectCard | null | undefined, place: ActivationPlace = {}): TextRange[] {
   const pick = pickEffect(card, place);
   if (!pick || pick === "whole") return [];
-  const { clauses, chosen, cardActivation } = pick;
+  const { clauses, chosen, cardActivation, partsOf } = pick;
   if (chosen.length === 0) return [];
-  if (chosen.length === clauses.length) {
+  if (picksAll(pick)) {
     const wholeIsTheEffect = clauses.length === 1 || (cardActivation && !LASTING.test(card!.race ?? ""));
     if (!wholeIsTheEffect) return [];
   }
@@ -278,11 +404,12 @@ export function activatedEffectRanges(card: EffectCard | null | undefined, place
   const ranges: TextRange[] = [];
   const picked = new Set(chosen);
   for (const clause of clauses) {
+    const used = partsOf.get(clause);
     for (const part of clause.parts) {
       const at = desc.indexOf(part, cursor);
       if (at < 0) continue;
       cursor = at + part.length;
-      if (!picked.has(clause)) continue;
+      if (!picked.has(clause) || (used && !used.includes(part))) continue;
       const last = ranges[ranges.length - 1];
       if (last && /^\s*$/.test(desc.slice(last.end, at))) last.end = cursor;
       else ranges.push({ start: at, end: cursor });
