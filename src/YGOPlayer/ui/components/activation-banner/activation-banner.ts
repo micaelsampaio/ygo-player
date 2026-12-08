@@ -23,6 +23,8 @@ export interface ActivationBannerContent {
   /** The card, for its detail on a click (item 59), and where `text` is in its text (underlined there). */
   card?: Card;
   highlight?: TextRange[];
+  /** Its Activate's commandId (a "card-activation-updated" updates its text and highlight, item 66). */
+  commandId?: number;
 }
 
 export interface ActivationBannerItem extends ActivationBannerContent {
@@ -71,7 +73,21 @@ export function activationBanner(
     text: (event.desc && effectDisplayText(event.desc)) || undefined,
     card: event.card,
     highlight: event.highlight,
+    ...(typeof event.commandId === "number" ? { commandId: event.commandId } : {}),
   };
+}
+
+/** The banners with that activation's text and highlight replaced (its option arrived after it, item 66). */
+export function updateActivationBanners<T extends ActivationBannerContent>(
+  shown: T[],
+  update: { commandId: number; desc?: string; highlight: TextRange[] },
+): T[] {
+  if (!shown.some((s) => s.commandId === update.commandId)) return shown;
+  return shown.map((s) =>
+    s.commandId === update.commandId
+      ? { ...s, text: (update.desc && effectDisplayText(update.desc)) || s.text, highlight: update.highlight }
+      : s,
+  );
 }
 
 /** The name line: "Ash Blossom & Joyous Spring · CL 2". */

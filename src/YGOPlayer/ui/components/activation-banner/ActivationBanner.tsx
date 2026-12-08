@@ -6,6 +6,7 @@ import {
   activationTitle,
   bannerTopUnderHud,
   pushActivationBanner,
+  updateActivationBanners,
   type ActivationBannerItem,
 } from "./activation-banner";
 import { clickableProps } from "../a11y";
@@ -105,6 +106,10 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
         if (h) h.due = true;
         settle(id);
       }, ms);
+    }, { signal: abort.signal });
+    // Its option arrived after it (item 66): the banner shows the chosen "●" line.
+    duel.events.on("card-activation-updated", (update) => {
+      setShown((list) => updateActivationBanners(list, update));
     }, { signal: abort.signal });
 
     return () => {

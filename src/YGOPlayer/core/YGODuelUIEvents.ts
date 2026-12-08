@@ -107,6 +107,9 @@ export interface YGODuelUIEvents {
     "deck-search-taken": (data: unknown) => void;
     "opponent-zone-viewing": (data: unknown) => void;
     "opponent-deciding": (data: unknown) => void;
+    "activation-option": (data: unknown) => void;
+    /** An activation's effect text / highlight changed after it was shown (its option arrived, item 66). */
+    "card-activation-updated": (args: { commandId: number; desc?: string; highlight: import("../domain/activated-effect").TextRange[] }) => void;
 
     // Assisted Mode
     "assist-options": (options: AssistQueryResult | null) => void;

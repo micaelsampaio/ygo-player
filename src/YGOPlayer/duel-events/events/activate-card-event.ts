@@ -128,6 +128,7 @@ export class ActivateCardHandler extends YGOCommandHandler {
     // The opponent's activations get a banner (ui/components/activation-banner); purely visual.
     duel.events.dispatch("card-activated", {
       cardId: event.id,
+      commandId: event.commandId,
       name: cardReference?.name,
       frameType: cardReference?.frameType,
       player: event.player,

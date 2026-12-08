@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { isEngineRoom } from "../domain/chain-mode";
+import { activatedEffectRanges, activatedEffectText } from "../domain/activated-effect";
+import { applyActivationOption, readActivationOption } from "../domain/activation-option";
 import { storedChainStops } from "../ui/menus/duel-preferences";
 import { globalUniforms, YGOPlayerCore } from "./YGOPlayerCore";
 import { FrameSampler } from "./perf-monitor";
@@ -171,6 +173,9 @@ export class YGODuel {
       this.detailThinking = !!open;
       if (!open && this.ygo) this.autoPassHeldPriority();
     });
+    // The option an activation chose, after its Activate (item 66): its log, the duel log rows,
+    // the banner and the card detail move to the chosen "●" line.
+    this.events.on("activation-option", (data) => this.onActivationOption(data));
     this.isGameActive = true;
     this.globalHotKeysManager = this.createShortcuts();
 
@@ -260,6 +265,21 @@ export class YGODuel {
     for (const card of hand) {
       if (card?.images?.small_url) this.assets.getCardTexture(card);
     }
+  }
+
+  private onActivationOption(data: unknown) {
+    const option = readActivationOption(data);
+    const logs = this.ygo?.duelLog?.logs;
+    if (!option || !logs) return;
+    const log = applyActivationOption(logs, option);
+    if (!log || typeof log.id !== "number") return;
+    const card = this.ygo.state.getCardData(log.id);
+    this.events.dispatch("card-activation-updated", {
+      commandId: option.commandId,
+      desc: activatedEffectText(card, log as never),
+      highlight: activatedEffectRanges(card, log as never),
+    });
+    this.events.dispatch("logs-updated", logs);
   }
 
   /** The YGOCore events the duel reacts to: logs, turn and priority changes, remote actions. */

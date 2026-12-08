@@ -4,6 +4,8 @@ import type { TextRange } from "./activated-effect";
 /** The "card-activated" duel event (dispatched by the Activate handler, shown by ui/components/activation-banner). */
 export interface CardActivatedEvent {
   cardId: number;
+  /** Its Activate's commandId: a later "card-activation-updated" for it updates the banner (item 66). */
+  commandId?: number;
   name?: string;
   /** The card's frame type ("spell", "trap", "effect", ...). */
   frameType?: string;

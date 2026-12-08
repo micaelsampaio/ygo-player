@@ -10,7 +10,7 @@
  */
 
 /** Server event → the duel event (duel.events) it is dispatched as. */
-export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken" | "opponent-zone-viewing" | "opponent-deciding";
+export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken" | "opponent-zone-viewing" | "opponent-deciding" | "activation-option";
 
 export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "puzzle:state": "puzzle-state",
@@ -21,6 +21,8 @@ export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "duel:viewing": "opponent-zone-viewing",
   // The other duelist has an engine question open, or no longer: a boolean only (ui/local-deciding.ts).
   "duel:deciding": "opponent-deciding",
+  // The option an activation chose, after its Activate was shown (domain/activation-option.ts, item 66).
+  "duel:activation-option": "activation-option",
 };
 
 /**
