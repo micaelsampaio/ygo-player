@@ -72,4 +72,13 @@ describe("BotThinking", () => {
     expect(html).not.toContain("ygo-bot-thinking-text");
     expect(html).toMatch(/aria-live="polite" aria-atomic="true">Bot is thinking…</);
   });
+
+  it("with a label, the same pill says which pile the opponent is viewing (no dots), and announces it", () => {
+    const text = "Opponent is looking at their Graveyard";
+    const html = renderToStaticMarkup(<BotThinking state={{ shown: true, announcement: text }} label="Viewing their Graveyard" />);
+    expect(html).toMatch(/class="ygo-bot-thinking ygo-bot-thinking-shown ygo-zone-viewing" aria-hidden="true" data-testid="zone-viewing"/);
+    expect(html).toContain('ygo-bot-thinking-text">Viewing their Graveyard<');
+    expect(html).not.toContain("ygo-bot-thinking-dots");
+    expect(html).toMatch(/aria-live="polite" aria-atomic="true">Opponent is looking at their Graveyard</);
+  });
 });

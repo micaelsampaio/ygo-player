@@ -12,6 +12,29 @@ import { onCardImageError } from "../card-image-fallback";
 
 const NO_CARDS: never[] = [];
 
+/**
+ * Records that `player` is looking at their Main Deck (a PlayerStateCommand VIEW_DECK, shown as
+ * "(view-deck)" by their HUD, replays included) and returns the cleanup that sets them back to
+ * IDLE. The opponent's "Viewing their Deck" pill is separate (player-hud/zone-viewing.ts).
+ */
+export function recordViewingDeck(duel: Pick<YGODuel, "ygo" | "gameActions">, player: number): () => void {
+  const currentState = duel.ygo.getField(player).state;
+
+  duel.gameActions.setPlayerState({
+    player,
+    currentState,
+    state: YGOPlayerState.VIEW_DECK
+  });
+
+  return () => {
+    duel.gameActions.setPlayerState({
+      player,
+      currentState: YGOPlayerState.VIEW_DECK,
+      state: YGOPlayerState.IDLE
+    });
+  };
+}
+
 export function ViewDeckPopup({
   duel,
   deck,
@@ -58,23 +81,7 @@ export function ViewDeckPopup({
 
 
   useEffect(() => {
-    if (visible) {
-      const currentState = duel.ygo.getField(player).state;
-
-      duel.gameActions.setPlayerState({
-        player,
-        currentState,
-        state: YGOPlayerState.VIEW_DECK
-      });
-
-      return () => {
-        duel.gameActions.setPlayerState({
-          player,
-          currentState: YGOPlayerState.VIEW_DECK,
-          state: YGOPlayerState.IDLE
-        });
-      }
-    }
+    if (visible) return recordViewingDeck(duel, player);
   }, [visible, player]);
 
   // Hooks run on every render: the early return for a hidden viewer comes after them.

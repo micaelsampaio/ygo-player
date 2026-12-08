@@ -105,6 +105,7 @@ export interface YGODuelUIEvents {
     "duel-preferences": (data: unknown) => void;
     "deck-search-contents": (data: unknown) => void;
     "deck-search-taken": (data: unknown) => void;
+    "opponent-zone-viewing": (data: unknown) => void;
 
     // Assisted Mode
     "assist-options": (options: AssistQueryResult | null) => void;

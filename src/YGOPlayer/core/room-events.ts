@@ -5,17 +5,20 @@
  * with the room's id; YGOServerActions turns them into duel events.
  *
  * Server side: transport/handlers/puzzle.handler.ts (puzzle:*), room.handler.ts
- * (duel:preferences:set) and transport/handlers/deckSearch.handler.ts (duel:deck:*).
+ * (duel:preferences:set), transport/handlers/deckSearch.handler.ts (duel:deck:*) and
+ * transport/handlers/zoneViewing.handler.ts (duel:viewing).
  */
 
 /** Server event → the duel event (duel.events) it is dispatched as. */
-export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken";
+export type YGORoomDuelEvent = "puzzle-state" | "duel-preferences" | "deck-search-contents" | "deck-search-taken" | "opponent-zone-viewing";
 
 export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "puzzle:state": "puzzle-state",
   "duel:preferences": "duel-preferences",
   "duel:deck:contents": "deck-search-contents",
   "duel:deck:taken": "deck-search-taken",
+  // The other duelist's open pile viewer, zone name only (ui/components/player-hud/zone-viewing.ts).
+  "duel:viewing": "opponent-zone-viewing",
 };
 
 /**

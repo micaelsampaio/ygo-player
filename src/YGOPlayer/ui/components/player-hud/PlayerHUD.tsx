@@ -10,6 +10,8 @@ import { LifePointsPopover } from "./LifePointsPopover";
 import { formatLifePoints, playerInitial } from "./hud-format";
 import { useBotThinking } from "../../bot-thinking";
 import { BotThinking } from "./BotThinking";
+import { useOpponentZoneView } from "./ZoneViewing";
+import { zoneViewingLabel, zoneViewingText } from "./zone-viewing";
 
 enum LifePointsState {
     IDLE,
@@ -31,6 +33,8 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     const { LP, lifePointsState } = usePlayerLp(duel, player);
     const turnState = useDuelTurnState(duel);
     const botThinking = useBotThinking(duel);
+    // PvP: the opponent's open pile viewer, in the same pill (zone-viewing.ts). Seated players only.
+    const zoneView = useOpponentZoneView(duel, turnState.isPlayerClient && !!duel.isGameActive);
     const isTurnPlayer = turnState.turnPlayer === player;
     const [gameData] = useState(() => {
         const games = duel.ygo.options.numberOfGames || 1;
@@ -107,7 +111,9 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                         <div className="ygo-player-hud-name">
                             {playerName} {state !== YGOPlayerState.IDLE ? `(${state})` : ''}
                         </div>
-                        {showBotThinking && <BotThinking state={botThinking} />}
+                        {showBotThinking && (zoneView
+                            ? <BotThinking state={{ shown: true, announcement: zoneViewingText(zoneView) }} label={zoneViewingLabel(zoneView)} />
+                            : <BotThinking state={botThinking} />)}
                     </div>
                     <div className="ygo-player-hud-bar"></div>
                     <div className="ygo-player-hud-lp-anchor">

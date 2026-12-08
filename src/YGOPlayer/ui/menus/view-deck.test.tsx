@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Card } from "ygo-core";
+import { YGOPlayerState, type Card } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import type { Deck } from "../../game/Deck";
-import { ViewDeckPopup } from "./view-deck";
+import { recordViewingDeck, ViewDeckPopup } from "./view-deck";
 
 const card = (index: number, name: string, frameType: string, type: string) =>
   ({ id: 1000 + index, index, name, frameType, type, images: { small_url: `${name}.jpg` } }) as unknown as Card;
@@ -45,5 +45,17 @@ describe("ViewDeckPopup", () => {
   it("offers the monster / spell / trap filters, none pressed at first", () => {
     const html = renderToStaticMarkup(<ViewDeckPopup duel={duel()} deck={deck} visible />);
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
+  });
+});
+
+describe("recordViewingDeck", () => {
+  it("still records VIEW_DECK while the deck viewer is open, and IDLE once it closes", () => {
+    const setPlayerState = vi.fn();
+    const d = { ygo: { getField: () => ({ state: YGOPlayerState.IDLE }) }, gameActions: { setPlayerState } } as never;
+    const close = recordViewingDeck(d, 0);
+    expect(setPlayerState).toHaveBeenCalledWith({ player: 0, currentState: YGOPlayerState.IDLE, state: YGOPlayerState.VIEW_DECK });
+    close();
+    expect(setPlayerState).toHaveBeenLastCalledWith({ player: 0, currentState: YGOPlayerState.VIEW_DECK, state: YGOPlayerState.IDLE });
+    expect(setPlayerState).toHaveBeenCalledTimes(2);
   });
 });
