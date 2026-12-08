@@ -6,6 +6,8 @@
 import { HIDDEN_CARD_ID } from "ygo-core";
 import { effectDisplayText } from "../../../domain/activated-effect";
 import type { CardActivatedEvent } from "../../../domain/card-activated";
+import type { TextRange } from "../../../domain/activated-effect";
+import type { Card } from "ygo-core";
 
 export type { CardActivatedEvent };
 
@@ -18,6 +20,9 @@ export interface ActivationBannerContent {
   chainLink?: number;
   /** The activated effect's text, whitespace collapsed, "●" lines kept apart (the banner shows up to five lines). */
   text?: string;
+  /** The card, for its detail on a click (item 59), and where `text` is in its text (underlined there). */
+  card?: Card;
+  highlight?: TextRange[];
 }
 
 export interface ActivationBannerItem extends ActivationBannerContent {
@@ -64,6 +69,8 @@ export function activationBanner(
     name: event.name!.trim(),
     chainLink: event.chainLink && event.chainLink > 0 ? event.chainLink : undefined,
     text: (event.desc && effectDisplayText(event.desc)) || undefined,
+    card: event.card,
+    highlight: event.highlight,
   };
 }
 

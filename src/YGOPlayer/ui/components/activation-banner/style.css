@@ -104,8 +104,7 @@
 }
 
 /* The activated effect's text under its name: wraps, up to five lines (a longer one is cut
-   there); hovering or clicking it shows all of it and holds the banner up. The text is the one
-   part that takes the pointer. */
+   there); hovering the banner shows all of it and holds the banner up. */
 .ygo-player-core .ygo-activation-banner-text {
   margin-top: 3px;
   font-size: 12px;
@@ -117,7 +116,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   pointer-events: auto;
-  cursor: pointer;
 }
 
 .ygo-player-core .ygo-activation-banner-text-full {
@@ -127,7 +125,20 @@
   overflow-y: auto;
 }
 
-/* Held (hovered / clicked open): fully shown, its timed animation stopped. */
+/* A banner with a card to show takes the pointer: a click opens the card's detail (item 59). */
+.ygo-player-core .ygo-activation-banner.ygo-activation-banner-openable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ygo-player-core .ygo-activation-banner.ygo-activation-banner-openable:hover,
+.ygo-player-core .ygo-activation-banner.ygo-activation-banner-openable:focus-visible {
+  border-color: rgba(255, 210, 122, 0.55);
+  border-left-color: rgb(var(--ygo-activation-accent));
+  outline: none;
+}
+
+/* Held (hovered): fully shown, its timed animation stopped. */
 .ygo-player-core .ygo-activation-banner.ygo-activation-banner-held {
   animation: none;
   opacity: 1;

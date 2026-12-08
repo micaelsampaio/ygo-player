@@ -4,8 +4,9 @@ import { DuelLogContainer, DuelLogRow } from "./duel-log-components";
 import type { CardPosition, FieldZone } from "ygo-core";
 import type { CardMoveLog } from "./log-row-props";
 import { pileCardPressHandlers } from "../pile-viewer";
-import { memo, useState } from "react";
-import { activatedEffectText } from "../../../domain/activated-effect";
+import { memo } from "react";
+import { activatedEffectRanges, activatedEffectText } from "../../../domain/activated-effect";
+import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
 
@@ -50,6 +51,10 @@ export const DefaultLogRow = memo(
     const zoneClassName = getZoneData(perspective, zone)!;
     const isFaceDown = SHOW_CARD_COMMANDS.has(log.type) ? false : HIDE_CARD_COMMANDS.has(log.type) ? true : log.position ? !log.position.includes("faceup") : false;
     const defenseData = isDefenseData(zone || orginZone, log.position);
+    // An activation row (a face-up card): a click on it opens the card's detail, the effect underlined (item 59).
+    const openDetail = log.type === YGODuelEvents.LogType.Activate && !isFaceDown && canOpenCardDetail(card)
+      ? () => openActivatedCardDetail(duel, card, activatedEffectRanges(card, log))
+      : undefined;
 
     return (
       <DuelLogRow log={log}>
@@ -80,7 +85,10 @@ export const DefaultLogRow = memo(
 
               </div>
               <div className="ygo-flex-grow-1">
-                <div className="ygo-text-sm ygo-mb-1 ygo-text-bold ygo-text-center">
+                <div
+                  className={`ygo-text-sm ygo-mb-1 ygo-text-bold ygo-text-center${openDetail ? " ygo-duel-log-open-detail" : ""}`}
+                  {...clickableProps(openDetail, openDetail ? `${card.name}: show the card` : undefined)}
+                >
                   {log.type}
                   {log.chainLink ? <span className="ygo-duel-log-chain-link"> · Chain Link {log.chainLink}</span> : null}
                   {log.negatedLink ? <span className="ygo-duel-log-chain-link"> · negates Chain Link {log.negatedLink}</span> : null}
@@ -94,7 +102,7 @@ export const DefaultLogRow = memo(
                     })).join(", ")}
                   </div>
                 ) : null}
-                {log.type === YGODuelEvents.LogType.Activate && !isFaceDown ? <LogEffectText text={activatedEffectText(card, log)} /> : null}
+                {log.type === YGODuelEvents.LogType.Activate && !isFaceDown ? <LogEffectText text={activatedEffectText(card, log)} onOpen={openDetail} /> : null}
                 <div className="ygo-flex ygo-gap-2">
                   <div>
                     <div className={originZoneClassName}></div>
@@ -119,16 +127,15 @@ export const DefaultLogRow = memo(
 
 /**
  * An activation row's effect text: the effect it activated (domain/activated-effect.ts), up to
- * four lines; a click shows all of it (and closes it again).
+ * four lines; a click opens the card's detail with it underlined (item 59).
  */
-function LogEffectText({ text }: { text: string | undefined }) {
-  const [open, setOpen] = useState(false);
+function LogEffectText({ text, onOpen }: { text: string | undefined; onOpen?: () => void }) {
   if (!text) return null;
   return (
     <div
-      className={`ygo-duel-log-effect-text ygo-text-sm ygo-mb-1${open ? " ygo-duel-log-effect-text-open" : ""}`}
-      {...clickableProps(() => setOpen((o) => !o))}
-      aria-expanded={open}
+      className={`ygo-duel-log-effect-text ygo-text-sm ygo-mb-1${onOpen ? " ygo-duel-log-open-detail" : ""}`}
+      // The header line above is the row's button; the text is a second way in for the pointer.
+      onClick={onOpen}
     >
       {text}
     </div>

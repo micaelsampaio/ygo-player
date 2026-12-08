@@ -8,13 +8,14 @@ import {
   pushActivationBanner,
   type ActivationBannerItem,
 } from "./activation-banner";
+import { clickableProps } from "../a11y";
+import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
 import "./style.css";
 
 interface Shown extends ActivationBannerItem {
   ms: number;
-  /** The pointer is on its text, or it was clicked open: it stays up, its text in full. */
+  /** The pointer is on it: it stays up, its text in full (a preview; a click opens the card's detail). */
   held?: boolean;
-  expanded?: boolean;
   /** Fading out after it was held past its time. */
   leaving?: boolean;
 }
@@ -25,17 +26,17 @@ const RELEASE_MS = 450;
 /**
  * Master Duel-style banner for the opponent's activations, top right under their HUD:
  * "▲ Opponent activated a Trap", the card's name and chain link, and the text of the effect
- * it activated (up to five lines; hover or click the text for all of it, which keeps the banner
- * up until the pointer leaves or it is clicked closed). Purely visual: it never holds the duel's
- * animations, and clicks pass through everywhere but the text. Up to three stack, newest on top.
+ * it activated (up to five lines; hovering it shows all of it and keeps it up until the pointer
+ * leaves). A click opens the card's detail dialog with that effect underlined (item 59). It never
+ * holds the duel's animations; clicks pass through around the banners. Up to three stack, newest on top.
  */
 export function ActivationBanner({ duel }: { duel: YGODuel }) {
   const [shown, setShown] = useState<Shown[]>([]);
   const nextId = useRef(0);
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
-  // Which banners are held (hovered / clicked open) and which are past their time: read by the timers.
-  const holds = useRef(new Map<number, { held: boolean; expanded: boolean; due: boolean }>());
+  // Which banners are held (hovered) and which are past their time: read by the timers.
+  const holds = useRef(new Map<number, { held: boolean; due: boolean }>());
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   const later = (fn: () => void, ms: number) => {
@@ -53,19 +54,19 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
   const settle = (id: number) => {
     const h = holds.current.get(id);
     if (!h) return remove(id);
-    if (h.held || h.expanded) return;
+    if (h.held) return;
     if (!h.due) return;
     setShown((list) => list.map((s) => (s.id === id ? { ...s, leaving: true } : s)));
     later(() => {
       const now = holds.current.get(id);
-      if (!now || (!now.held && !now.expanded)) remove(id);
+      if (!now || !now.held) remove(id);
     }, RELEASE_MS);
   };
-  const setHold = (id: number, change: Partial<{ held: boolean; expanded: boolean }>) => {
+  const setHold = (id: number, held: boolean) => {
     const h = holds.current.get(id);
-    if (!h) return;
-    Object.assign(h, change);
-    setShown((list) => list.map((s) => (s.id === id ? { ...s, held: h.held, expanded: h.expanded, leaving: s.leaving && !h.held && !h.expanded } : s)));
+    if (!h || h.held === held) return;
+    h.held = held;
+    setShown((list) => list.map((s) => (s.id === id ? { ...s, held, leaving: s.leaving && !held } : s)));
     settle(id);
   };
 
@@ -91,7 +92,7 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
       if (!content) return;
       const id = nextId.current++;
       const ms = activationBannerMs(duel.core.timeScale);
-      holds.current.set(id, { held: false, expanded: false, due: false });
+      holds.current.set(id, { held: false, due: false });
       setShown((list) => {
         const next = pushActivationBanner(list, { ...content, id, ms });
         // One pushed out of the stack has no banner left to hold.
@@ -121,12 +122,24 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
     <div ref={ref} className="ygo-activation-banners" role="status" aria-live="polite" style={top !== null ? { top } : undefined}>
       {shown.map((s) => {
         const title = activationTitle(s);
+        const openable = canOpenCardDetail(s.card);
+        const open = () => {
+          // The pointer is still on it under the dialog: let it go so it leaves on its time.
+          setHold(s.id, false);
+          openActivatedCardDetail(duel, s.card, s.highlight);
+        };
         return (
           <div
             key={s.id}
-            className={`ygo-activation-banner ygo-activation-${s.kind}${s.held || s.expanded ? " ygo-activation-banner-held" : ""}${s.leaving ? " ygo-activation-banner-leaving" : ""}`}
+            className={`ygo-activation-banner ygo-activation-${s.kind}${openable ? " ygo-activation-banner-openable" : ""}${s.held ? " ygo-activation-banner-held" : ""}${s.leaving ? " ygo-activation-banner-leaving" : ""}`}
             style={{ animationDuration: s.leaving ? `${RELEASE_MS}ms` : `${s.ms}ms` }}
             title={title}
+            onPointerEnter={() => setHold(s.id, true)}
+            onPointerLeave={() => setHold(s.id, false)}
+            {...clickableProps<HTMLDivElement>(openable ? (e) => {
+              e.stopPropagation();
+              open();
+            } : undefined, openable ? `${title}: show the card` : undefined)}
           >
             <div className="ygo-activation-banner-label"><span aria-hidden="true">▲ </span>{s.label}</div>
             <div className="ygo-activation-banner-name">
@@ -134,15 +147,7 @@ export function ActivationBanner({ duel }: { duel: YGODuel }) {
               {s.chainLink ? <span className="ygo-activation-banner-cl"> · CL {s.chainLink}</span> : null}
             </div>
             {s.text && (
-              <div
-                className={`ygo-activation-banner-text${s.held || s.expanded ? " ygo-activation-banner-text-full" : ""}`}
-                onPointerEnter={() => setHold(s.id, { held: true })}
-                onPointerLeave={() => setHold(s.id, { held: false })}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setHold(s.id, { expanded: !s.expanded });
-                }}
-              >
+              <div className={`ygo-activation-banner-text${s.held ? " ygo-activation-banner-text-full" : ""}`}>
                 {s.text}
               </div>
             )}

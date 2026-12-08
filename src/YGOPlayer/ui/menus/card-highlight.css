@@ -116,6 +116,21 @@
         }
     }
 
+    /* The effect that was activated (opened from the activation banner or a duel log row, item 59):
+       a soft gold wash, gold text and an underline; the rest of the text as usual. */
+    .ygo-md-card-description mark.ygo-md-activated-effect {
+        background: rgba(255, 210, 122, 0.16);
+        color: #ffe3a3;
+        text-decoration: underline;
+        text-decoration-color: rgba(255, 210, 122, 0.85);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+        border-radius: 2px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+        padding: 0 1px;
+    }
+
     /* Narrow screens: art above the text, the whole box within the viewport, the text scrolling. */
     @media (max-width: 640px) {
         .ygo-player-dialog.ygo-md-highlight-dialog {

@@ -12,16 +12,23 @@ import { clickableProps } from "../components/a11y";
 import "./menu-panel/components/card-detail.css";
 import "./card-highlight.css";
 import { onCardImageError } from "../card-image-fallback";
+import { splitLineByRanges, type TextRange } from "../../domain/activated-effect";
 
-/** The enlarged card (click the card name / art in the panel, or long-press a card). */
+/**
+ * The enlarged card (click the card name / art in the panel, or long-press a card). Opened from
+ * the activation banner or a duel log activation row (item 59), `highlight` underlines the effect
+ * that was activated (domain/activated-effect.ts activatedEffectRanges).
+ */
 export function SelectedCardHighlightedMenu({
   duel,
   card,
   visible = true,
+  highlight,
 }: {
   duel: YGODuel;
   card: Card;
   visible: boolean;
+  highlight?: TextRange[];
 }) {
   const closeRef = useRef<HTMLDivElement>(null);
   const nameId = useId();
@@ -76,9 +83,21 @@ export function SelectedCardHighlightedMenu({
 
         {/* Focusable so keyboard users can scroll long effects. */}
         <div className="ygo-md-card-description ygo-md-highlight-description" tabIndex={0} aria-label="Card text">
-          {cardData.cardDescription}
+          {highlight?.length ? <HighlightedDescription desc={String(card.desc || "")} ranges={highlight} /> : cardData.cardDescription}
         </div>
       </div>
     </div>
   </Modal.Dialog>;
+}
+
+/** The card text, a line per row like parseSelectedCard's, the activated effect marked. */
+export function HighlightedDescription({ desc, ranges }: { desc: string; ranges: TextRange[] }) {
+  let offset = 0;
+  return <>{desc.split("\n").map((line, index) => {
+    const start = offset;
+    offset += line.length + 1;
+    return <div key={index}>{splitLineByRanges(line, start, ranges).map((piece, i) => piece.marked
+      ? <mark key={i} className="ygo-md-activated-effect">{piece.text}</mark>
+      : <span key={i}>{piece.text}</span>)}</div>;
+  })}</>;
 }

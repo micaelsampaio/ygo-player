@@ -1,3 +1,6 @@
+import type { Card } from "ygo-core";
+import type { TextRange } from "./activated-effect";
+
 /** The "card-activated" duel event (dispatched by the Activate handler, shown by ui/components/activation-banner). */
 export interface CardActivatedEvent {
   cardId: number;
@@ -9,4 +12,8 @@ export interface CardActivatedEvent {
   chainLink?: number;
   /** The text of the effect it activated (domain/activated-effect.ts; the whole card text when that can't be told), shown under its name. */
   desc?: string;
+  /** The card (a visible one: a hidden card is never sent): the banner opens its card detail on a click (item 59). */
+  card?: Card;
+  /** Where `desc` is in the card's text, underlined in that detail (domain/activated-effect.ts activatedEffectRanges). */
+  highlight?: TextRange[];
 }

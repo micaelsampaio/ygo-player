@@ -209,8 +209,8 @@
     font-weight: 600;
 }
 
-/* An activation's effect text (just the effect it activated), under its line: up to four lines,
-   a click shows all of it. */
+/* An activation's effect text (just the effect it activated), under its line: up to four lines;
+   a click on it or the line opens the card's detail (item 59). */
 .ygo-player-core .ygo-duel-log-effect-text {
     color: rgba(236, 236, 240, 0.82);
     font-size: 12px;
@@ -220,10 +220,12 @@
     white-space: pre-line;
     -webkit-box-orient: vertical;
     overflow: hidden;
+}
+
+.ygo-player-core .ygo-duel-log-open-detail {
     cursor: pointer;
 }
 
-.ygo-player-core .ygo-duel-log-effect-text.ygo-duel-log-effect-text-open {
-    display: block;
-    -webkit-line-clamp: unset;
+.ygo-player-core .ygo-duel-log-open-detail:hover {
+    color: #ffe3a3;
 }

@@ -29,7 +29,7 @@ import { modalOverlayFade, moveAndRotate } from "../utils/animation-builders";
 import { startBotSpotlight, takeBotActivation } from "../bot-spotlight";
 import { chainLinkLiftTasks } from "../utils/chain-fx";
 import { MultipleTasks } from "../utils/multiple-tasks";
-import { activatedEffectText } from "../../domain/activated-effect";
+import { activatedEffectRanges, activatedEffectText } from "../../domain/activated-effect";
 
 interface ActivateCardHandlerProps extends DuelEventHandlerProps {
   event: YGODuelEvents.Activate;
@@ -134,6 +134,9 @@ export class ActivateCardHandler extends YGOCommandHandler {
       chainLink: event.chainLink,
       // Only the effect it used (by where it was activated), not the whole card (item 54).
       desc: activatedEffectText(cardReference, event),
+      // A click on the banner opens the card's detail, that effect underlined (item 59).
+      card: cardReference ?? undefined,
+      highlight: activatedEffectRanges(cardReference, event),
     });
 
     if (duel.settings.getConfigFromPath("showCardWhenPlayed")) {

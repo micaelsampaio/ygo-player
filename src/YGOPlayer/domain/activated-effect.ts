@@ -37,6 +37,8 @@ type Place = "H" | "GY" | "B" | "F";
 
 interface Clause {
   text: string;
+  /** Its sentences as they are in the card text (the text is them joined). */
+  parts: string[];
   activated: boolean;
   /** Where the effect is used from, by its wording; empty = on the field. */
   from: Place[];
@@ -110,29 +112,34 @@ function placesOf(text: string): Place[] {
 export function effectClauses(text: string): Clause[] {
   const clauses: Clause[] = [];
   let following: string | undefined;
-  const addEffect = (s: string) => clauses.push({ text: s, activated: true, from: placesOf(s), shared: following });
+  const addEffect = (s: string) => clauses.push({ text: s, parts: [s], activated: true, from: placesOf(s), shared: following });
+  const extend = (c: Clause, s: string) => {
+    c.text += ` ${s}`;
+    c.parts.push(s);
+  };
+  const plain = (s: string) => clauses.push({ text: s, parts: [s], activated: false, from: [] });
   for (const s of sentences(text)) {
     const last = clauses[clauses.length - 1];
     if (BULLET.test(s)) {
       // A bullet under "each of the following effects" that is itself an effect; else part of the sentence above.
       const body = s.replace(BULLET, "");
       if (following && topLevelHas(body, ":;")) addEffect(body);
-      else if (last) last.text += ` ${s}`;
-      else clauses.push({ text: s, activated: false, from: [] });
+      else if (last) extend(last, s);
+      else plain(s);
       continue;
     }
     if (ONLY_RULE.test(s)) {
       if (FOLLOWING_RULE.test(s)) following = s;
       else if (SHARED_RULE.test(s)) {
         for (const c of clauses) if (c.activated && !c.shared) c.shared = s;
-      } else if (last) last.text += ` ${s}`;
-      else clauses.push({ text: s, activated: false, from: [] });
+      } else if (last) extend(last, s);
+      else plain(s);
       continue;
     }
-    if (/^(When|If|Once) you do\b/i.test(s) && last) last.text += ` ${s}`;
+    if (/^(When|If|Once) you do\b/i.test(s) && last) extend(last, s);
     else if (topLevelHas(s, ":;")) addEffect(s);
-    else if (last?.activated) last.text += ` ${s}`;
-    else clauses.push({ text: s, activated: false, from: [] });
+    else if (last?.activated) extend(last, s);
+    else plain(s);
   }
   return clauses;
 }
@@ -168,17 +175,26 @@ function sharedRule(rule: string, count: number): string {
   return rule.replace(/each (of the following effects|effect|of (these|its) effects)/i, "this effect");
 }
 
-/**
- * The activated effect's text (whitespace collapsed), or the card's whole text when the place
- * doesn't single it out. Undefined for a card the viewer can't see (hidden-info id 0, no data).
- */
-export function activatedEffectText(card: EffectCard | null | undefined, place: ActivationPlace = {}): string | undefined {
+interface Pick {
+  /** The card's text (collapsed). */
+  full: string;
+  /** The part of the text the effects were cut from (the Pendulum or monster part, no materials line). */
+  text: string;
+  clauses: Clause[];
+  /** The activated effect('s clauses); empty or all of them = the place didn't single it out. */
+  chosen: Clause[];
+  /** A Spell/Trap's card activation (not an effect of a face-up one). */
+  cardActivation: boolean;
+}
+
+/** The card's effects and the one(s) its activation at `place` used. Undefined for a hidden card. */
+function pickEffect(card: EffectCard | null | undefined, place: ActivationPlace): Pick | "whole" | undefined {
   if (!card || !card.id || card.id === HIDDEN_CARD_ID || !card.name?.trim()) return undefined;
   const full = card.desc ? collapse(card.desc) : "";
   if (!full) return undefined;
   const frame = card.frameType ?? "";
   // A Normal Monster (flavor text) or a Token: nothing to pick from.
-  if (frame === "normal" || frame === "token") return full;
+  if (frame === "normal" || frame === "token") return "whole";
   const at = placeOfZone(place.zone);
   const zoneId = (() => {
     try { return place.zone ? YGOGameUtils.getZoneData(place.zone as FieldZone).zone : undefined; } catch { return undefined; }
@@ -213,11 +229,80 @@ export function activatedEffectText(card: EffectCard | null | undefined, place: 
   } else {
     chosen = [];
   }
+  return { full, text, clauses, chosen, cardActivation };
+}
 
+/**
+ * The activated effect's text (whitespace collapsed), or the card's whole text when the place
+ * doesn't single it out. Undefined for a card the viewer can't see (hidden-info id 0, no data).
+ */
+export function activatedEffectText(card: EffectCard | null | undefined, place: ActivationPlace = {}): string | undefined {
+  const pick = pickEffect(card, place);
+  if (!pick) return undefined;
+  if (pick === "whole") return collapse(card!.desc!);
+  const { full, text, clauses, chosen } = pick;
   if (chosen.length === 0 || chosen.length === clauses.length) {
-    return text === card.desc ? full : collapse(text);
+    return text === card!.desc ? full : collapse(text);
   }
   const rules = [...new Set(chosen.map((c) => c.shared).filter((r): r is string => !!r))];
   const count = chosen.filter((c) => c.activated).length;
   return collapse([...chosen.map((c) => c.text), ...rules.map((r) => sharedRule(r, count))].join(" "));
+}
+
+/** A [start, end) span of a card's text (its `desc` as the card data has it). */
+export interface TextRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * Where the activated effect is in the card's text (item 59: the card detail opened from the
+ * activation banner or a duel log row underlines it). The same pick as activatedEffectText, as
+ * spans of `card.desc`, adjacent sentences merged. Empty when the place doesn't single the effect
+ * out (several effects, the whole text as a fallback) or for a hidden card: then nothing is
+ * underlined. A card with one effect, or a Normal / Quick-Play Spell/Trap's card activation that
+ * is all of its text, is underlined whole.
+ */
+export function activatedEffectRanges(card: EffectCard | null | undefined, place: ActivationPlace = {}): TextRange[] {
+  const pick = pickEffect(card, place);
+  if (!pick || pick === "whole") return [];
+  const { clauses, chosen, cardActivation } = pick;
+  if (chosen.length === 0) return [];
+  if (chosen.length === clauses.length) {
+    const wholeIsTheEffect = clauses.length === 1 || (cardActivation && !LASTING.test(card!.race ?? ""));
+    if (!wholeIsTheEffect) return [];
+  }
+  const desc = card!.desc!;
+  // Each sentence is a verbatim piece of the text, in order: found one after the other.
+  let cursor = pick.text === desc ? 0 : Math.max(0, desc.indexOf(pick.text.split(/\r?\n/)[0]));
+  const ranges: TextRange[] = [];
+  const picked = new Set(chosen);
+  for (const clause of clauses) {
+    for (const part of clause.parts) {
+      const at = desc.indexOf(part, cursor);
+      if (at < 0) continue;
+      cursor = at + part.length;
+      if (!picked.has(clause)) continue;
+      const last = ranges[ranges.length - 1];
+      if (last && /^\s*$/.test(desc.slice(last.end, at))) last.end = cursor;
+      else ranges.push({ start: at, end: cursor });
+    }
+  }
+  return ranges;
+}
+
+/** One line of a card's text cut at the highlight's edges (`offset` = the line's start in the text). */
+export function splitLineByRanges(line: string, offset: number, ranges: TextRange[]): { text: string; marked: boolean }[] {
+  const out: { text: string; marked: boolean }[] = [];
+  let i = 0;
+  for (const r of ranges) {
+    const s = Math.max(r.start - offset, 0);
+    const e = Math.min(r.end - offset, line.length);
+    if (e <= s || e <= i) continue;
+    if (s > i) out.push({ text: line.slice(i, s), marked: false });
+    out.push({ text: line.slice(Math.max(s, i), e), marked: true });
+    i = e;
+  }
+  if (i < line.length || out.length === 0) out.push({ text: line.slice(i), marked: false });
+  return out;
 }
