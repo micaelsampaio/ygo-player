@@ -37,7 +37,8 @@ export function chainLinkLiftTasks(
 
   // The rim: a child of the card, so it rides the lift; its own scale undoes
   // the card's (the frame is already sized to the card's world size).
-  const rim = createHighlightFrame(card, 0, HIGHLIGHT_COLOR);
+  // The lifted card is presented above the hand: its rim draws on top (not in the hand's layers).
+  const rim = createHighlightFrame(card, 0, HIGHLIGHT_COLOR, { layered: false });
   const worldScale = card.getWorldScale(new THREE.Vector3());
   rim.scale.set(1 / (worldScale.x || 1), 1 / (worldScale.y || 1), 1);
   card.add(rim);

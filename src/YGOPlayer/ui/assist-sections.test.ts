@@ -75,13 +75,13 @@ describe("sectionsFor", () => {
     ]);
     const [ed, hand, normal] = sections;
     expect(ed.rows.map((r) => [r.label, r.where, r.highlight, r.tone, r.data])).toEqual([
-      ["Knightmare Unicorn", "Link", false, undefined, { id: 3, ctrl: 0, loc: LOC_EXTRA, seq: 0 }],
-      ["Baronne", "Synchro", false, undefined, { id: 4, ctrl: 0, loc: LOC_EXTRA, seq: 1 }],
+      ["Knightmare Unicorn", "Link", true, undefined, { id: 3, ctrl: 0, loc: LOC_EXTRA, seq: 0 }],
+      ["Baronne", "Synchro", true, undefined, { id: 4, ctrl: 0, loc: LOC_EXTRA, seq: 1 }],
     ]);
     expect(hand.rows[0].where).toBeUndefined();
     // Non-exact rows collapse every copy by code and send only the code.
     expect(normal.rows).toEqual([
-      { key: "Normal Summon:1", label: "Ash Blossom", commandType: "Normal Summon", data: { id: 1 }, code: 1, where: undefined, count: 2, highlight: false, tone: undefined },
+      { key: "Normal Summon:1", label: "Ash Blossom", commandType: "Normal Summon", data: { id: 1 }, code: 1, where: undefined, count: 2, highlight: true, tone: undefined },
     ]);
     expect(sections[3].rows[0].commandType).toBe("Set Monster");
     expect(sections[4].rows[0].commandType).toBe("Set ST");
@@ -105,7 +105,7 @@ describe("sectionsFor", () => {
     });
     expect(sections.map((s) => s.title)).toEqual(["Quick effects", "Attack"]);
     expect(sections[0].rows[0].tone).toBe("quick");
-    expect(sections[1].rows[0]).toMatchObject({ key: `Attack:5:0:${LOC_MZONE}:1`, commandType: "Attack", data: { attackingId: 5, ctrl: 0, loc: LOC_MZONE, seq: 1 }, highlight: false });
+    expect(sections[1].rows[0]).toMatchObject({ key: `Attack:5:0:${LOC_MZONE}:1`, commandType: "Attack", data: { attackingId: 5, ctrl: 0, loc: LOC_MZONE, seq: 1 }, highlight: true });
   });
 
   it("chain window: quick Activate rows plus a Pass row; Space takes the Pass row", () => {

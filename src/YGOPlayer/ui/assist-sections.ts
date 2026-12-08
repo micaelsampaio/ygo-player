@@ -34,19 +34,20 @@ export interface OptionRow {
    * engine ref of one copy (the server activates that copy), so they only
    * collapse copies in the same location, and never field copies. */
   count: number;
-  /** Only "Activate" rows get the on-card glow — summoning/setting a card you're already holding doesn't need it pointed out. */
+  /** The card's gold glow: every card row (a legal action the engine listed for this window); never the Pass / phase rows. */
   highlight: boolean;
-  /** The glow's kind: "play" (amber) — Spell Speed 1, only on your own open
-   * game state; "quick" (blue) — Spell Speed 2+ or a chain response. */
+  /** Activate rows' kind, for the panel's sections: "play" — Spell Speed 1, only on your own open
+   * game state ("Activate"); "quick" — Spell Speed 2+ or a chain response ("Quick effects").
+   * The glow is gold for both (item 53): the section's name says which. */
   tone?: Tone;
 }
 
 
 export type Tone = "play" | "quick" | "pick";
 export const TONE_TITLE: Record<Tone, string> = {
-  play: "Amber: usable on your own open game state (Spell Speed 1)",
-  quick: "Blue: a quick effect, Quick-Play, Trap or trigger — usable in response (Spell Speed 2+)",
-  pick: "Green: a card to choose for the effect being resolved",
+  play: "Gold: this card has a legal action right now",
+  quick: "Gold: this card has a legal action right now (a quick effect, Quick-Play, Trap or trigger: usable in response too)",
+  pick: "Gold: a card to choose for the effect being resolved",
 };
 
 export interface Section {
@@ -87,7 +88,8 @@ function cardRows(
       code: ref.code,
       where,
       count: 1,
-      highlight: activate,
+      // Every card with a legal action glows (item 53): an activation, a summon, a set, an attack.
+      highlight: true,
       tone,
     });
   }
@@ -151,8 +153,8 @@ export function sectionsFor(duel: YGODuel, result: AssistQueryResult): Section[]
 
   if (result.pending === "idle") {
     const { options } = result;
-    // Split by Spell Speed, so the glow colour comes with words: amber "Activate" (your open game
-    // state only) and blue "Quick effects" (Quick-Plays, Traps, hand traps: usable in response too).
+    // Split by Spell Speed: "Activate" (your open game state only) and "Quick effects" (Quick-Plays,
+    // Traps, hand traps: usable in response too). Both glow gold; the section says which kind.
     const activate = cardRows(duel, options.activatable, "Activate", "id", true, (i) => ((options.activatableSpeed?.[i] ?? 1) >= 2 ? "quick" : "play"));
     return [
       { title: "Activate", rows: activate.filter((r) => r.tone !== "quick") },

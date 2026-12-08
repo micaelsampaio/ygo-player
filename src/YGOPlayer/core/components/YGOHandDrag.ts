@@ -9,6 +9,7 @@ import type { HandDragUiState } from "../YGODuelUIEvents";
 import type { YGOPointerDragHandler } from "./YGOMouseEvents";
 import { createCardSelectionGeometry } from "../../game/meshes/CardSelectionMesh";
 import { HIGHLIGHT_COLOR, PICK_COLOR } from "../../game/meshes/highlight-frame";
+import { HAND_DRAG_ORDER } from "../../game/hand-stack";
 import { prefersReducedMotion } from "../../duel-events/utils/battle-fx";
 import { selectionOpacity } from "../../domain/assist-zones";
 import { stopPulse } from "../../game/object-pulse";
@@ -407,7 +408,7 @@ export class YGOHandDrag extends YGOComponent implements YGOPointerDragHandler {
     card.gameObject.position.copy(card.position);
     card.gameObject.rotation.copy(rotation);
     card.gameObject.scale.copy(scale);
-    card.gameObject.renderOrder = 0;
+    card.resetLayer();
   }
 
   private targetAt(drag: Drag, x: number, y: number): DropTarget | null {
@@ -480,7 +481,7 @@ export class YGOHandDrag extends YGOComponent implements YGOPointerDragHandler {
     // The velocity settles when the pointer rests.
     drag.velocityX *= Math.max(0, 1 - dt * 8);
     object.scale.copy(drag.scale).multiplyScalar(reduced ? 1 : LIFT_SCALE);
-    object.renderOrder = 12;
+    object.renderOrder = HAND_DRAG_ORDER;
 
     const hovered = drag.hover?.kind === "zone" ? drag.hover.zone : null;
     const pulse = selectionOpacity(drag.time, reduced, 0.45, 0.85);

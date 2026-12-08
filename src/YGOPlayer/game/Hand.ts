@@ -129,6 +129,8 @@ export class GameHand extends YGOEntity {
       stopPulse(handCard.gameObject);
       handCard.gameObject.scale.copy(cardsTransforms[index].scale);
       handCard.gameObject.rotation.setFromVector3(cardRotation);
+      // Slot i is the card's place from the left on screen: the card to its right covers it.
+      handCard.setStackSlot(i);
       handCard.gameObject.visible = true;
       // The face shows when the cards are visible to this client, not only when it controls them:
       // revealOpponentCards ("Show the bot's cards") shows the bot's hand without control, and with

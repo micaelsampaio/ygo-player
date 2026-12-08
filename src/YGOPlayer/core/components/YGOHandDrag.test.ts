@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { HAND_DRAG_ORDER, HAND_RAISED_ORDER } from "../../game/hand-stack";
 import { YGOClientType } from "ygo-core";
 import { YGOHandDrag, handDragAvailable, type HandDropProvider } from "./YGOHandDrag";
 import { pulseObject } from "../../game/object-pulse";
@@ -20,7 +21,8 @@ function setup({ setting = true }: { setting?: boolean } = {}) {
   scene.add(handCardObject);
   const card = {
     isUiCardElement: true, handIndex: 0, player: 0, isVisible: true, card: { id: 100 },
-    gameObject: handCardObject, position: new THREE.Vector3(0, -10, 6),
+    gameObject: handCardObject, position: new THREE.Vector3(0, -10, 6), stackOrder: 24,
+    resetLayer() { handCardObject.renderOrder = 24; },
   };
   const dispatch = vi.fn();
   const duel: any = {
@@ -101,6 +103,17 @@ describe("YGOHandDrag", () => {
     expect(s.provider.drop).not.toHaveBeenCalled();
     for (let i = 0; i < 30; i++) s.drag.update();
     expect(s.card.gameObject.position.toArray()).toEqual(s.card.position.toArray());
+    // Back in its own layer of the hand (item 53), not the drag's.
+    expect(s.card.gameObject.renderOrder).toBe(24);
+  });
+
+  it("a dragged card draws above the whole hand (its frame with it)", () => {
+    const s = setup();
+    s.drag.onPointerDown(s.pointer("pointerdown", 100, 500), s.card as any);
+    s.drag.onPointerMove(s.pointer("pointermove", 100, 480));
+    s.drag.update();
+    expect(s.card.gameObject.renderOrder).toBe(HAND_DRAG_ORDER);
+    expect(HAND_DRAG_ORDER).toBeGreaterThan(HAND_RAISED_ORDER);
   });
 
   // Regression: the card must always come back to its rest transform, or the Assisted Mode frame

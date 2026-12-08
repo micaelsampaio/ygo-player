@@ -7,12 +7,15 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { YGODuel } from "../../core/YGODuel";
 import { markClockOpacity } from "../../core/render-on-demand";
-import { createHighlightFrame, disposeHighlightFrame, followHighlightTarget, HIGHLIGHT_COLOR, HIGHLIGHT_CSS, isOnBoard, QUICK_COLOR, QUICK_CSS, PICK_COLOR, PICK_CSS, placeHighlightFrame } from "../../game/meshes/highlight-frame";
-import type { Tone } from "../assist-sections";
+import { createHighlightFrame, disposeHighlightFrame, followHighlightTarget, HIGHLIGHT_COLOR, HIGHLIGHT_CSS, isOnBoard, placeHighlightFrame } from "../../game/meshes/highlight-frame";
+import type { Section, Tone } from "../assist-sections";
 import { PromptData, LOC_HAND, LOC_MZONE as LOC_M, LOC_SZONE as LOC_S } from "../assist-prompt";
 
-export const TONE_CSS: Record<Tone, string> = { play: HIGHLIGHT_CSS, quick: QUICK_CSS, pick: PICK_CSS };
-export const TONE_COLOR: Record<Tone, number> = { play: HIGHLIGHT_COLOR, quick: QUICK_COLOR, pick: PICK_COLOR };
+// One glow colour (item 53, Ivo): gold = "this card has a legal action right now". Which cards
+// glow is the engine's list for the window (a response window only lists responses), so the
+// kind of action never needs a colour of its own: the panel's section names it.
+export const TONE_CSS: Record<Tone, string> = { play: HIGHLIGHT_CSS, quick: HIGHLIGHT_CSS, pick: HIGHLIGHT_CSS };
+export const TONE_COLOR: Record<Tone, number> = { play: HIGHLIGHT_COLOR, quick: HIGHLIGHT_COLOR, pick: HIGHLIGHT_COLOR };
 
 const PULSE_MIN = 0.45;
 const PULSE_MAX = 1;
@@ -56,7 +59,7 @@ export interface HighlightTarget { code: number; side: number; tone?: Tone; loc?
 const targetKey = (t: HighlightTarget) => `${t.side}:${t.code}:${t.tone ?? "play"}:${t.loc ?? "any"}`;
 
 /**
- * Pulsing amber frame around every card with an activatable effect right
+ * Pulsing gold frame around every card with a legal action right
  * now (or every candidate of a held effect prompt). Each tick re-copies the
  * card's live transform, so the frame follows hand re-fans (after a summon)
  * and hover lifts instead of going stale. The tick loop only runs while at
@@ -185,12 +188,22 @@ export function usePileHighlight(duel: YGODuel, target: () => THREE.Object3D | n
   }, [duel, active, tone]);
 }
 
+/**
+ * The cards the panel's rows make glow: every card row (each one a legal action the engine listed
+ * for this window: in a response window the engine only lists responses), never Pass / phases.
+ */
+export function rowHighlightTargets(sections: Section[], me: number): HighlightTarget[] {
+  return sections.flatMap((s) => s.rows)
+    .filter((r) => r.highlight && r.code !== undefined)
+    .map((r) => ({ code: r.code as number, side: me, tone: r.tone, loc: typeof r.data?.loc === "number" ? r.data.loc : undefined }));
+}
+
 /** Only cards that exist as an object on the board can be framed (hand / field). */
 /** `me`: the local player (duel.perspective.playerIndex). */
 export function promptTargets(prompt: PromptData | null, me: number): HighlightTarget[] {
   if (!prompt?.candidates) return [];
   return prompt.candidates
     .filter((c) => (c.loc & (LOC_HAND | LOC_M | LOC_S)) !== 0)
-    // Green: a card to choose, never the amber "you can play this".
+    // Gold like every glow (item 53): while a prompt is open only its candidates glow.
     .map((c) => ({ code: c.code, side: c.ctrl === prompt.player ? me : 1 - me, loc: c.loc, tone: "pick" as const }));
 }

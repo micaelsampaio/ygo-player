@@ -14,6 +14,7 @@ import {
   getCardColorMaterial,
   getCardGeometry,
 } from "./materials/card-mesh-resources";
+import { HAND_RAISED_ORDER, handStackOrder } from "./hand-stack";
 
 export class GameCardHand extends YGOEntity implements YGOUiElement {
   private duel: YGODuel;
@@ -28,6 +29,8 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
   public player: number;
   public isVisible: boolean;
   private startMouseClickTime: number;
+  /** The card's layer in the hand at rest (Hand.render: handStackOrder of its on-screen slot). */
+  public stackOrder: number = handStackOrder(0);
 
   private visibleFrontMaterial: THREE.Material | undefined;
   private hiddenFrontMaterial: THREE.Material | undefined;
@@ -53,6 +56,9 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.isVisible = true;
     this.startMouseClickTime = -1;
     this.gameObject.userData.isUiCardElement = true;
+    // Its highlight frame is layered with the hand's overlap (highlight-frame: isHandCardObject).
+    this.gameObject.userData.handCard = true;
+    this.gameObject.renderOrder = this.stackOrder;
   }
 
   onMouseClick?(event: MouseEvent): void {
@@ -129,10 +135,27 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.duel.actionManager.setAction(action);
   }
 
+  /** The card's rest layer in the hand; a raised (hovered / selected) card keeps its raise. */
+  setStackSlot(slot: number) {
+    this.stackOrder = handStackOrder(slot);
+    if (this.gameObject.renderOrder !== HAND_RAISED_ORDER) this.gameObject.renderOrder = this.stackOrder;
+  }
+
+  /** Back to the card's own layer in the hand (after a hover, a selection or a drag). */
+  resetLayer() {
+    this.gameObject.renderOrder = this.stackOrder;
+  }
+
+  /** The raised card comes above its neighbours, its frame with it. */
+  private raiseLayer() {
+    this.gameObject.renderOrder = HAND_RAISED_ORDER;
+  }
+
   onMouseEnter?(event: MouseEvent): void {
     if (!this.isVisible) return;
     if (!this.isUiElementHover) return;
     if (!this.card) return;
+    this.raiseLayer();
     this.gameObject.position.copy(this.position);
     this.gameObject.position.y += this.duel.perspective.isPlayerPOV(this.card.owner) ? 0.3 : -0.3;
     // An opponent's hand only shows when their cards are visible to you.
@@ -146,6 +169,7 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     if (!this.isVisible) return;
     if (this.isActive) return;
     if (!this.isUiElementHover) return;
+    this.resetLayer();
     this.gameObject.position.copy(this.position);
   }
 
@@ -202,10 +226,12 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
   setActive(status: boolean) {
     if (status) {
       this.isActive = status;
+      this.raiseLayer();
       this.gameObject.position.copy(this.position);
       this.gameObject.position.y += this.card.originalOwner === 0 ? 0.3 : -0.3;
     } else {
       this.isActive = status;
+      this.resetLayer();
       this.gameObject.position.copy(this.position);
     }
   }

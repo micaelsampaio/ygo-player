@@ -17,7 +17,7 @@ import { singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from 
 import { AssistQueryResult, chainTopName, chainableText, isCommandData, OptionRow, sectionsFor, spaceRow, TONE_TITLE, type Tone } from "../assist-sections";
 import { staleOwnTurnOptions } from "./stale-own-turn";
 import { chainDialogFor } from "./chain-dialog-rule";
-import { HighlightTarget, promptTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
+import { HighlightTarget, promptTargets, rowHighlightTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
 import { usePanelPlacement } from "./use-panel-placement";
 import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
@@ -309,9 +309,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const baseSections = isActive ? sectionsFor(duel, result) : [];
   const prompt = isActive && result.pending === "prompt" ? result.prompt : null;
   const me = duel.perspective.playerIndex;
-  const rowTargets: HighlightTarget[] = baseSections.flatMap((s) => s.rows)
-    .filter((r) => r.highlight && r.code !== undefined)
-    .map((r) => ({ code: r.code as number, side: me, tone: r.tone, loc: typeof r.data?.loc === "number" ? r.data.loc : undefined }));
+  const rowTargets: HighlightTarget[] = rowHighlightTargets(baseSections, me);
   // Only what the panel lists right now glows: a card you could play once an
   // empty window is passed isn't shown (its effect may be spent by then — a
   // guess that misled more than it helped). Clicking it still continues first.
@@ -323,7 +321,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   useCardHighlights(duel, highlightTargets, isActive && !held ? hover : null);
   useExtraDeckHighlight(duel, !held && isActive && result.pending === "idle" && canSummonFromExtraDeck(result.options));
   // A GY / banished card with something to do (an effect, a Special Summon from there, a chain
-  // response) lights its pile, like the Extra Deck: amber on your open game state, blue otherwise.
+  // response) lights its pile, like the Extra Deck (gold, the one glow colour).
   const pileTone: Tone = isActive && result.pending === "idle" ? "play" : "quick";
   usePileHighlight(duel, () => duel.fields[me]?.graveyard?.gameObject ?? null, !held && offeredPileCodes(isActive ? result : null, LOC_GRAVE).size > 0, pileTone);
   usePileHighlight(duel, () => duel.fields[me]?.banishedZone?.gameObject ?? null, !held && offeredPileCodes(isActive ? result : null, LOC_REMOVED).size > 0, pileTone);
@@ -560,7 +558,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   // Master Duel style: the engine's question is a dialog over the board, not a panel row.
   const promptAsDialog = isMasterDuelStyle(duel);
-  // …and so is a chance to respond to something: the cards you can chain (glowing blue) and
+  // …and so is a chance to respond to something: the cards you can chain (glowing gold: the engine only lists responses here) and
   // Don't respond. That is after something happened: a link on the chain, a forced chain, or
   // the engine saying these cards answer the event (`responding`: a summon you could negate, an
   // optional "when summoned" trigger). An open game state ("Activate now", e.g. at every phase
@@ -781,7 +779,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
             onKeyDown={foldable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(section.title); } } : undefined}
             style={{ fontSize: 11, fontWeight: 600, opacity: 0.55, display: "flex", alignItems: "center", gap: 5, marginTop: 2, cursor: foldable ? "pointer" : undefined }}
           >
-            {[...new Set(section.rows.filter((r) => r.highlight).map((r) => r.tone ?? "play"))].map((tone) => (
+            {[...new Set(section.rows.filter((r) => r.highlight).map((r) => r.tone ?? "play"))].slice(0, 1).map((tone) => (
               <span key={tone} title={TONE_TITLE[tone]} style={{ width: 7, height: 7, borderRadius: "50%", background: TONE_CSS[tone], display: "inline-block" }} />
             ))}
             {section.title}

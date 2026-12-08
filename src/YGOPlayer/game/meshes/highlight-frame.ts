@@ -1,20 +1,25 @@
 import * as THREE from "three";
 
-/** The amber frame Assisted Mode draws around a card: the panel's
- * activatable cards and prompt candidates, and the bot's activation spotlight. */
+/** The one glow colour (gold): "this card has a legal action right now" — every card the engine
+ * lists for the current window (item 53: one colour; a response window only lists responses),
+ * a prompt's candidates, and the bot's activation spotlight. */
 export const HIGHLIGHT_COLOR = 0xffc93c;
 export const HIGHLIGHT_CSS = `#${HIGHLIGHT_COLOR.toString(16)}`;
-/** Assisted Mode's second frame: Spell Speed 2+ — a quick effect, a Quick-Play
- * Spell, a Trap, a trigger or chain response — usable in response, not only
- * on your own open game state (amber). */
-export const QUICK_COLOR = 0x4f8cff;
-export const QUICK_CSS = `#${QUICK_COLOR.toString(16)}`;
-/** Assisted Mode's third frame: a card to pick for the effect being resolved (a cost, a target,
- * a discard) — green, so a choice never looks like "you can activate this" (amber). */
+/** The prompt dialog's and drag target's accent (HTML rows, a zone under a dragged card) — never a card glow. */
 export const PICK_COLOR = 0x34d399;
 export const PICK_CSS = `#${PICK_COLOR.toString(16)}`;
 /** How far the soft glow reaches past the card's edge. */
 const GLOW_REACH = 0.55;
+/**
+ * A hand card's frame (item 53): the hand's cards overlap, so a wide halo crossed the neighbour's
+ * art and text. There the frame is a thin outline that hugs the card's edge, drawn in the card's
+ * own layer of the hand (handStackOrder): the card on top of it covers it.
+ */
+export const HAND_GLOW_REACH = 0.12;
+const HAND_GLOW_FALLOFF = 30;
+const HAND_INNER_GLOW = 0.15;
+const FIELD_GLOW_FALLOFF = 7;
+const FIELD_INNER_GLOW = 0.25;
 const CORNER_RADIUS = 0.12;
 
 const vertexShader = /* glsl */ `
@@ -35,6 +40,8 @@ uniform vec2 uHalf;
 uniform float uRadius;
 uniform vec3 uColor;
 uniform float uOpacity;
+uniform float uFalloff;
+uniform float uInner;
 float roundedBox(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -42,7 +49,7 @@ float roundedBox(vec2 p, vec2 b, float r) {
 void main() {
   float d = roundedBox(vPos, uHalf, uRadius);
   float line = 1.0 - smoothstep(0.018, 0.05, abs(d - 0.035));
-  float glow = d > 0.0 ? exp(-d * 7.0) * 0.6 : exp(d * 30.0) * 0.25;
+  float glow = d > 0.0 ? exp(-d * uFalloff) * 0.6 : exp(d * 30.0) * uInner;
   float alpha = max(line, glow) * uOpacity;
   if (alpha < 0.004) discard;
   gl_FragColor = vec4(uColor * (1.0 + line * 0.9), alpha);
@@ -69,34 +76,63 @@ interface FrameData {
   builtSize: THREE.Vector2;
   /** The object the frame follows on every render (followHighlightTarget), if any. */
   follow?: THREE.Object3D;
+  /** How far the glow reaches past the card's edge. */
+  reach: number;
+  /** A hand card's frame: drawn right after its card, under the card above it (handStackOrder). */
+  layered: boolean;
+}
+
+/** A hand card (GameCardHand marks its mesh): its frame is layered with the hand's overlap. */
+export const isHandCardObject = (target: THREE.Object3D): boolean => target.userData?.handCard === true;
+
+/**
+ * The frame's draw order: a hand card's frame right after its own card and before the next card
+ * up (the hand gives its cards even orders, handStackOrder), so the cards above cover it, and a
+ * raised or dragged card's frame comes up with the card. Other frames draw over the board (10).
+ */
+export function frameRenderOrder(target: THREE.Object3D, layered: boolean): number {
+  return layered ? target.renderOrder + 1 : 10;
 }
 
 const frameData = (frame: THREE.Mesh): FrameData | undefined => frame.userData.highlightFrame as FrameData | undefined;
 
-/** A frame sized to the object's own mesh (hand and field cards differ in size). */
-export function createHighlightFrame(target: THREE.Object3D, opacity = 1, color = HIGHLIGHT_COLOR): THREE.Mesh {
+/**
+ * A frame sized to the object's own mesh (hand and field cards differ in size). `layered`
+ * (default: the target is a hand card) gives the thin outline drawn in the hand's own layers.
+ */
+export function createHighlightFrame(
+  target: THREE.Object3D, opacity = 1, color = HIGHLIGHT_COLOR, { layered = isHandCardObject(target) }: { layered?: boolean } = {},
+): THREE.Mesh {
   const { x: width, y: height } = targetSize(target, new THREE.Vector2());
+  const reach = layered ? HAND_GLOW_REACH : GLOW_REACH;
   const material = new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader,
     uniforms: {
       uHalf: { value: new THREE.Vector2(width / 2, height / 2) },
-      uReach: { value: GLOW_REACH },
+      uReach: { value: reach },
       uRadius: { value: CORNER_RADIUS },
       uColor: { value: new THREE.Color(color) },
       uOpacity: { value: opacity },
+      uFalloff: { value: layered ? HAND_GLOW_FALLOFF : FIELD_GLOW_FALLOFF },
+      uInner: { value: layered ? HAND_INNER_GLOW : FIELD_INNER_GLOW },
     },
-    transparent: true,
-    // No depth test: a highlight is drawn over whatever a field theme puts
-    // in front of the cards (Holo Arena's glass hid it completely).
-    depthTest: false,
+    // Field frames: no depth test, a highlight is drawn over whatever a field theme puts in front
+    // of the cards (Holo Arena's glass hid it completely), in the transparent pass.
+    // Hand frames: in the opaque pass (three.js sorts it by renderOrder) between their card and
+    // the next one up, depth-tested, so the overlapping card above covers it; custom blending
+    // keeps the glow see-through there (NormalBlending is switched off for opaque materials).
+    transparent: !layered,
+    ...(layered
+      ? { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthTest: true }
+      : { depthTest: false }),
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   material.opacity = opacity;
-  const frame = new THREE.Mesh(new THREE.PlaneGeometry(width + GLOW_REACH * 2, height + GLOW_REACH * 2), material);
+  const frame = new THREE.Mesh(new THREE.PlaneGeometry(width + reach * 2, height + reach * 2), material);
   // Callers pulse `material.opacity` (the Material API): the shader reads it here.
-  const data: FrameData = { builtSize: new THREE.Vector2(width, height) };
+  const data: FrameData = { builtSize: new THREE.Vector2(width, height), reach, layered };
   frame.userData.highlightFrame = data;
   frame.onBeforeRender = () => {
     material.uniforms.uOpacity.value = material.opacity;
@@ -109,7 +145,7 @@ export function createHighlightFrame(target: THREE.Object3D, opacity = 1, color 
       frame.updateMatrixWorld(true);
     }
   };
-  frame.renderOrder = 10;
+  frame.renderOrder = frameRenderOrder(target, layered);
   return frame;
 }
 
@@ -160,11 +196,14 @@ export function placeHighlightFrame(frame: THREE.Mesh, target: THREE.Object3D) {
   const { x: width, y: height } = targetSize(target, scratchLiveSize);
   half.set(width / 2, height / 2);
   // The geometry is (built + 2 reach); the glow's reach stays the same in world units.
+  const { reach } = data;
   frame.scale.set(
-    (width + GLOW_REACH * 2) / (data.builtSize.x + GLOW_REACH * 2),
-    (height + GLOW_REACH * 2) / (data.builtSize.y + GLOW_REACH * 2),
+    (width + reach * 2) / (data.builtSize.x + reach * 2),
+    (height + reach * 2) / (data.builtSize.y + reach * 2),
     1,
   );
+  // The card's layer can change (a re-fan, a hover raise, a drag): the frame follows it.
+  frame.renderOrder = frameRenderOrder(target, data.layered);
 }
 
 export function disposeHighlightFrame(scene: THREE.Scene, frame: THREE.Mesh) {
