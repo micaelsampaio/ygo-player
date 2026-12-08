@@ -63,6 +63,8 @@ import {
   DecidingReporter,
   DecidingSender,
   LOCAL_DECISION_EVENT,
+  localDecisionOpen,
+  type LocalDecisionInputs,
   OPPONENT_DECIDING_EVENT,
   OPPONENT_DECIDING_TEXT,
   opponentDecidingMode,
@@ -282,5 +284,42 @@ describe("the opponent's pill follows the signal, and falls back without it", ()
     }
     expect(opponentDecidingMode(true, { isPlayerClient: false, gameActive: true, turn: 3, isLocalTurn: false, hasPriority: false, options: {} }).deciding).toBe(false);
     expect(opponentDecidingMode(true, { isPlayerClient: true, gameActive: false, turn: 3, isLocalTurn: false, hasPriority: false, options: {} }).deciding).toBe(false);
+  });
+});
+
+describe("hidden information: a bluff window relays exactly like a real one (item 60)", () => {
+  // As the engine offers them in PvP (socket assistedPvp.e2e "whether Bob gets the chain window"):
+  // Ash Blossom answering Graceful Charity, and chain stops 'bluff' with nothing to chain.
+  const real: LocalDecisionInputs = {
+    enabled: true, gameActive: true, isActive: true, busy: false, pending: "chain", promptShown: false,
+    chainRows: 1, botDuel: false, isLocalTurn: false, respond: { chainLength: 1, forced: false, responding: true },
+  };
+  const bluff: LocalDecisionInputs = { ...real, chainRows: 0, respond: { chainLength: 1, forced: false, responding: false } };
+
+  const run = (window: LocalDecisionInputs, answerAfterMs: number) => {
+    const events: Bus = new EventBus();
+    const log: Array<[number, unknown, unknown]> = [];
+    const start = Date.now();
+    const send = vi.fn((event: string, data: unknown) => { log.push([Date.now() - start, event, data]); return true; });
+    const duel = { client: { type: YGOClientType.PLAYER }, config: {}, events, ygo: { options: {} }, serverActions: { room: { id: () => "r1", send } } } as any;
+    const view = renderHook(() => DecidingReporter({ duel }));
+    // What the options panel dispatches for the window, then for the answer (busy) and its unmount.
+    events.dispatch(LOCAL_DECISION_EVENT, { open: localDecisionOpen(window) });
+    vi.advanceTimersByTime(answerAfterMs);
+    events.dispatch(LOCAL_DECISION_EVENT, { open: localDecisionOpen({ ...window, busy: true }) });
+    vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS);
+    view.unmount();
+    return log;
+  };
+
+  it("same events, same timing, same payload, answered fast or slow", () => {
+    for (const answerAfterMs of [100, DECIDING_DELAY_MS + 200, DECIDING_KEEPALIVE_MS + 1000]) {
+      expect(run(bluff, answerAfterMs)).toEqual(run(real, answerAfterMs));
+    }
+    expect(run(bluff, DECIDING_DELAY_MS + 200)).toEqual([
+      [DECIDING_DELAY_MS, "duel:deciding", { deciding: true }],
+      [DECIDING_DELAY_MS + 200, "duel:deciding", { deciding: false }],
+    ]);
+    expect(run(bluff, 100)).toEqual([]);
   });
 });
