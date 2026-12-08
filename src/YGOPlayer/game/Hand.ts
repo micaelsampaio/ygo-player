@@ -6,6 +6,7 @@ import { GameCardHand } from "./GameCardHand";
 import { CARD_HEIGHT_SIZE } from "../constants";
 import { GameHandZone } from "./GameHandZone";
 import { stopPulse } from "./object-pulse";
+import { handLayerZ } from "./hand-stack";
 
 export class GameHand extends YGOEntity {
   private duel: YGODuel;
@@ -163,7 +164,8 @@ export class GameHand extends YGOEntity {
     for (let i = 0; i < totalCards; ++i) {
       const index = this.duel.perspective.isPlayerPOV(this.player) ? i : totalCards - 1 - i;
       const xOffset = -actualWidth / 2 + cardWidth / 2 + i * actualSpacing;
-      const handZ = baseHandZ;
+      // Slot i's layer (hand-stack): the card to its right sits in front of it.
+      const handZ = baseHandZ + handLayerZ(i);
       const position = new THREE.Vector3(xOffset - offsetX, handY, handZ); // TODO MAKE the math mathing -1 is a dirty fix
       const scale = new THREE.Vector3(1, 1, 1);
 

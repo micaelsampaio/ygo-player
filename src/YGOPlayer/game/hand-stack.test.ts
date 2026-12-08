@@ -7,7 +7,8 @@ vi.mock("../core/YGOPlayerCore", () => ({ globalUniforms: { time: { value: 0 } }
 
 import { GameHand } from "./Hand";
 import { GameCardHand } from "./GameCardHand";
-import { HAND_DRAG_ORDER, HAND_RAISED_ORDER, handStackOrder } from "./hand-stack";
+import { HAND_DRAG_ORDER, HAND_RAISED_ORDER, handLayerZ, handStackOrder } from "./hand-stack";
+import { CARD_DEPTH } from "../constants";
 import { createHighlightFrame, HAND_GLOW_REACH, HIGHLIGHT_COLOR, placeHighlightFrame } from "./meshes/highlight-frame";
 import type { YGODuel } from "../core/YGODuel";
 
@@ -82,6 +83,32 @@ describe("hand layers and glow (item 53)", () => {
       }
     });
   }
+
+  for (const [n, mobile] of [[8, false], [10, false], [8, true], [10, true]] as const) {
+    it(`${n} cards${mobile ? " (mobile)" : ""}: the card above sits in front of the whole card below and of its frame`, () => {
+      const { scene, cards } = handOf(n, { mobile });
+      const half = CARD_DEPTH / 2;
+      for (let i = 0; i + 1 < n; i++) {
+        const below = cards[i].gameObject, above = cards[i + 1].gameObject;
+        // No depth tie anywhere: the lower card's front face (and edges) are behind the upper card's back.
+        expect(above.position.z - half).toBeGreaterThan(below.position.z + half);
+        const frame = createHighlightFrame(below);
+        scene.add(frame);
+        placeHighlightFrame(frame, below);
+        expect(frame.position.z).toBeGreaterThan(below.position.z + half);
+        expect(frame.position.z).toBeLessThan(above.position.z - half);
+      }
+    });
+  }
+
+  it("a raised card sits in front of the whole hand, and back in its slot on release", () => {
+    const { cards } = handOf(10);
+    cards[2].setActive(true);
+    expect(cards[2].gameObject.position.z - CARD_DEPTH / 2).toBeGreaterThan(Math.max(...cards.filter((_, i) => i !== 2).map((c) => c.gameObject.position.z + CARD_DEPTH / 2)));
+    cards[2].setActive(false);
+    expect(cards[2].gameObject.position.z).toBeCloseTo(cards[2].position.z, 10);
+    expect(cards[2].gameObject.position.z).toBeCloseTo(6 + handLayerZ(2), 10);
+  });
 
   it("a hand frame is a thin outline: its reach stays a small fraction of the card's exposed strip", () => {
     const { scene, cards } = handOf(10, { mobile: true });

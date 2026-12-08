@@ -12,3 +12,16 @@ export const handStackOrder = (slot: number): number => HAND_STACK_BASE + Math.m
 export const HAND_RAISED_ORDER = 400;
 /** A card being dragged out of the hand: above everything in the hand. */
 export const HAND_DRAG_ORDER = 420;
+
+/**
+ * The draw order alone left the cards coplanar, and with antialiasing the lower card's edge
+ * still showed through the card above it as a faint line (depth ties per MSAA sample). So each
+ * layer also sits a little nearer the camera: more than a card's thickness (CARD_DEPTH 0.02),
+ * so the card above is in front of the whole card below it.
+ */
+export const HAND_LAYER_Z = 0.03;
+export const handLayerZ = (slot: number): number => Math.max(0, slot) * HAND_LAYER_Z;
+/** A raised card's lift toward the camera: in front of a hand of up to 20 cards. */
+export const HAND_RAISED_Z = 0.6;
+/** A hand frame's offset from its card's centre: past its own face (+0.01), behind the next card's back (+0.02). */
+export const HAND_FRAME_Z = 0.015;

@@ -14,7 +14,7 @@ import {
   getCardColorMaterial,
   getCardGeometry,
 } from "./materials/card-mesh-resources";
-import { HAND_RAISED_ORDER, handStackOrder } from "./hand-stack";
+import { HAND_RAISED_ORDER, HAND_RAISED_Z, handStackOrder } from "./hand-stack";
 
 export class GameCardHand extends YGOEntity implements YGOUiElement {
   private duel: YGODuel;
@@ -146,17 +146,18 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.gameObject.renderOrder = this.stackOrder;
   }
 
-  /** The raised card comes above its neighbours, its frame with it. */
+  /** The raised card comes above its neighbours, its frame with it (call after placing it at its rest position). */
   private raiseLayer() {
     this.gameObject.renderOrder = HAND_RAISED_ORDER;
+    this.gameObject.position.z = this.position.z + HAND_RAISED_Z;
   }
 
   onMouseEnter?(event: MouseEvent): void {
     if (!this.isVisible) return;
     if (!this.isUiElementHover) return;
     if (!this.card) return;
-    this.raiseLayer();
     this.gameObject.position.copy(this.position);
+    this.raiseLayer();
     this.gameObject.position.y += this.duel.perspective.isPlayerPOV(this.card.owner) ? 0.3 : -0.3;
     // An opponent's hand only shows when their cards are visible to you.
     if (this.duel.perspective.isPlayerPOV(this.card.owner) || this.duel.fields[this.player].settings.showCards) {
@@ -226,8 +227,8 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
   setActive(status: boolean) {
     if (status) {
       this.isActive = status;
-      this.raiseLayer();
       this.gameObject.position.copy(this.position);
+      this.raiseLayer();
       this.gameObject.position.y += this.card.originalOwner === 0 ? 0.3 : -0.3;
     } else {
       this.isActive = status;

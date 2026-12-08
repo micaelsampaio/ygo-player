@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { HAND_FRAME_Z } from "../hand-stack";
 
 /** The one glow colour (gold): "this card has a legal action right now" — every card the engine
  * lists for the current window (item 53: one colour; a response window only lists responses),
@@ -187,9 +188,10 @@ export function placeHighlightFrame(frame: THREE.Mesh, target: THREE.Object3D) {
   target.getWorldPosition(scratchPosition);
   target.getWorldQuaternion(scratchQuaternion);
   frame.position.copy(scratchPosition);
-  frame.position.z += 0.06; // toward the camera, regardless of the card's own flip
-  frame.quaternion.copy(scratchQuaternion);
   const data = frameData(frame);
+  // Toward the camera, regardless of the card's own flip; a hand frame stays behind the next card up.
+  frame.position.z += data?.layered ? HAND_FRAME_Z : 0.06;
+  frame.quaternion.copy(scratchQuaternion);
   const material = frame.material as THREE.ShaderMaterial;
   const half = material.uniforms?.uHalf?.value as THREE.Vector2 | undefined;
   if (!data || !half) return;
