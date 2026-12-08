@@ -3,8 +3,9 @@ import { HIGHLIGHT_CSS } from "../../game/meshes/highlight-frame";
 import type { ChainStops } from "./duel-preferences";
 
 /** Auto's tell (item 58b, Ivo): in a duel against a person "Opponent is thinking…" shows on the
- * windows that reach you, and in Auto those are the ones with a response. Bluff / Off hide it. */
-export const AUTO_TELL_TEXT = "Auto: your opponent can tell when you have a response. Use Bluff or Off to hide it.";
+ * windows that reach you. In Auto those are the ones with a response; Always also stops at every
+ * window you can respond to, so it tells too. Bluff / Off hide it. */
+export const AUTO_TELL_TEXT = "Auto and Always: your opponent can tell when you have a response. Use Bluff or Off to hide it.";
 
 export const CHAIN_STOP_CHOICES: ReadonlyArray<{ value: ChainStops; label: string; hint: string }> = [
   { value: "off", label: "Off", hint: "Never pauses unless a chain is forced. Faster, but your hand traps and set cards stay unused." },
@@ -73,7 +74,7 @@ export function ChainStopsControl({ value, held, onChange }: { value: ChainStops
       <div id="ygo-chain-stops-hint" style={{ fontSize: 11, lineHeight: 1.35, opacity: 0.6 }}>
         {held ? "Off while OK is held: ends at the next turn or your next move." : current.hint}
       </div>
-      {!held && current.value === "auto" && (
+      {!held && (current.value === "auto" || current.value === "always") && (
         <div data-testid="chain-stops-auto-tell" style={{ fontSize: 11, lineHeight: 1.35, opacity: 0.6 }}>{AUTO_TELL_TEXT}</div>
       )}
     </div>
