@@ -36,6 +36,11 @@ describe("humanWindowOpen", () => {
     expect(humanWindowOpen({ available: false } as never)).toBe(false);
     expect(humanWindowOpen(null)).toBe(false);
   });
+
+  it("is not a window the human already answered", () => {
+    expect(humanWindowOpen({ available: true, pending: "chain" } as never, true)).toBe(false);
+    expect(humanWindowOpen({ available: true, pending: "prompt" } as never, true)).toBe(false);
+  });
 });
 
 function fakeDuel({ botDuel = true, client = YGOClientType.PLAYER } = {}) {
@@ -123,6 +128,27 @@ describe("watchBotThinking", () => {
     expect(w.last().shown).toBe(false);
     f.duel.assistController.options = { available: false };
     f.ui("assist-options");
+    // The window closing is a move: the still moment counts from it.
+    expect(w.last().shown).toBe(false);
+    vi.advanceTimersByTime(BOT_THINKING_QUIET_MS);
+    expect(w.last().shown).toBe(true);
+    w.stop();
+  });
+
+  it("comes back once the human answered the window, though the options still show it (item 65)", () => {
+    const f = fakeDuel();
+    const w = watch(f);
+    f.botTurn(2);
+    const controller = f.duel.assistController as { options: unknown; answered?: boolean };
+    controller.options = { available: true, pending: "chain" };
+    f.ui("assist-options");
+    vi.advanceTimersByTime(BOT_THINKING_QUIET_MS * 3);
+    expect(w.last().shown).toBe(false);
+    // Don't respond sent: no duel event, the next query waits for the bot's search.
+    controller.answered = true;
+    vi.advanceTimersByTime(BOT_THINKING_QUIET_MS - 300);
+    expect(w.last().shown).toBe(false);
+    vi.advanceTimersByTime(600);
     expect(w.last().shown).toBe(true);
     w.stop();
   });

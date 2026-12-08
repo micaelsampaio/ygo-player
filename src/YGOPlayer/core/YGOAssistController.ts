@@ -72,12 +72,25 @@ export class YGOAssistController {
   private requestId = 0;
   private pending = 0;
   private choosing = 0;
+  /** The query `options` came from, and the newest query sent before the last choice. */
+  private optionsRequest = 0;
+  private answeredRequest = -1;
 
   constructor(private host: AssistControllerHost) {}
 
   /** Queries still on their way. */
   get inFlight(): number {
     return this.pending;
+  }
+
+  /**
+   * The human already answered the question `options` shows (a choice was sent after it was
+   * asked), and no newer answer has come in yet. On the bot's turn the next query waits for the
+   * engine's lock, which the bot's search holds for up to a minute: the old window stays in
+   * `options` all that time though nothing waits on the human any more (item 65).
+   */
+  get answered(): boolean {
+    return this.options !== null && this.answeredRequest >= this.optionsRequest;
   }
 
   /**
@@ -104,10 +117,10 @@ export class YGOAssistController {
       // card this client never saw), so names and art show.
       const cards = (res as { cards?: CardData[] } | null)?.cards;
       if (Array.isArray(cards) && cards.length) this.host.ygo?.state?.registerCardData?.(cards);
-      if (this.requestId === requestId) this.publish(res);
+      if (this.requestId === requestId) this.publish(res, requestId);
       return res;
     }, (error: unknown) => {
-      if (this.requestId === requestId && !released) this.publish(null);
+      if (this.requestId === requestId && !released) this.publish(null, requestId);
       throw error;
     }).finally(release);
     // A lost ack: give up (the options on screen stay; the next refresh asks again).
@@ -133,6 +146,7 @@ export class YGOAssistController {
    */
   choose(action: AssistAction): Promise<AssistChoiceResult> {
     if (!this.host.assist) return Promise.reject(new Error("Assisted Mode is not available"));
+    this.answeredRequest = this.requestId;
     this.choosing++;
     let gaveUp = false;
     const answer = this.host.assist.choose(action).then(choiceResult, (error: unknown) => {
@@ -174,7 +188,7 @@ export class YGOAssistController {
   /** Drops the current options (and any answer still on its way). */
   clear(): void {
     this.requestId++;
-    if (this.options !== null) this.publish(null);
+    if (this.options !== null) this.publish(null, this.requestId);
   }
 
   subscribe(listener: AssistOptionsListener): () => void {
@@ -207,7 +221,8 @@ export class YGOAssistController {
     };
   }
 
-  private publish(options: AssistQueryResult | null) {
+  private publish(options: AssistQueryResult | null, requestId: number) {
+    this.optionsRequest = requestId;
     // The drop's move is over once the engine stops asking about it (and no answer is on its way).
     if (this.dropIntent && this.choosing === 0 && !keepsDropIntent(options)) this.dropIntent = null;
     this.options = options;

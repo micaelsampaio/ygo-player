@@ -90,6 +90,24 @@ describe("YGOAssistController", () => {
     expect(s.published()).toEqual([null]);
   });
 
+  it("answered: the options shown were answered by a choice, until a query sent after it answers (item 65)", async () => {
+    const s = setup();
+    expect(s.controller.answered).toBe(false);
+    const q1 = s.controller.query();
+    s.pending[0].resolve(b);
+    await q1;
+    expect(s.controller.answered).toBe(false);
+    await s.controller.choose({ commandType: "Pass", data: {} });
+    expect(s.controller.answered).toBe(true);
+    // The next query waits (the bot's search holds the engine): still answered.
+    const q2 = s.controller.query();
+    expect(s.controller.answered).toBe(true);
+    s.pending[1].resolve(b);
+    await q2;
+    expect(s.controller.answered).toBe(false);
+    expect(s.controller.options).toBe(b);
+  });
+
   it("counts queries in flight", async () => {
     const s = setup();
     const q = s.controller.query();
