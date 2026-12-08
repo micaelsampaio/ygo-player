@@ -39,8 +39,19 @@ describe("localDecisionOpen (the boundary)", () => {
     expect(localDecisionOpen(chain({ chainLength: 0 }, { isLocalTurn: true }))).toBe(false);
   });
 
-  it("is not open for a chain window with nothing to chain (no legal response: auto-skipped)", () => {
-    expect(localDecisionOpen(chain({ chainLength: 1 }, { chainRows: 0 }))).toBe(false);
+  it("a bluff window (on screen with only Don't respond) is a decision exactly like a real one (item 60)", () => {
+    const bluff = chain({ chainLength: 1 }, { chainRows: 0 });
+    const real = chain({ chainLength: 1 }, { chainRows: 2 });
+    expect(localDecisionOpen(bluff)).toBe(true);
+    expect(localDecisionOpen(real)).toBe(true);
+    // Indistinguishable: the open/closed signal (what the pill and any relay follow) is the same.
+    for (const patch of [{}, { busy: true }, { gameActive: false }, { isLocalTurn: false }]) {
+      expect(localDecisionOpen({ ...bluff, ...patch })).toBe(localDecisionOpen({ ...real, ...patch }));
+    }
+  });
+
+  it("no chain window on screen (bluff off: the server passes it, nothing pending) -> no pill", () => {
+    expect(localDecisionOpen(chain({ chainLength: 1 }, { pending: null, chainRows: 0 }))).toBe(false);
   });
 
   it.each([
