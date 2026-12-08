@@ -180,6 +180,8 @@ export class ActivateCardHandler extends YGOCommandHandler {
       const startRotation: THREE.Euler = card.gameObject.rotation.clone();
       const isFlipDown = isCardTransformFlipDown(card.gameObject);
 
+      // The opponent's hand card is revealed in place by its activation (hidden information).
+      card.syncFaces();
       card.setIsVisible(true);
 
       const cardOverlay = card.gameObject.clone();

@@ -269,6 +269,24 @@ describe("duel-event choreography", () => {
     expect(run(ActivateCardHandler, { id: 7, player: 0, zone: "H-1" })).toMatchSnapshot();
   });
 
+  it.each([0, 1])("activate from player %i's hand redraws a card revealed in place before showing it", (player) => {
+    // The bot's / a PvP opponent's hidden hand card (player 1) gets its id with the activation:
+    // its faces are redrawn before the activation shows its front. Our own card (player 0): no-op.
+    h.flipDown = player === 1;
+    const { run, hands } = setup();
+    const c = zoneCard("handCard", new THREE.Vector3(2, player === 0 ? -8 : 8, 0));
+    hands[player].cards = [Object.assign(c, {
+      position: c.gameObject.position.clone(),
+      syncFaces: () => { h.log.push("syncFaces"); return player === 1; },
+      setIsVisible: (v: boolean) => h.log.push(`setIsVisible(${v})`),
+      isUiElementClick: true,
+      isUiElementHover: true,
+    })];
+    const { log } = run(ActivateCardHandler, { id: 7, player, zone: player === 0 ? "H-1" : "H2-1" });
+    expect(log.indexOf("syncFaces")).toBeGreaterThan(-1);
+    expect(log.indexOf("syncFaces")).toBeLessThan(log.indexOf("setIsVisible(true)"));
+  });
+
   it("activate on the field", () => {
     const { run } = setup();
     zone("S:0:2", zoneCard("fieldCard", new THREE.Vector3(2, -2, 0)));

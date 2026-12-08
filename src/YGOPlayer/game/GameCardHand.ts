@@ -216,6 +216,20 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     mesh.material = buildCardFaceMaterials(frontMaterial, backMaterial);
   }
 
+  /**
+   * Redraws the faces when the card became another one in place (an
+   * opponent's hidden hand card revealed by its activation): the activation
+   * plays on this card before the hand is next rendered, so without this it
+   * shows the placeholder's face. True if redrawn.
+   */
+  syncFaces(): boolean {
+    const card = this.card;
+    if (!card || card.id === this.facesId) return false;
+    this.setCard(card);
+    this.updateMaterial();
+    return true;
+  }
+
   updateMaterial() {
 
     if (!this.card) return;

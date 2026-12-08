@@ -86,3 +86,45 @@ describe("GameCardHand: a hidden hand card revealed in place", () => {
     expect(frontTextureName(hand.gameObject)).toBe("Ketu Dracotail.jpg");
   });
 });
+
+describe("GameCardHand: a card activated from the hand", () => {
+  function frontOf(hand: GameCardHand) {
+    return frontTextureName(hand.gameObject);
+  }
+
+  it("the bot's / a PvP opponent's hidden hand card shows its real front once revealed in place", () => {
+    const duel = makeDuel();
+    const card = placeholder();
+    const hand = new GameCardHand({ duel, player: 1 });
+    hand.setCard(card);
+    hand.setIsVisible(false); // the opponent's hand: hidden front
+
+    revealInPlace(card, 1498449, "Dracotail Faimena");
+    expect(hand.syncFaces()).toBe(true);
+    hand.setIsVisible(true); // what the activation does next
+
+    expect(frontOf(hand)).toBe("Dracotail Faimena.jpg");
+    expect(hand.syncFaces()).toBe(false);
+  });
+
+  it("our own hand card is drawn once and left alone", () => {
+    const duel = makeDuel();
+    const card = { id: 94145021, name: "Own Card", originalOwner: 0, owner: 0, images: { small_url: "Own Card.jpg" } } as unknown as Card;
+    const hand = new GameCardHand({ duel, player: 0 });
+    hand.setCard(card);
+    const front = ((hand.gameObject as THREE.Mesh).material as THREE.Material[])[4];
+
+    expect(hand.syncFaces()).toBe(false);
+    hand.setIsVisible(true);
+    expect(((hand.gameObject as THREE.Mesh).material as THREE.Material[])[4]).toBe(front);
+    expect(frontOf(hand)).toBe("Own Card.jpg");
+  });
+
+  it("an unrevealed hidden hand card keeps its placeholder", () => {
+    const duel = makeDuel();
+    const hand = new GameCardHand({ duel, player: 1 });
+    hand.setCard(placeholder());
+    expect(hand.syncFaces()).toBe(false);
+    expect(frontOf(hand)).toBe("hidden.jpg");
+  });
+});
