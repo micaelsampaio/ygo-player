@@ -24,6 +24,13 @@ export class GameCard extends YGOEntity {
   private zoneData: FieldZoneData | undefined;
   /** Materials created by this card (front/back faces); the shared edge material is not included. */
   private ownedMaterials: THREE.Material[] = [];
+  /**
+   * The card id the faces were drawn for. With hidden information the client
+   * turns a placeholder into the real card in place (ygo-core
+   * revealHiddenCard: same Card object, new id), so the reference alone
+   * can't tell the faces are stale.
+   */
+  private facesId: number | undefined;
 
   constructor({
     duel,
@@ -54,6 +61,7 @@ export class GameCard extends YGOEntity {
 
   setCard(card: Card) {
     this.cardReference = card;
+    this.facesId = card.id;
 
     const frontTexture = this.duel.assets.getCardTexture(card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card.originalOwner || this.player || 0].settings.backCardPath);
@@ -68,6 +76,18 @@ export class GameCard extends YGOEntity {
     mesh.material = buildCardFaceMaterials(frontMaterial, backMaterial);
 
     this.gameObject.name = "FIELD_CARD" + card.name;
+  }
+
+  /**
+   * Redraws the faces when the card became another one in place (an
+   * opponent's face-down card revealed by its activation or flip): without
+   * this it turns face-up still showing the placeholder. True if redrawn.
+   */
+  syncFaces(): boolean {
+    const card = this.cardReference;
+    if (!card || card.id === this.facesId) return false;
+    this.setCard(card);
+    return true;
   }
 
   public updateCardStats(zoneData: FieldZoneData) {

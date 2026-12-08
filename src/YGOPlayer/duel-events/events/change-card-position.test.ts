@@ -37,6 +37,7 @@ function setup(event: Record<string, unknown>) {
     gameObject: new THREE.Object3D(),
     hideCardStats: vi.fn(),
     updateCardStats: vi.fn(),
+    syncFaces: vi.fn(() => false),
   };
   card.gameObject.position.set(1, 2, 0);
   const props = {
@@ -79,6 +80,23 @@ describe("ChangeCardPositionHandler", () => {
     expect(s.card.updateCardStats).toHaveBeenCalledWith({ zone: "M", player: 0, zoneIndex: 1 });
     expect(s.props.onCompleted).toHaveBeenCalledTimes(1);
     expect(h.moves).toHaveLength(0);
+  });
+
+  it("redraws a card revealed in place before turning it face-up (an opponent's Set card activated)", () => {
+    const s = setup({ type: YGODuelEvents.LogType.ChangeCardPosition, id: 10, originZone: "S2-3", previousPosition: "facedown", position: "faceup" });
+    h.zones.set("S:1:3", { getGameCard: () => s.card });
+    const rotationAtSync: number[] = [];
+    s.card.syncFaces.mockImplementation(() => {
+      rotationAtSync.push(s.card.gameObject.rotation.y);
+      return true;
+    });
+
+    s.handler.start();
+    s.run();
+
+    expect(s.card.syncFaces).toHaveBeenCalledTimes(1);
+    expect(rotationAtSync).toEqual([0]); // before the flip, not after it
+    expect(s.card.gameObject.rotation.y).toBeCloseTo(Math.PI);
   });
 
   it("completes at once when the zone has no card on the board", () => {

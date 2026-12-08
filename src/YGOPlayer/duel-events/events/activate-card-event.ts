@@ -227,6 +227,7 @@ export class ActivateCardHandler extends YGOCommandHandler {
       );
     } else if (cardZone) {
       const card = getGameZone(duel, zoneData)!.getGameCard();
+      card.syncFaces();
 
       card.hideCardStats();
 

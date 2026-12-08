@@ -197,7 +197,11 @@ export class CardZone extends YGOEntity implements YGOUiElement {
       return;
     }
 
-    if (card === this.getCardReference()) return;
+    if (card === this.getCardReference()) {
+      // Same card object, maybe revealed in place (hidden information): redraw its faces.
+      this.card?.syncFaces();
+      return;
+    }
 
     if (this.card) this.card.destroy();
 

@@ -71,6 +71,9 @@ export class ChangeCardPositionHandler extends YGOCommandHandler {
 
     if (cardZone) {
       const card = getGameZone(duel, zoneData)!.getGameCard();
+      // A face-down card of the opponent's is revealed in place as it flips (hidden information):
+      // turn it over showing the real card, not the placeholder.
+      card.syncFaces();
       const startPosition: THREE.Vector3 = card.gameObject.position.clone();
       const targetRotation = getCardRotationFromFieldZoneData(
         duel,

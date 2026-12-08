@@ -81,6 +81,7 @@ function zoneCard(label: string, position: THREE.Vector3, rotation = new THREE.E
   return {
     gameObject,
     cardReference: { id: 1 },
+    syncFaces: () => false,
     hideCardStats: () => h.log.push(`${label}.hideCardStats`),
     showCardStats: () => h.log.push(`${label}.showCardStats`),
     updateCardStats: () => h.log.push(`${label}.updateCardStats`),

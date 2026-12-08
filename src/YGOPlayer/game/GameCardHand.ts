@@ -19,6 +19,8 @@ import { HAND_RAISED_ORDER, HAND_RAISED_Z, handStackOrder } from "./hand-stack";
 export class GameCardHand extends YGOEntity implements YGOUiElement {
   private duel: YGODuel;
   public card!: Card;
+  /** The card id the faces were drawn for (see setCard). */
+  private facesId: number | undefined;
   public handIndex: number;
   public position: THREE.Vector3;
   public isActive: boolean;
@@ -186,15 +188,15 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
   }
 
   setCard(card: Card) {
-    if (this.card && card && this.card.id === card.id) {
+    // Compared with the id the faces were drawn for, not this.card.id: a hidden card is
+    // revealed in place (same Card object, new id), and its faces must follow.
+    if (card && this.facesId === card.id) {
       this.card = card;
       return;
     }
 
-    const prevCard = this.card;
     this.card = card;
-
-    if (prevCard && prevCard.id === this.card.id) return;
+    this.facesId = card.id;
 
     this.gameObject.name = `HAND_CARD_${this.card.name}`;
 
