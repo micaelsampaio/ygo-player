@@ -34,6 +34,7 @@ import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
 import { readNewToBotDuels, useTurnHint } from "./use-turn-hint";
 import { TurnHintBanner } from "./turn-hint-banner";
 import { endTurn } from "../../domain/phase-navigation";
+import { LOCAL_DECISION_EVENT, localDecisionOpen } from "../local-deciding";
 
 /** The name the server posts its duel notices under (ygo-socket-server duel/notice.ts DUEL_NOTICE_NAME). */
 const DUEL_NOTICE_NAME = "ℹ️ Duel";
@@ -399,6 +400,24 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const coachResponses = coachKey !== null ? coachResponsesOf(result) : null;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel));
+
+  // "Deciding…" on our plate (local-deciding.ts): a real engine question shown to us right now.
+  const decisionOpen = localDecisionOpen({
+    enabled,
+    gameActive: duel.isGameActive !== false,
+    isActive,
+    busy,
+    pending: result.available ? result.pending : null,
+    promptShown: !!prompt && prompt !== answeredPrompt,
+    respond: result.available && result.pending === "chain" ? result.respond : undefined,
+    chainRows: result.available && result.pending === "chain" ? sections.reduce((n, s) => n + s.rows.filter((r) => r.commandType !== "Pass").length, 0) : 0,
+    botDuel: botDuelRoom,
+    isLocalTurn: turnState.isLocalTurn,
+  });
+  useEffect(() => {
+    duel.events.dispatch(LOCAL_DECISION_EVENT, { open: decisionOpen });
+  }, [duel, decisionOpen]);
+  useEffect(() => () => duel.events.dispatch(LOCAL_DECISION_EVENT, { open: false }), [duel]);
 
   if (!enabled) return null;
 

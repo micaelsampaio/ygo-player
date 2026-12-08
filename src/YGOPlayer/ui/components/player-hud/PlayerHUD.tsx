@@ -3,13 +3,14 @@ import { prefersReducedMotion } from "../../../duel-events/utils/battle-fx";
 import type { YGODuel } from "../../../core/YGODuel";
 import "./style.css";
 import { YGODuelEvents, YGOPlayerState } from "ygo-core";
-import { Thinking, ViewDeck } from "./player-states";
+import { ViewDeck } from "./player-states";
 import { useDuelTurnState } from "../../use-duel-turn-state";
 import { turnStatusText } from "../../duel-status";
 import { LifePointsPopover } from "./LifePointsPopover";
 import { formatLifePoints, playerInitial } from "./hud-format";
 import { useBotThinking } from "../../bot-thinking";
-import { BotThinking } from "./BotThinking";
+import { StatusPill } from "./BotThinking";
+import { LOCAL_DECIDING_TEXT, OPPONENT_DECIDING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
 import { useOpponentZoneView } from "./ZoneViewing";
 import { zoneViewingLabel, zoneViewingText } from "./zone-viewing";
 
@@ -21,7 +22,6 @@ enum LifePointsState {
 
 const PLAYER_STATES = {
     [YGOPlayerState.IDLE]: null,
-    [YGOPlayerState.THINKING]: Thinking,
     [YGOPlayerState.VIEW_DECK]: ViewDeck,
 }
 
@@ -33,6 +33,8 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     const { LP, lifePointsState } = usePlayerLp(duel, player);
     const turnState = useDuelTurnState(duel);
     const botThinking = useBotThinking(duel);
+    const localDeciding = useLocalDeciding(duel);
+    const opponentDeciding = useOpponentDeciding(duel, turnState);
     // PvP: the opponent's open pile viewer, in the same pill (zone-viewing.ts). Seated players only.
     const zoneView = useOpponentZoneView(duel, turnState.isPlayerClient && !!duel.isGameActive);
     const isTurnPlayer = turnState.turnPlayer === player;
@@ -75,6 +77,8 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     // Bot duels: in the bot's plate only (the other side's), beside its name: inside the plate, so
     // the options panel docked under the plate never covers it (ui/bot-thinking.ts).
     const showBotThinking = !isLocalPlayer && player !== duel.perspective.playerIndex;
+    // Our own plate: "Deciding…" while an engine question waits on us (ui/local-deciding.ts).
+    const showLocalDeciding = isLocalPlayer && player === duel.perspective.playerIndex;
 
     return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}`}>
         {gameData.games > 1 && <div className={`ygo-player-hud-game-results ygo-player-${playerPOV}`}>
@@ -112,8 +116,11 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                             {playerName} {state !== YGOPlayerState.IDLE ? `(${state})` : ''}
                         </div>
                         {showBotThinking && (zoneView
-                            ? <BotThinking state={{ shown: true, announcement: zoneViewingText(zoneView) }} label={zoneViewingLabel(zoneView)} />
-                            : <BotThinking state={botThinking} />)}
+                            ? <StatusPill state={{ shown: true, announcement: zoneViewingText(zoneView) }} label={zoneViewingLabel(zoneView)} />
+                            : opponentDeciding.shown
+                                ? <StatusPill state={opponentDeciding} text={OPPONENT_DECIDING_TEXT} testId="opponent-deciding" />
+                                : <StatusPill state={botThinking} />)}
+                        {showLocalDeciding && <StatusPill state={localDeciding} text={LOCAL_DECIDING_TEXT} testId="local-deciding" />}
                     </div>
                     <div className="ygo-player-hud-bar"></div>
                     <div className="ygo-player-hud-lp-anchor">

@@ -115,6 +115,8 @@ export interface YGODuelUIEvents {
     "board-desync": (payload: { notice: import("../domain/board-desync").BoardDesyncNotice }) => void;
     /** The "Your turn" hint banner showed or went away (the first-duel tips wait for it). */
     "turn-hint": (payload: { showing: boolean }) => void;
+    /** The options panel: an engine question waits on the local player, shown to them (ui/local-deciding.ts), or no longer. */
+    "local-decision": (payload: { open: boolean }) => void;
     "assist-choice-start": (payload?: { code?: number }) => void;
     "assist-choice-done": (payload?: { error?: unknown; notices?: string[] }) => void;
     /** A card menu picked one of the engine's moves (Master Duel style): the options panel sends it. */

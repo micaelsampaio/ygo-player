@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { YGOClientType, YGOPlayerState } from "ygo-core";
 import { YGOPerspective } from "../../../core/YGOPerspective";
 import { PlayerHUD } from "./PlayerHUD";
-import { BotThinking } from "./BotThinking";
+import { BotThinking, StatusPill } from "./BotThinking";
+import { LOCAL_DECIDING_TEXT, OPPONENT_DECIDING_TEXT } from "../../local-deciding";
 
 function duel() {
   const perspective = new YGOPerspective();
@@ -45,7 +46,7 @@ describe("PlayerHUD", () => {
     expect(other).toContain('aria-live="polite"');
     expect(other).not.toContain("Bot is thinking");
     const own = renderToStaticMarkup(<PlayerHUD duel={duel()} player={0} visible />);
-    expect(own).not.toContain("ygo-bot-thinking");
+    expect(own).not.toContain('data-testid="bot-thinking"');
   });
 
   it("puts the pill inside the bot's plate, on its name line (the options panel docks under the plate)", () => {
@@ -80,5 +81,29 @@ describe("BotThinking", () => {
     expect(html).toContain('ygo-bot-thinking-text">Viewing their Graveyard<');
     expect(html).not.toContain("ygo-bot-thinking-dots");
     expect(html).toMatch(/aria-live="polite" aria-atomic="true">Opponent is looking at their Graveyard</);
+  });
+});
+
+describe("Deciding pill (item 58)", () => {
+  it("our plate carries the same pill, hidden until a decision waits on us, on the name line", () => {
+    const own = renderToStaticMarkup(<PlayerHUD duel={duel()} player={0} visible />);
+    expect(own).toMatch(/<div class="ygo-player-hud-name-row"><div class="ygo-player-hud-name">slattmyslime <\/div><div class="ygo-bot-thinking" aria-hidden="true" data-testid="local-deciding">/);
+    expect(own).not.toContain("Deciding");
+    const other = renderToStaticMarkup(<PlayerHUD duel={duel()} player={1} visible />);
+    expect(other).not.toContain("local-deciding");
+  });
+
+  it("'Deciding…' is the bot pill with other words: same classes, the three dots, no read-out", () => {
+    const html = renderToStaticMarkup(<StatusPill state={{ shown: true, announcement: "" }} text={LOCAL_DECIDING_TEXT} testId="local-deciding" />);
+    const bot = renderToStaticMarkup(<BotThinking state={{ shown: true, announcement: "" }} />);
+    expect(html).toContain('ygo-bot-thinking-text">Deciding<');
+    expect(html.replace("Deciding", "X").replace("local-deciding", "bot-thinking")).toBe(bot.replace("Bot is thinking", "X"));
+    expect(html).toContain('<span class="ygo-bot-thinking-dots"><span></span><span></span><span></span></span>');
+  });
+
+  it("'Opponent is deciding…' uses the same pill and announces once", () => {
+    const html = renderToStaticMarkup(<StatusPill state={{ shown: true, announcement: OPPONENT_DECIDING_TEXT }} text={OPPONENT_DECIDING_TEXT} testId="opponent-deciding" />);
+    expect(html).toContain('ygo-bot-thinking-text">Opponent is deciding<');
+    expect(html).toMatch(/aria-live="polite" aria-atomic="true">Opponent is deciding…</);
   });
 });
