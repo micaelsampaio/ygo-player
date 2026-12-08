@@ -6,7 +6,7 @@ import { isSeatedPlayer, type DuelTurnState } from "./use-duel-turn-state";
 import { WAITING_DELAY_MS } from "./components/player-hud/WaitingBanner";
 
 /**
- * "Deciding…" on our own plate while the engine waits on us (item 58), and "Opponent is
+ * "Thinking…" on our own plate while the engine waits on us (item 58), and "Opponent is
  * deciding…" on theirs in a duel against a person. Same pill as "Bot is thinking…" (StatusPill).
  * Hidden information: only "a decision is pending", which the game pausing already shows; never
  * what the decision is.
@@ -29,8 +29,8 @@ import { WAITING_DELAY_MS } from "./components/player-hud/WaitingBanner";
  * never shows it). It goes the moment the answer is sent or the question closes.
  */
 export const DECIDING_DELAY_MS = 500;
-export const LOCAL_DECIDING_TEXT = "Deciding…";
-export const OPPONENT_DECIDING_TEXT = "Opponent is deciding…";
+export const LOCAL_DECIDING_TEXT = "Thinking…";
+export const OPPONENT_DECIDING_TEXT = "Opponent is thinking…";
 
 export interface LocalDecisionInputs {
   /** The options panel runs (Assisted Mode, a seated player). */
@@ -88,7 +88,7 @@ export function watchLocalDeciding(events: DecidingEvents, onChange: (shown: boo
   };
 }
 
-/** Our plate's "Deciding…" pill state (watchLocalDeciding). Nothing for a spectator / replay. */
+/** Our plate's "Thinking…" pill state (watchLocalDeciding). Nothing for a spectator / replay. */
 export function useLocalDeciding(duel: Pick<YGODuel, "client" | "config" | "isGameActive"> & { events: DecidingEvents }): BotThinkingState {
   const [shown, setShown] = useState(false);
   const seated = isSeatedPlayer(duel);
@@ -116,7 +116,7 @@ export function opponentDecidingShown(s: {
   return s.isPlayerClient && s.gameActive && s.turn >= 1 && s.isLocalTurn && !s.hasPriority;
 }
 
-/** The opponent's "Opponent is deciding…" pill, after the same delay as the waiting banner. */
+/** The opponent's "Opponent is thinking…" pill, after the same delay as the waiting banner. */
 export function useOpponentDeciding(duel: Pick<YGODuel, "isGameActive"> & { ygo: { options?: unknown } }, turnState: DuelTurnState): BotThinkingState {
   const deciding = opponentDecidingShown({
     isPlayerClient: turnState.isPlayerClient,

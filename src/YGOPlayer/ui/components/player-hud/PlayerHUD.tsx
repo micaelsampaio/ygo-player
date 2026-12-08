@@ -77,7 +77,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     // Bot duels: in the bot's plate only (the other side's), beside its name: inside the plate, so
     // the options panel docked under the plate never covers it (ui/bot-thinking.ts).
     const showBotThinking = !isLocalPlayer && player !== duel.perspective.playerIndex;
-    // Our own plate: "Deciding…" while an engine question waits on us (ui/local-deciding.ts).
+    // Our own plate: "Thinking…" while an engine question waits on us (ui/local-deciding.ts).
     const showLocalDeciding = isLocalPlayer && player === duel.perspective.playerIndex;
 
     return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}`}>

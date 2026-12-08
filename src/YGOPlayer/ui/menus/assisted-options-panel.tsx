@@ -401,7 +401,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const panelRef = useRef<HTMLDivElement | null>(null);
   const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel));
 
-  // "Deciding…" on our plate (local-deciding.ts): a real engine question shown to us right now.
+  // "Thinking…" on our plate (local-deciding.ts): a real engine question shown to us right now.
   const decisionOpen = localDecisionOpen({
     enabled,
     gameActive: duel.isGameActive !== false,

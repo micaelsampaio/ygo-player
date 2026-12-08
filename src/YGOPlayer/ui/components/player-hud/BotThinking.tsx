@@ -3,7 +3,7 @@ import { BOT_THINKING_TEXT, type BotThinkingState } from "../../bot-thinking";
 /**
  * The status pill on a plate's name line: one look (pill + three animated dots) for every
  * "someone is choosing" state. The bot's "Bot is thinking…" (ui/bot-thinking.ts says when), our
- * own "Deciding…" while an engine prompt waits on us, and "Opponent is deciding…" in a duel
+ * own "Thinking…" while an engine prompt waits on us, and "Opponent is thinking…" in a duel
  * against a person (ui/local-deciding.ts). Only the words change (`text`, with its ellipsis: the
  * dots draw it). The plate's CSS mirrors its place: left of the opponent's name, right of ours.
  * The pill itself is hidden from screen readers; a polite live region says it once instead, so
