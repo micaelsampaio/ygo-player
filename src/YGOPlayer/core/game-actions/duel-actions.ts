@@ -99,7 +99,8 @@ export class DuelActions extends CardActions {
     note: string,
     duration?: number
   }) {
-    const parsedDuration = duration && !isNaN(duration) && duration > 0 ? duration : -1;
+    // Whole turns only: the server refuses a fractional duration (ygo-core item 104).
+    const parsedDuration = duration && !isNaN(duration) && duration > 0 ? Math.max(1, Math.round(duration)) : -1;
 
     this.duel.execCommand(new YGOCommands.NoteCommand({
       player: player ?? this.duel.serverActions.getActivePlayer(),

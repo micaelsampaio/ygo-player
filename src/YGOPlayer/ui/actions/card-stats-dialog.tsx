@@ -28,8 +28,9 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
     const [level, setLevel] = useState("");
 
     const applyChanges = useCallback(() => {
-        const newAtk = isNaN(Number(atk)) ? undefined : Number(atk);
-        const newDef = isNaN(Number(def)) ? undefined : Number(def);
+        // Whole numbers only: the server refuses a fractional ATK / DEF (ygo-core item 104).
+        const newAtk = isNaN(Number(atk)) ? undefined : Math.round(Number(atk));
+        const newDef = isNaN(Number(def)) ? undefined : Math.round(Number(def));
         const newLevel = isNaN(Number(level)) ? undefined : Number(level);
 
         if (typeof newAtk !== "undefined" || typeof newDef !== "undefined") {
