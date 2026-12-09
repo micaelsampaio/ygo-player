@@ -11,6 +11,7 @@ import { storedChainStops, storeChainStops, type ChainStops } from "../../duel-p
 import { useCoach } from "../../coach-panel";
 import { isEngineDuel } from "../../../../domain/engine-reachable";
 import { readTurnHintsOn, setTurnHints } from "../../use-turn-hint";
+import { isServerBotDuel, useJudgeApply } from "../../judge-apply";
 import type { VisualsLevel } from "../../../../core/slim-mode";
 
 /** The Visuals options (item 32): one control instead of "Reduce animations" and "Slim mode". */
@@ -139,6 +140,27 @@ function ChainStopsSetting({ duel }: { duel: YGODuel }) {
   </div>;
 }
 
+/**
+ * Server bot duels: "Judge applies the rules automatically" (judge-apply.ts). On: when the rules
+ * engine moved a card and the board didn't show it, the Judge moves it, with a line in the duel
+ * log. Off: the Judge only says what should happen.
+ */
+function JudgeApplySetting({ duel }: { duel: YGODuel }) {
+  const [on, set] = useJudgeApply(duel, true);
+  return <div className="ygo-flex ygo-mt-3">
+    <input
+      id="ygo-setting-judge-apply"
+      style={{ display: "inline-block", width: "auto" }}
+      type="checkbox"
+      checked={on}
+      onChange={(e) => set(e.currentTarget.checked)}
+    />
+    <label htmlFor="ygo-setting-judge-apply" style={{ display: "inline-block", flexGrow: 1 }} title="When the rules engine moved a card and the board didn't show it, the Judge makes that move, with a line in the duel log. Off: it only tells you what should happen">
+      Judge applies the rules automatically
+    </label>
+  </div>;
+}
+
 /** The settings a checkbox toggles. */
 type BooleanSetting = { [K in keyof YGOPlayerSettings]: YGOPlayerSettings[K] extends boolean ? K : never }[keyof YGOPlayerSettings];
 
@@ -260,6 +282,8 @@ export function GameSettingsDialog({ duel }: { duel: YGODuel }) {
           {isPlaying && <CoachSetting duel={duel} />}
 
           {isEngineDuel(duel) && <ManualAttacksSetting duel={duel} />}
+
+          {isServerBotDuel(duel, YGOClientType.PLAYER) && <JudgeApplySetting duel={duel} />}
 
           {isPlaying && handDragAvailable(duel) && <div className="ygo-flex ygo-mt-3">
             <input
