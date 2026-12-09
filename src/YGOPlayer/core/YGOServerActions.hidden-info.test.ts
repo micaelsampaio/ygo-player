@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { YGOServerActions } from "./YGOServerActions";
+import { OUT_OF_SYNC_REASON, YGOServerActions } from "./YGOServerActions";
 
 function setup() {
   const sent: { eventName: string; data?: any }[] = [];
@@ -14,6 +14,7 @@ function setup() {
     ygo: { state: { registerCardData }, peek: () => null, options: {} },
     commands: { exec, isRecovering: () => true },
     events: { dispatch: vi.fn() },
+    onBoardDesync: vi.fn(),
   };
   const actions = new YGOServerActions(duel, client);
   return { actions, sent, registerCardData, exec };
@@ -26,6 +27,33 @@ describe("YGOServerActions — hidden information", () => {
     await actions.processServerCommand("server:exec-rejected", { reason: "Only the owner can reveal a hidden card" });
     expect(dispatch).toHaveBeenCalledWith("system-chat-message", { message: "Not allowed: Only the owner can reveal a hidden card" });
     expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("an out-of-sync refusal shows its reason and offers the board resync once (item 107)", async () => {
+    const { actions, exec } = setup();
+    const duel = (actions as any).duel;
+    for (let i = 0; i < 3; i++) {
+      await actions.processServerCommand("server:exec-rejected", { reason: OUT_OF_SYNC_REASON });
+    }
+    expect(duel.events.dispatch).toHaveBeenCalledWith("system-chat-message", { message: OUT_OF_SYNC_REASON });
+    expect(duel.events.dispatch).not.toHaveBeenCalledWith("system-chat-message", { message: `Not allowed: ${OUT_OF_SYNC_REASON}` });
+    expect(duel.onBoardDesync).toHaveBeenCalledTimes(1);
+    expect(duel.onBoardDesync.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("other refusals don't resync the board", async () => {
+    const { actions } = setup();
+    const duel = (actions as any).duel;
+    await actions.processServerCommand("server:exec-rejected", { reason: "You attack with your own monster only" });
+    await actions.processServerCommand("server:exec-rejected", {});
+    expect(duel.onBoardDesync).not.toHaveBeenCalled();
+    expect(duel.events.dispatch).toHaveBeenCalledWith("system-chat-message", { message: "Not allowed: That action isn't allowed" });
+  });
+
+  it("matches ygo-core's out-of-sync reason text", async () => {
+    // The text ygo-core sends (OUT_OF_SYNC_REASON in server/hidden-info-client.ts).
+    expect(OUT_OF_SYNC_REASON).toBe("Your board is out of sync with the server: reload the duel");
   });
 
   it("registers the card data a command reveals before queuing it", async () => {

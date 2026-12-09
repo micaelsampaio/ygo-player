@@ -41,6 +41,13 @@ export const HOLD_LIMIT_MS = 10_000;
 /** Shown when the server sent only part of what this client missed. */
 export const RESUME_TRUNCATED_MESSAGE = "Some of the duel's moves could not be caught up after the reconnect: reload the page to see the board as it is.";
 
+/**
+ * ygo-core's OUT_OF_SYNC_REASON (server/hidden-info-client.ts, item 107): the server refused a
+ * command because this client's board isn't the server's (an attack from a zone the server has
+ * empty). Kept as text here so the player matches it whatever ygo-core build it runs with.
+ */
+export const OUT_OF_SYNC_REASON = "Your board is out of sync with the server: reload the duel";
+
 /** A server:exec payload's command id (-1: none). */
 function commandIdOf(payload: unknown): number {
   const id = (payload as { data?: { command?: { commandId?: unknown } } } | null | undefined)?.data?.command?.commandId;
@@ -94,6 +101,9 @@ export class YGOServerActions extends YGOComponent {
       return true;
     },
   }
+
+  /** The board resync was offered for an out-of-sync refusal (once per duel, no loop). */
+  private outOfSyncResynced = false;
 
   /** The newest ygo:commands:exec id this client played (-1: none yet). */
   private lastCommandId = -1;
@@ -395,6 +405,16 @@ export class YGOServerActions extends YGOComponent {
     // player's hidden cards — ygo-core YGOGameServer.acceptPlayerCommand).
     if (eventName === "server:exec-rejected") {
       const reason = typeof message?.reason === "string" && message.reason ? message.reason : "That action isn't allowed";
+      if (reason === OUT_OF_SYNC_REASON) {
+        // Not a rule: this board isn't the server's (item 107). Say so, and offer the board
+        // resync (YGODuel.onBoardDesync, its "Reload the duel" notice) once per duel.
+        this.duel.events.dispatch("system-chat-message", { message: reason });
+        if (!this.outOfSyncResynced) {
+          this.outOfSyncResynced = true;
+          this.duel.onBoardDesync?.(new Error(reason));
+        }
+        return;
+      }
       this.duel.events.dispatch("system-chat-message", { message: `Not allowed: ${reason}` });
       return;
     }
