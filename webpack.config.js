@@ -16,15 +16,18 @@ export default {
     },
     clean: true,
   },
-  // React comes from the host app (a peerDependency), so the page runs one
-  // copy of it. three and ygo-core stay bundled: ygo101-web does not depend on
-  // three, and its docker build drops dist/index.js straight into node_modules.
+  // React and ygo-core come from the host app, so the page runs one copy of
+  // each. ygo101-web aliases "ygo-core" in vite.config.ts (../ygo-core/dist, or
+  // node_modules/ygo-core in docker, filled from the ygo-core image), and that
+  // alias also resolves the bare import left in this bundle. three stays
+  // bundled: ygo101-web does not depend on three.
   externalsType: "module",
   externals: {
     react: "react",
     "react-dom": "react-dom",
     "react-dom/client": "react-dom/client",
     "react/jsx-runtime": "react/jsx-runtime",
+    "ygo-core": "ygo-core",
   },
   resolve: {
     extensions: [".ts", ".tsx", ".js", ".jsx", ".css"],
