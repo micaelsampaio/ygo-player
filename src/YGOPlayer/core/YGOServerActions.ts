@@ -9,6 +9,7 @@ import { Exec } from "./components/commands-controller/exec";
 import { YGOPlayerRemoteActions } from "ygo-core";
 import { markBotActivation } from "../duel-events/bot-spotlight";
 import { duelRoomId, roomEventFor } from "./room-events";
+import { timelineAllowed } from "./timeline-allowed";
 
 /** Server commands that move the duel's timeline instead of adding to it. */
 const TIMELINE_MOVES = new Set([
@@ -319,8 +320,16 @@ export class YGOServerActions extends YGOComponent {
     }
   };
 
+  /** Undo / redo / goto: not between two people with hidden information (the server refuses them). */
+  private timelineAllowed() {
+    // A replay's timeline is the viewer's own (its options carry the room's hiddenInfo).
+    if (this.duel.config?.gameMode === "REPLAY") return true;
+    return timelineAllowed(this.duel.ygo?.options as Record<string, unknown> | undefined);
+  }
+
   public controls = {
     play: () => {
+      if (!this.timelineAllowed()) return;
       const currentCommandId = this.duel.ygo.peek()?.commandId ?? -1;
       this.client.send("server:exec", { type: "ygo:commands:play", data: { currentCommandId } } satisfies YGOServerCommandRequest)
     },
@@ -329,17 +338,20 @@ export class YGOServerActions extends YGOComponent {
       this.client.send("server:exec", { type: "ygo:commands:pause", data: { currentCommandId } } satisfies YGOServerCommandRequest)
     },
     nextCommand: () => {
+      if (!this.timelineAllowed()) return;
       if (this.duel.commands.isPlaying()) return;
       if (!this.duel.ygo.hasNextCommand()) return;
       const currentCommandId = this.duel.ygo.peek()?.commandId ?? -1;
       this.client.send("server:exec", { type: "ygo:commands:next", data: { currentCommandId } } satisfies YGOServerCommandRequest)
     },
     previousCommand: () => {
+      if (!this.timelineAllowed()) return;
       if (!this.duel.ygo.hasPrevCommand()) return;
       const currentCommandId = this.duel.ygo.peek()?.commandId ?? -1;
       this.client.send("server:exec", { type: "ygo:commands:previous", data: { currentCommandId } } satisfies YGOServerCommandRequest)
     },
     goToCommand: (command: Command | number) => {
+      if (!this.timelineAllowed()) return;
       const commandId = typeof command === "object" ? command.commandId : command;
       if (!Number.isInteger(commandId)) return;
       this.client.send("server:exec", { type: "ygo:commands:goto_command", data: { commandId } } satisfies YGOServerCommandRequest)

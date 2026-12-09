@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import { stopPropagationCallback } from "../../scripts/utils";
+import { timelineAllowed } from "../../core/timeline-allowed";
 import { undoTooltip } from "../duel-status";
 
 /**
@@ -31,6 +32,8 @@ export function UndoButtons({ duel }: { duel: YGODuel }) {
   });
 
   if (duel.config.gameMode === "REPLAY" || duel.client?.type !== YGOClientType.PLAYER) return null;
+  // Between two people with hidden information the server refuses undo (ygo-core item 86e).
+  if (!timelineAllowed(duel.ygo.options as Record<string, unknown> | undefined)) return null;
   const hasPrev = duel.ygo.hasPrevCommand();
   const hasNext = undone && duel.ygo.hasNextCommand();
 
