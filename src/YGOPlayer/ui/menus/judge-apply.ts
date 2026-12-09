@@ -6,7 +6,8 @@
  *
  * The server keeps it per duel (DuelPreferences.judgeApply, duel:preferences:set). This device
  * remembers an off choice under STORAGE_KEY (nothing is stored while it is on); the website reads
- * the same key for guests when it starts a bot duel.
+ * the same key for guests when it starts a bot duel. A signed-in player's choice also goes to their
+ * account through the host (assist.setJudgeApply). Shown only while the server's reconcile is on.
  */
 import { useCallback, useEffect, useState } from "react";
 import type { YGODuel } from "../../core/YGODuel";
@@ -44,14 +45,19 @@ export function readJudgeApply(data: unknown): boolean | undefined {
 export interface JudgeApplyDuel {
   ygo?: { options?: unknown } | null;
   serverActions?: { room: { send(event: string, data?: unknown): void } } | null;
+  /** The host's hooks: setJudgeApply saves a signed-in player's choice on their account. */
+  assist?: { setJudgeApply?(on: boolean): Promise<unknown> | void } | null;
   client?: { type?: unknown } | null;
   config?: { gameMode?: string } | null;
 }
 
-/** A player's bot duel on the server (the only duels with the Judge's reconcile). */
+/**
+ * A player's bot duel on the server whose Judge reconcile is on (the server says so in the duel's
+ * options.judgeReconcile, only while its BOT_RECONCILE is on): the only duels that show the setting.
+ */
 export function isServerBotDuel(duel: JudgeApplyDuel, playerType: unknown): boolean {
-  const o = duel.ygo?.options as { botDuel?: unknown } | null | undefined;
-  return !!o?.botDuel && !!duel.serverActions && duel.client?.type === playerType && duel.config?.gameMode !== "REPLAY";
+  const o = duel.ygo?.options as { botDuel?: unknown; judgeReconcile?: unknown } | null | undefined;
+  return !!o?.botDuel && o?.judgeReconcile === true && !!duel.serverActions && duel.client?.type === playerType && duel.config?.gameMode !== "REPLAY";
 }
 
 /**
@@ -75,6 +81,8 @@ export function useJudgeApply(duel: YGODuel & JudgeApplyDuel, enabled: boolean):
     setOn(next);
     storeJudgeApply(next);
     duel.serverActions?.room.send("duel:preferences:set", { judgeApply: next });
+    // A signed-in player's account keeps it too (the host's PUT /me/preferences; the last change wins).
+    void Promise.resolve(duel.assist?.setJudgeApply?.(next)).catch(() => undefined);
   }, [duel]);
   return [on, set];
 }

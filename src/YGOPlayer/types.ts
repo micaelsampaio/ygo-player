@@ -176,6 +176,8 @@ export interface YGOAssistActions {
   rate?(stars: number, reason?: string): Promise<unknown>;
   /** Bot duels: "Report a bug" also marks this moment in the game's bot log (ygo-socket-server `duel:bot:flag`). */
   flag?(): Promise<unknown>;
+  /** Bot duels: saves "Judge applies the rules automatically" on a signed-in player's account (the host's PUT /me/preferences); absent for guests. */
+  setJudgeApply?(on: boolean): Promise<unknown>;
   /** Duel Coach (bot / solo duels): absent, the coach panel, hints and previews never show. */
   coach?: CoachHost;
   /**
