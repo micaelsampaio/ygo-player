@@ -93,7 +93,10 @@ function createArrowMesh(width: number): { mesh: THREE.Mesh; material: THREE.Mes
   if (!texture) return null;
   const map = texture.clone();
   map.needsUpdate = true;
-  const alphaMap = getArrowFadeTexture() ?? undefined;
+  // A clone per arrow, disposed with it: the module textures themselves are never uploaded, so no
+  // renderer keeps a dispose listener on them (they kept every old duel's renderer alive).
+  const alphaMap = getArrowFadeTexture()?.clone();
+  if (alphaMap) alphaMap.needsUpdate = true;
   const material = new THREE.MeshBasicMaterial({ map, alphaMap, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const geometry = new THREE.PlaneGeometry(1, width);
   geometry.translate(0.5, 0, 0);
@@ -106,6 +109,7 @@ function disposeArrowMesh(duel: YGODuel, mesh: THREE.Mesh, material: THREE.MeshB
   duel.core.scene.remove(mesh);
   mesh.geometry.dispose();
   material.map?.dispose();
+  material.alphaMap?.dispose();
   material.dispose();
 }
 
