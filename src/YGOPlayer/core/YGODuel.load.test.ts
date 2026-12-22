@@ -28,6 +28,7 @@ function stubDuel(themeId: string) {
     assets: {
       models: new Map<string, any>(),
       loadGLTF: async (url: string) => { log.push(`loadGLTF ${url}`); duel.assets.models.set(url, { scene: { url } }); },
+      loadImage: async (url: string) => { log.push(`loadImage ${url}`); },
       loadImages: async (...urls: string[]) => { log.push(`loadImages ${urls.length}`); },
     },
     soundController: { loadSounds: async (...urls: string[]) => { log.push(`loadSounds ${urls.join(",")}`); } },
@@ -73,6 +74,34 @@ describe("YGODuel.load", () => {
     const { duel } = stubDuel("classic");
     duel.assets.loadGLTF = async () => { throw new Error("boom"); };
     await duel.load();
-    expect(h.log).toEqual(["loadImages 8", "loadSounds cdn/sounds/card-place-1.ogg,cdn/sounds/card-place-2.ogg,cdn/sounds/card-place-3.ogg", "logger.error load failed:"]);
+    expect(h.log).toEqual(["loadImages 7", "loadSounds cdn/sounds/card-place-1.ogg,cdn/sounds/card-place-2.ogg,cdn/sounds/card-place-3.ogg", "loadImage cdn/images/ui/card_icons.png", "logger.error load failed:"]);
+  });
+});
+
+describe("YGODuel UI images: WebP with a PNG fallback", () => {
+  function duelWith(loadImage: (url: string) => Promise<unknown>) {
+    const getTexture = vi.fn();
+    const duel: any = Object.create(YGODuel.prototype);
+    Object.assign(duel, { config: { cdnUrl: "cdn" }, assets: { loadImage, getTexture } });
+    return { duel, getTexture };
+  }
+
+  it("uses the WebP when it loads", async () => {
+    const { duel } = duelWith(async () => ({}));
+    expect(await duel.pickUiImage("/images/card_back")).toBe("cdn/images/card_back.webp");
+  });
+
+  it("falls back to the PNG (and starts it) when the CDN has no WebP yet", async () => {
+    const { duel, getTexture } = duelWith(async () => { throw new Error("404"); });
+    expect(await duel.pickUiImage("/images/ui/card_icons")).toBe("cdn/images/ui/card_icons.png");
+    expect(getTexture).toHaveBeenCalledWith("cdn/images/ui/card_icons.png");
+  });
+
+  it("serves the PNG addresses until the choice is made", () => {
+    const { duel } = duelWith(async () => ({}));
+    expect(duel.cardBackUrl()).toBe("cdn/images/card_back.png");
+    expect(duel.cardIconsUrl()).toBe("cdn/images/ui/card_icons.png");
+    duel.uiImages = { cardIcons: "cdn/images/ui/card_icons.webp", cardBack: "cdn/images/card_back.webp" };
+    expect(duel.cardBackUrl()).toBe("cdn/images/card_back.webp");
   });
 });

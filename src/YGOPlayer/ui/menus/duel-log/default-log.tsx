@@ -69,7 +69,7 @@ export const DefaultLogRow = memo(
                   isFaceDown ? <>
                     <img
                       crossOrigin="anonymous"
-                      src={duel.createCdnUrl("/images/card_back.png")}
+                      src={duel.cardBackUrl()}
                       style={{ width: "45px", transform: defenseData }}
                     />
                   </> : <>

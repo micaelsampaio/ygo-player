@@ -71,6 +71,9 @@ export class YGODuel {
   public state: YGODuelState;
   public core: YGOPlayerCore;
   public assets: YGOAssets;
+  /** Settles once the icons sheet's and the card back's addresses are known (WebP or PNG). */
+  private uiImagesReady!: Promise<void>;
+  private uiImages?: { cardIcons: string; cardBack: string };
   /** Who plays/watches this duel and whose side is at the bottom — per duel, set in createYGO. */
   public readonly perspective = new YGOPerspective();
   public soundController = new YGOSoundController();
@@ -162,8 +165,10 @@ export class YGODuel {
     this.handDrag = new YGOHandDrag(this);
     this.assets = new YGOAssets(this);
     this.assets.smallCardImages = prefersSmallCardImages(resolveCardImageMode(config.cardImages), currentCardImageEnvironment());
-    // The card back is on every pile and the opponent's hand: start it before anything else.
-    this.assets.getTexture(this.cardBackUrl());
+    // The card back is on every pile and the opponent's hand, the icons sheet is the field stats' source:
+    // start both before anything else (the WebP when the CDN has it, else the PNG).
+    this.uiImagesReady = Promise.all([this.pickUiImage("/images/ui/card_icons"), this.pickUiImage("/images/card_back")])
+      .then(([cardIcons, cardBack]) => { this.uiImages = { cardIcons, cardBack }; });
     this.events = new EventBus();
     // Render on demand: the duel's UI events ask for frames (core/render-on-demand.ts).
     bindRenderRequests(this.events as never, (reason) => this.requestRender(reason));
@@ -250,8 +255,30 @@ export class YGODuel {
     this.loadingTask.completeTask();
   }
 
+  /** The card back: card_back.webp when the CDN has it, else card_back.png (see pickUiImage). */
   public cardBackUrl() {
-    return this.createCdnUrl("/images/card_back.png");
+    return this.uiImages?.cardBack ?? this.createCdnUrl("/images/card_back.png");
+  }
+
+  /** The icons sheet: card_icons.webp when the CDN has it, else card_icons.png. */
+  public cardIconsUrl() {
+    return this.uiImages?.cardIcons ?? this.createCdnUrl("/images/ui/card_icons.png");
+  }
+
+  /**
+   * `<stem>.webp` if it loads, else `<stem>.png`. The WebP files are about a quarter of the PNG
+   * size, so the player and the CDN can ship in any order: a CDN without them answers 404 here.
+   */
+  private async pickUiImage(stem: string): Promise<string> {
+    const webp = this.createCdnUrl(`${stem}.webp`);
+    try {
+      await this.assets.loadImage(webp);
+      return webp;
+    } catch {
+      const png = this.createCdnUrl(`${stem}.png`);
+      this.assets.getTexture(png); // start the fallback now
+      return png;
+    }
   }
 
   /**
@@ -370,8 +397,9 @@ export class YGODuel {
       ...(tableUrl ? [this.assets.loadGLTF(tableUrl)] : []),
       this.assets.loadGLTF(`${this.config.cdnUrl}/models/destroy_effect.glb`),
       this.assets.loadGLTF(`${this.config.cdnUrl}/models/field_objects.glb`),
+      // The icons sheet loads once its address (WebP or PNG) is known.
+      Promise.resolve(this.uiImagesReady).then(() => this.assets.loadImage(this.cardIconsUrl())).catch(() => { }),
       this.assets.loadImages(
-        `${this.config.cdnUrl}/images/ui/card_icons.png`,
         `${this.config.cdnUrl}/images/ui/ic_stars128.png`,
         `${this.config.cdnUrl}/images/ui/ic_rank128.png`,
         `${this.config.cdnUrl}/images/ui/ic_link128.png`,
@@ -910,9 +938,8 @@ export class YGODuel {
     // card_icons.png is also a canvas source (field stats), loaded with CORS by loadAssets. A CSS
     // url() fetched in parallel is a second, non-CORS download of the same 314 KB, so the
     // stylesheet only gets it once that load is done and the file is in the browser's cache.
-    const cardIcons = `${this.config.cdnUrl}/images/ui/card_icons.png`;
-    const setCardIcons = () => document.documentElement.style.setProperty('--ygo-player-asset-ui-card-icons', `url('${cardIcons}')`);
-    this.assets.loadImage(cardIcons).then(setCardIcons, setCardIcons);
+    const setCardIcons = () => document.documentElement.style.setProperty('--ygo-player-asset-ui-card-icons', `url('${this.cardIconsUrl()}')`);
+    this.uiImagesReady.then(() => this.assets.loadImage(this.cardIconsUrl())).then(setCardIcons, setCardIcons);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-game-zones', `url('${this.config.cdnUrl}/images/ui/ic_game_zones.png')`);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-logo', `url('${this.config.cdnUrl}/images/logo_dark.png')`);
     document.documentElement.style.setProperty('--ygo-player-asset-ui-logo-white', `url('${this.config.cdnUrl}/images/logo_white.png')`);

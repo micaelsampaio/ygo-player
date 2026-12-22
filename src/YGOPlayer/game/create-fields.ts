@@ -59,7 +59,7 @@ export function createFields({ duel, fieldModel }: CreateFieldDto) {
     field.playerIndex = player;
     field.settings.showCards = showCards;
     field.settings.controlCards = controlCards;
-    field.settings.backCardPath = duel.createCdnUrl("/images/card_back.png");
+    field.settings.backCardPath = duel.cardBackUrl();
 
     for (let i = 0; i < 5; ++i) {
       const monsterZoneId = `M${playerSufix}-${i + 1}` as FieldZone;
