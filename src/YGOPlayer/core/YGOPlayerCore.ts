@@ -224,7 +224,12 @@ export class YGOPlayerCore {
         }
     }
 
-    destroy() {
+    /**
+     * @param releaseGpu the canvas goes away for good (the web component was destroyed): dispose the
+     * renderer and drop the WebGL context so its textures leave GPU memory. NOT for a config change,
+     * where the next duel draws on the same canvas.
+     */
+    destroy(releaseGpu = false) {
         // Stop this duel's render loop — a new duel on the same canvas gets its
         // own renderer/loop, so leaving this one running leaks a frame per rematch.
         this.renderer.setAnimationLoop(null);
@@ -233,6 +238,10 @@ export class YGOPlayerCore {
         this.eventsController.abort();
         this.destroyScene(this.scene);
         this.destroyScene(this.sceneOverlay);
+        if (releaseGpu) {
+            this.renderer.dispose();
+            this.renderer.forceContextLoss();
+        }
     }
 
     private destroyScene(scene: THREE.Scene) {

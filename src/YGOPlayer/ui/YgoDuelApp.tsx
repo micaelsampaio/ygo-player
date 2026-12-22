@@ -29,6 +29,15 @@ export function YgoDuelApp({ config, client, bind: onBind, start: onStart }: { c
     const [duel, setDuel] = useState<YGODuel>();
     const { isMobile } = useDeviceResolutionInfo();
 
+    // Set when the whole app unmounts (the web component's destroy()), not when `client` or `config`
+    // change: only then the canvas is gone, so only then the duel releases its WebGL context. Declared
+    // before the duel effect so it is set by the time that effect's cleanup runs.
+    const unmounting = useRef(false);
+    useEffect(() => {
+        unmounting.current = false;
+        return () => { unmounting.current = true; };
+    }, []);
+
     useEffect(() => {
         if (!canvasRef.current) return;
 
@@ -42,7 +51,7 @@ export function YgoDuelApp({ config, client, bind: onBind, start: onStart }: { c
             // duel — since load() is async, a second call racing in here could
             // otherwise leave this stale instance's onBind/setDuel firing after
             // the cleanup below already destroyed it.
-            if (destroyed) { duel.destroyDuelInstance(); return; }
+            if (destroyed) { duel.destroyDuelInstance(unmounting.current); return; }
             if (onBind) onBind(duel);
             setDuel(duel);
         }
@@ -50,7 +59,7 @@ export function YgoDuelApp({ config, client, bind: onBind, start: onStart }: { c
 
         return () => {
             destroyed = true;
-            if (duel) duel.destroyDuelInstance();
+            if (duel) duel.destroyDuelInstance(unmounting.current);
         }
     }, [client, config])
 

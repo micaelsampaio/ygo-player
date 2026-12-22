@@ -919,7 +919,8 @@ export class YGODuel {
     return `${this.config.cdnUrl}${path}`;
   }
 
-  public destroyDuelInstance() {
+  /** `releaseGpu`: the canvas is gone for good (see YGOPlayerCore.destroy), not reused by the next duel. */
+  public destroyDuelInstance(releaseGpu = false) {
     this.frameSampler.stop();
     try {
       this.gameController.destroyEntity();
@@ -940,7 +941,7 @@ export class YGODuel {
     });
 
     try {
-      this.core.destroy();
+      this.core.destroy(releaseGpu);
     } catch (error) {
       this.logger.swallowed("YGODuel.destroyDuelInstance:core", error);
     }
