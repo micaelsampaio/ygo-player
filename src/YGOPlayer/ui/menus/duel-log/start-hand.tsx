@@ -31,7 +31,7 @@ export const StartHandLogRow = memo(function ({
               if (!showCards) return <div>
                 <img
                   crossOrigin="anonymous"
-                  src={duel.createCdnUrl("/images/card_back.png")}
+                  src={duel.cardBackUrl()}
                   style={{ width: "40px" }}
                 />
               </div>

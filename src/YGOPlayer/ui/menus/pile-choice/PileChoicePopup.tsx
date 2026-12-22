@@ -126,7 +126,7 @@ export function PileChoicePopup({ duel, prompt, container, selected, busy, pendi
                     else onToggle(group);
                   }}
                 >
-                  <img src={code === 0 ? duel.createCdnUrl("/images/card_back.png") : dataOf(code)?.images?.small_url} alt="" className="ygo-card" onError={onCardImageError(duel, code === 0 ? null : dataOf(code))} />
+                  <img src={code === 0 ? duel.cardBackUrl() : dataOf(code)?.images?.small_url} alt="" className="ygo-card" onError={onCardImageError(duel, code === 0 ? null : dataOf(code))} />
                   {copies > 1 && <span className="ygo-pile-choice-copies">×{copies}</span>}
                   {picked > 0 && <span className="ygo-pile-choice-check" aria-hidden="true">{max > 1 ? picked : "✓"}</span>}
                   {tagOf(group.indices) && <span className="ygo-coach-pick-tag">{tagOf(group.indices)}</span>}

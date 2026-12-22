@@ -142,7 +142,7 @@ describe("opening the card detail from an activation", () => {
 describe("a duel log activation row opens the detail", () => {
   const row = (log: object, card: object | null) => {
     const ygo: any = { state: { getCardData: () => card } };
-    const duel: any = { createCdnUrl: (p: string) => p, assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, gameActions: { setSelectedCard: vi.fn() }, events: { dispatch: vi.fn() }, config: { options: {} } };
+    const duel: any = { createCdnUrl: (p: string) => p, cardBackUrl: () => "/images/card_back.png", assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url }, gameActions: { setSelectedCard: vi.fn() }, events: { dispatch: vi.fn() }, config: { options: {} } };
     const perspective: any = { getPlayerCssIndex: (p: number) => p, isPlayerPOV: () => true, playerIndex: 0 };
     return renderToStaticMarkup(
       <DuelPerspectiveContext.Provider value={perspective}>

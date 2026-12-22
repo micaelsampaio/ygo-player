@@ -48,7 +48,7 @@ export function Banish({
               >
                 <img
                   crossOrigin="anonymous"
-                  src={isVisible ? duel.assets.cardImageUrl(card) : duel.createCdnUrl("/images/card_back.png")}
+                  src={isVisible ? duel.assets.cardImageUrl(card) : duel.cardBackUrl()}
                   onError={onCardImageError(duel, isVisible ? card : null)}
                   className={own && isVisible && offered.has(card.id) ? "ygo-card ygo-card-offered" : "ygo-card"}
                 />

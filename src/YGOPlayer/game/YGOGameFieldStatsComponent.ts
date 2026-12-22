@@ -103,9 +103,7 @@ class YGOGameFieldStatsRender {
     this.canvas = document.createElement("canvas");
     this.ctx = this.canvas.getContext("2d")!;
     this.currentStats = { normalSummons: -1, specialSummons: -1, fieldAtk: -1 };
-    this.imageTexture = duel.assets.getImage(
-      `${duel.config.cdnUrl}/images/ui/card_icons.png`
-    );
+    this.imageTexture = duel.assets.getImage(duel.cardIconsUrl());
 
     this.canvas.width = 450;
     this.canvas.height = 200;

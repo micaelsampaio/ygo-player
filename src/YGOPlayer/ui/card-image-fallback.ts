@@ -53,9 +53,11 @@ export function tokenTileUrl(card: CardLike | null | undefined): string {
 }
 
 /** The images to try after a card's own one failed, in order. */
-export function cardImageFallbacks(duel: { createCdnUrl?(path: string): string } | null | undefined, card: CardLike | null | undefined): string[] {
+export function cardImageFallbacks(duel: { createCdnUrl?(path: string): string; cardBackUrl?(): string } | null | undefined, card: CardLike | null | undefined): string[] {
   const cdn = (path: string) => (typeof duel?.createCdnUrl === "function" ? [duel.createCdnUrl(path)] : []);
-  return isTokenCard(card) ? [...cdn("/images/token.jpg"), tokenTileUrl(card)] : cdn("/images/card_back.png");
+  // The WebP card back, then (if that is what failed) the PNG one.
+  const backs = [...(typeof duel?.cardBackUrl === "function" ? [duel.cardBackUrl()] : []), ...cdn("/images/card_back.png")];
+  return isTokenCard(card) ? [...cdn("/images/token.jpg"), tokenTileUrl(card)] : [...new Set(backs)];
 }
 
 /** Moves a failed <img> to the next image of `fallbacks` it hasn't tried (none left: it stays). */
@@ -72,6 +74,6 @@ export function applyImageFallback(img: HTMLImageElement, fallbacks: readonly st
 }
 
 /** onError for a card <img>: the card's fallback chain (see cardImageFallbacks). */
-export function onCardImageError(duel: { createCdnUrl?(path: string): string } | null | undefined, card: CardLike | null | undefined) {
+export function onCardImageError(duel: { createCdnUrl?(path: string): string; cardBackUrl?(): string } | null | undefined, card: CardLike | null | undefined) {
   return (event: SyntheticEvent<HTMLImageElement>) => { applyImageFallback(event.currentTarget, cardImageFallbacks(duel, card)); };
 }
