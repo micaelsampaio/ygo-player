@@ -60,6 +60,14 @@ describe("YGODuel.load", () => {
     expect({ log: h.log, listeners, entities: duel.entities.length, fields: duel.fields }).toMatchSnapshot();
   });
 
+  it("does not wait for the sounds: a sound that never answers does not hold the board", async () => {
+    h.log.length = 0;
+    const { duel } = stubDuel("classic");
+    duel.soundController.loadSounds = () => new Promise(() => { });
+    await duel.load();
+    expect(h.log).toContain("setClientReady");
+  });
+
   it("logs and stops when an asset fails", async () => {
     h.log.length = 0;
     const { duel } = stubDuel("classic");

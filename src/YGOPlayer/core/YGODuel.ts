@@ -365,7 +365,7 @@ export class YGODuel {
 
   /** The models, UI images and sounds every duel needs, plus the theme's table model. */
   private loadAssets(tableUrl: string | null) {
-    return Promise.all([
+    const required = Promise.all([
       this.assets.loadGLTF(`${this.config.cdnUrl}/models/field.glb`),
       ...(tableUrl ? [this.assets.loadGLTF(tableUrl)] : []),
       this.assets.loadGLTF(`${this.config.cdnUrl}/models/destroy_effect.glb`),
@@ -380,12 +380,15 @@ export class YGODuel {
         `${this.config.cdnUrl}/images/ui/ic_xyz_materials128.png`,
         `${this.config.cdnUrl}/images/sprites/atlas_1.png`,
       ),
-      this.soundController.loadSounds(
-        this.createCdnUrl("/sounds/card-place-1.ogg"),
-        this.createCdnUrl("/sounds/card-place-2.ogg"),
-        this.createCdnUrl("/sounds/card-place-3.ogg")
-      ),
     ]);
+    // Warm-up only (a sound not yet loaded is created when first played): the board never waits for
+    // it, because a sound that never answers (some phones) held the board back about a second.
+    void this.soundController.loadSounds(
+      this.createCdnUrl("/sounds/card-place-1.ogg"),
+      this.createCdnUrl("/sounds/card-place-2.ogg"),
+      this.createCdnUrl("/sounds/card-place-3.ogg")
+    ).catch(() => { });
+    return required;
   }
 
   /** The zones, the field scene, the music and the board's selection/battle components. */
