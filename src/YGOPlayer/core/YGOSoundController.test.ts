@@ -146,3 +146,53 @@ describe("YGOSoundController after the duel is gone", () => {
     expect(made).toHaveLength(0);
   });
 });
+
+describe("YGOSoundController hidden tab", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function setup() {
+    const elements: { paused: boolean; pause: () => void; play: () => Promise<void>; volume: number; loop: boolean; playbackRate: number; currentTime: number }[] = [];
+    vi.stubGlobal("Audio", class {
+      paused = true; volume = 1; loop = false; playbackRate = 1; currentTime = 0;
+      constructor() { elements.push(this as never); }
+      pause() { this.paused = true; }
+      play() { this.paused = false; return Promise.resolve(); }
+    });
+    const listeners = new Map<string, () => void>();
+    const doc = { visibilityState: "visible", addEventListener: (n: string, f: () => void) => listeners.set(n, f), removeEventListener: (n: string) => listeners.delete(n) };
+    vi.stubGlobal("document", doc);
+    const sounds = new YGOSoundController(new YGOPlayerLogger());
+    sounds.addLayer({ name: "GAME_MUSIC" });
+    sounds.addLayer({ name: "SFX" });
+    return { sounds, elements, doc, listeners };
+  }
+
+  it("pauses the music when the tab is hidden and resumes it when visible again", () => {
+    const { sounds, elements, doc, listeners } = setup();
+    sounds.playSound({ key: "m.mp3", layer: "GAME_MUSIC", loop: true });
+    expect(elements[0].paused).toBe(false);
+    doc.visibilityState = "hidden"; listeners.get("visibilitychange")!();
+    expect(elements[0].paused).toBe(true);
+    doc.visibilityState = "visible"; listeners.get("visibilitychange")!();
+    expect(elements[0].paused).toBe(false);
+  });
+
+  it("leaves other layers alone and does not restart music that was not playing", () => {
+    const { sounds, elements } = setup();
+    sounds.playSound({ key: "fx.ogg", layer: "SFX" });
+    sounds.setTabHidden(true);
+    expect(elements[0].paused).toBe(false);
+    sounds.setTabHidden(false);
+    const music = sounds.playSound({ key: "m.mp3", layer: "GAME_MUSIC", loop: true })!;
+    music.element.pause();
+    sounds.setTabHidden(true); sounds.setTabHidden(false);
+    expect(music.element.paused).toBe(true);
+  });
+
+  it("stops listening when the duel is destroyed", () => {
+    const { sounds, listeners } = setup();
+    expect(listeners.has("visibilitychange")).toBe(true);
+    sounds.onDestroy();
+    expect(listeners.has("visibilitychange")).toBe(false);
+  });
+});

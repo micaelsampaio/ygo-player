@@ -17,11 +17,36 @@ export class YGOSoundController extends YGOComponent {
     /** Window listeners waiting for a gesture to start a sound the browser blocked (playOnNextGesture). */
     private gestureListeners = new Set<() => void>();
 
+    /** The music elements this controller paused because the tab went hidden: only these resume when it is visible again. */
+    private pausedWhileHidden: HTMLAudioElement[] = [];
+    private readonly onVisibilityChange = () => this.setTabHidden(document.visibilityState === "hidden");
+
     constructor(private logger: YGOPlayerLogger = new YGOPlayerLogger()) {
         super("audio_controller");
         this.sounds = new Map();
         this.layers = [];
         this.timeScale = 1;
+        if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisibilityChange);
+    }
+
+    /**
+     * A hidden tab pauses the music (the browser keeps playing audio in a background tab); a visible
+     * tab resumes what was paused here, not what the player or the browser had stopped.
+     */
+    public setTabHidden(hidden: boolean) {
+        if (hidden) {
+            const music = this.layers.find(layer => layer.name === "GAME_MUSIC");
+            for (const sound of music?.sounds ?? []) {
+                if (sound.element.paused || this.pausedWhileHidden.includes(sound.element)) continue;
+                sound.element.pause();
+                this.pausedWhileHidden.push(sound.element);
+            }
+            return;
+        }
+        const paused = this.pausedWhileHidden;
+        this.pausedWhileHidden = [];
+        if (this.destroyed) return;
+        for (const element of paused) element.play().catch(() => { });
     }
 
     public addLayer({
@@ -289,6 +314,8 @@ export class YGOSoundController extends YGOComponent {
 
     public onDestroy(): void {
         this.destroyed = true;
+        if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibilityChange);
+        this.pausedWhileHidden = [];
         for (const stop of this.gestureListeners) stop();
         this.gestureListeners.clear();
         const stopElement = (element: HTMLAudioElement) => {
