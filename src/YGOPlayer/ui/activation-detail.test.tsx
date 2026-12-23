@@ -10,7 +10,7 @@ import { DefaultLogRow } from "./menus/duel-log/default-log";
 import { DuelPerspectiveContext } from "./duel-perspective";
 import type { YGODuel } from "../core/YGODuel";
 
-/** Item 59: a click on the activation banner / a duel log activation row opens the card's detail, the activated effect underlined. */
+/** A click on the activation banner / a duel log activation row opens the card's detail, the activated effect underlined. */
 const FAIMENA = {
   id: 1498449, name: "Dracotail Faimena", frameType: "effect", race: "Spellcaster", images: { small_url: "/f.jpg" },
   desc: "During the Main Phase (Quick Effect): You can discard this card; Fusion Summon 1 Dragon or Spellcaster Fusion Monster from your Extra Deck, using monsters from your hand or field. If this card is sent to the GY as material for a Fusion Summon: You can Set 1 \"Dracotail\" Spell/Trap from your Deck. You can only use each effect of \"Dracotail Faimena\" once per turn.",

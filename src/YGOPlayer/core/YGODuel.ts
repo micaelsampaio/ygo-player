@@ -172,13 +172,13 @@ export class YGODuel {
     this.events = new EventBus();
     // Render on demand: the duel's UI events ask for frames (core/render-on-demand.ts).
     bindRenderRequests(this.events as never, (reason) => this.requestRender(reason));
-    // The card detail from the banner / log (item 59): a held OK waits while it's open, and
+    // The card detail from the banner / log: a held OK waits while it's open, and
     // passes on close if the priority is still ours (no game yet: nothing to pass).
     this.events.on("card-detail-thinking", ({ open }) => {
       this.detailThinking = !!open;
       if (!open && this.ygo) this.autoPassHeldPriority();
     });
-    // The option an activation chose, after its Activate (item 66): its log, the duel log rows,
+    // The option an activation chose, after its Activate: its log, the duel log rows,
     // the banner and the card detail move to the chosen "●" line.
     this.events.on("activation-option", (data) => this.onActivationOption(data));
     this.isGameActive = true;

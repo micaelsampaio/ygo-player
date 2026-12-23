@@ -477,7 +477,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
 
   if (inDialog) {
     const imageOf = (code: number) => (code === 0 ? duel.cardBackUrl() : duel.ygo?.state?.getCardData(code)?.images?.small_url);
-    // A card whose image fails (a token has none: item 38): the token image / tile, else the card back.
+    // A card whose image fails (a token has none): the token image / tile, else the card back.
     const fallbacksOf = (code: number) => cardImageFallbacks(duel, code === 0 ? null : duel.ygo?.state?.getCardData(code));
     const subjectCode = prompt.code || decodeDescription(prompt.description)?.code;
     const terms = [
