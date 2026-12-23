@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { YGODuelPhase } from "ygo-core";
-import { endTurn, nextPhaseOf, phaseSteps } from "./phase-navigation";
+import { battleOfferedOnTurn1, endTurn, goToNextPhase, nextPhaseOf, phaseSteps } from "./phase-navigation";
 import type { YGODuel } from "../core/YGODuel";
 
 describe("phase navigation", () => {
@@ -22,6 +22,29 @@ describe("phase navigation", () => {
     expect(nextPhaseOf(YGODuelPhase.Main1, 1)).toBe(YGODuelPhase.End);
     expect(nextPhaseOf(YGODuelPhase.Main1, 2)).toBe(YGODuelPhase.Battle);
     expect(nextPhaseOf(YGODuelPhase.End, 2)).toBeUndefined();
+  });
+
+  describe("a turn 1 the engine lets battle (a challenge)", () => {
+    const duelOffered = (options: unknown, turn = 1) => {
+      const gameActions = { goToPhaseAssisted: vi.fn(() => Promise.resolve()), setDuelPhase: vi.fn() };
+      return { duel: { ygo: { state: { phase: YGODuelPhase.Main1, turn }, options: {} }, assistController: { options }, gameActions } as unknown as YGODuel, gameActions };
+    };
+
+    it("Next Phase goes to the Battle Phase, never past it to the End Phase", () => {
+      const { duel, gameActions } = duelOffered({ available: true, pending: "idle", nextPhase: "Battle", options: {} });
+      expect(battleOfferedOnTurn1(duel)).toBe(true);
+      goToNextPhase(duel);
+      expect(gameActions.goToPhaseAssisted).toHaveBeenCalledWith([YGODuelPhase.Battle]);
+    });
+
+    it("a normal first turn still goes to the End Phase", () => {
+      for (const options of [null, { available: false }, { available: true, pending: "idle", nextPhase: "End", options: {} }]) {
+        const { duel, gameActions } = duelOffered(options);
+        expect(battleOfferedOnTurn1(duel)).toBe(false);
+        goToNextPhase(duel);
+        expect(gameActions.goToPhaseAssisted).toHaveBeenCalledWith([YGODuelPhase.End]);
+      }
+    });
   });
 
   describe("endTurn from the End Phase", () => {

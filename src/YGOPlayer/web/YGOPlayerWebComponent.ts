@@ -10,7 +10,7 @@ import { EventBus } from "../scripts/event-bus";
 import { YGOClient } from "ygo-core";
 import { LocalYGOPlayerClient } from "../network/local-server/local-client";
 import { LocalYGOPlayerServer } from "../network/local-server/local-server";
-import type { PuzzleRetryRequest } from "../ui/puzzle/puzzle-state";
+import type { PuzzleNextRequest, PuzzleRetryRequest } from "../ui/puzzle/puzzle-state";
 import { clearDebugGlobal, exposeDebugGlobal } from "./debug-global";
 
 export interface YGOPlayerComponentEvents {
@@ -27,6 +27,9 @@ export interface YGOPlayerComponentEvents {
    * retry is a new server room (ygo-socket-server puzzle:retry { roomId }),
    * so the host starts it and mounts the new duel. */
   "puzzle-retry": (args: PuzzleRetryRequest) => void;
+  /** Engine-checked puzzles: the solved puzzle's "Next challenge". Only fires when the host set
+   * `puzzleNext`; the host opens the next one. */
+  "puzzle-next": (args: PuzzleNextRequest) => void;
 }
 
 type EventArgs<K extends keyof YGOPlayerComponentEvents> = Parameters<YGOPlayerComponentEvents[K]>[0];
@@ -117,6 +120,10 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
 
     this.duel.events.on("puzzle-retry", (data: EventArgs<"puzzle-retry">) => {
       this.dispatch("puzzle-retry", data);
+    });
+
+    this.duel.events.on("puzzle-next", (data: EventArgs<"puzzle-next">) => {
+      this.dispatch("puzzle-next", data);
     });
 
     this.dispatch("init", { instance: this, duel });

@@ -30,7 +30,9 @@ function index(phase: string): number {
   return PHASE_ORDER.indexOf(phase as PhaseName);
 }
 
-function disabledReason(target: PhaseName, current: string, turn: number): string | null {
+function disabledReason(target: PhaseName, current: string, turn: number, battleOnTurn1: boolean): string | null {
+  // A challenge's turn 1 may battle; once in (or past) its Battle Phase, Main 2 is open too.
+  const noBattleTurn = turn <= 1 && !battleOnTurn1 && current !== "Battle" && current !== "Main Phase 2";
   const isPast = index(target) < index(current);
   switch (target) {
     case "Draw":
@@ -42,11 +44,11 @@ function disabledReason(target: PhaseName, current: string, turn: number): strin
       if (isPast) return "already past it";
       return current !== "Standby" ? "only from the Standby Phase" : null;
     case "Battle":
-      if (turn <= 1) return "not allowed on turn 1";
+      if (noBattleTurn) return "not allowed on turn 1";
       if (isPast) return "already past it";
       return current !== "Main Phase 1" ? "only from Main Phase 1" : null;
     case "Main Phase 2":
-      if (turn <= 1) return "not allowed on turn 1";
+      if (noBattleTurn) return "not allowed on turn 1";
       if (isPast) return "already past it";
       return index(current) < index("Battle") ? "enter the Battle Phase first" : null;
     case "End":
@@ -55,14 +57,16 @@ function disabledReason(target: PhaseName, current: string, turn: number): strin
   }
 }
 
-export function phaseButtonState(target: PhaseName, { currentPhase, turn, transitioning }: {
+export function phaseButtonState(target: PhaseName, { currentPhase, turn, transitioning, battleOnTurn1 = false }: {
   currentPhase: string;
   turn: number;
   transitioning: boolean;
+  /** The rules engine offers the Battle Phase on turn 1 (domain/phase-navigation battleOfferedOnTurn1). */
+  battleOnTurn1?: boolean;
 }): PhaseButtonState {
   const name = phaseLabel(target);
   const active = currentPhase === target;
-  const reason = transitioning ? "changing phase…" : disabledReason(target, currentPhase, turn);
+  const reason = transitioning ? "changing phase…" : disabledReason(target, currentPhase, turn, battleOnTurn1);
   return {
     label: SHORT_LABELS[target],
     title: active ? `${name} (current)` : reason ? `${name} – ${reason}` : `Go to ${name}`,

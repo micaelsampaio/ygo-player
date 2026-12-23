@@ -22,6 +22,14 @@ describe("phaseButtonState", () => {
     expect(phaseButtonState("Main Phase 2", at("Main Phase 1", 1)).title).toBe("Main Phase 2 – not allowed on turn 1");
   });
 
+  it("a turn 1 the engine lets battle (a challenge): Battle is on, and Main 2 from the Battle Phase", () => {
+    const inMain1 = { ...at("Main Phase 1", 1), battleOnTurn1: true };
+    expect(phaseButtonState("Battle", inMain1)).toMatchObject({ disabled: false, title: "Go to Battle Phase" });
+    expect(phaseButtonState("Main Phase 2", inMain1).title).toBe("Main Phase 2 – enter the Battle Phase first");
+    expect(phaseButtonState("Main Phase 2", at("Battle", 1))).toMatchObject({ disabled: false, title: "Go to Main Phase 2" });
+    expect(phaseButtonState("Battle", at("End", 1)).title).toBe("Battle Phase – not allowed on turn 1");
+  });
+
   it("enables the next legal step and marks the current phase", () => {
     expect(phaseButtonState("Battle", at("Main Phase 1"))).toMatchObject({ disabled: false, title: "Go to Battle Phase" });
     expect(phaseButtonState("End", at("Main Phase 1")).disabled).toBe(false);

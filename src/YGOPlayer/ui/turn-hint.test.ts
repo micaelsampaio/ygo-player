@@ -50,6 +50,16 @@ describe("turnHintFor", () => {
     }
   });
 
+  it("a challenge that fails at the turn's end: go and attack, never End Turn", () => {
+    expect(turnHintFor({ ...own, phase: "Main Phase 1", nextPhaseLabel: "Battle Phase", endTurnFails: true })).toEqual({
+      kind: "main", action: "next-phase", actionLabel: "Battle Phase",
+      text: "Your turn: tap a glowing card to use it, or go to the Battle Phase to attack.",
+    });
+    for (const nextPhaseLabel of ["End Phase", null]) {
+      expect(turnHintFor({ ...own, phase: "Main Phase 2", nextPhaseLabel, endTurnFails: true })).toBeNull();
+    }
+  });
+
   it("the bot's chain window names the card it played, with Don't respond", () => {
     expect(turnHintFor({ ...botWindow, playedName: "Mulcharmy Purulia" })).toEqual({
       kind: "chain", action: "pass", actionLabel: "Don't respond",

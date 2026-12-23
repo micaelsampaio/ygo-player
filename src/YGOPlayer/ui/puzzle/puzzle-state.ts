@@ -4,7 +4,7 @@
  * events, which carry the engine's verdict.
  */
 
-import type { PuzzleRetryRequest } from "../../domain/puzzle-retry";
+import type { PuzzleNextRequest, PuzzleRetryRequest } from "../../domain/puzzle-retry";
 
 /** `record`: recording a combo (ygo-socket-server combo:start) — no verdict, nothing to solve. */
 export type PuzzleGoal = { type: "win" } | { type: "damage"; amount: number } | { type: "record" };
@@ -49,6 +49,15 @@ function defaultGoalText(goal: PuzzleGoal): string {
 /** A combo recording (puzzle goal `record`) rather than a puzzle: no goal, no verdict. */
 export function isComboRecording(view: PuzzleView | null): boolean {
   return view?.goal.type === "record";
+}
+
+/**
+ * Whether ending the turn fails the running challenge: a set-hand challenge lasts one turn. A
+ * board challenge (`kind` "board") is a whole duel, and a combo recording has no verdict.
+ */
+export function failsAtTurnEnd(puzzle: unknown): boolean {
+  const view = readPuzzleView(puzzle);
+  return !!view && !isComboRecording(view) && (puzzle as { kind?: unknown }).kind !== "board";
 }
 
 /** A PuzzleView from untrusted data, or null. */
@@ -105,13 +114,17 @@ export function opponentPolicyText(policy: PuzzleOpponentPolicy): string {
 }
 
 export function puzzleResultTitle(view: PuzzleView): string | null {
-  if (view.status === "solved") return "Solved!";
-  if (view.status === "failed") return "Not this time";
+  if (view.status === "solved") return "Solved";
+  if (view.status === "failed") return "Failed";
   return null;
 }
 
-export type { PuzzleRetryRequest } from "../../domain/puzzle-retry";
+export type { PuzzleNextRequest, PuzzleRetryRequest } from "../../domain/puzzle-retry";
 
 export function retryRequestOf(view: PuzzleView): PuzzleRetryRequest {
   return { roomId: view.roomId, puzzleId: view.puzzleId, attempt: view.attempt };
+}
+
+export function nextRequestOf(view: PuzzleView): PuzzleNextRequest {
+  return { roomId: view.roomId, puzzleId: view.puzzleId };
 }

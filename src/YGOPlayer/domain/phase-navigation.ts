@@ -30,10 +30,20 @@ export function phaseSteps(current: YGODuelPhase, target: YGODuelPhase, turn: nu
   return steps;
 }
 
-/** The phase "Next phase" goes to: turn 1 skips the Battle Phase and Main 2. */
-export function nextPhaseOf(current: YGODuelPhase, turn: number): YGODuelPhase | undefined {
+/**
+ * Whether the rules engine offers the Battle Phase on turn 1, as in a challenge that is won by
+ * attacking: `nextPhase` is the engine's own offer, so a normal first turn stays without one.
+ */
+export function battleOfferedOnTurn1(duel: YGODuel): boolean {
+  const { phase, turn } = duel.ygo.state;
+  const offered = duel.assistController?.options;
+  return turn === 1 && phase === YGODuelPhase.Main1 && !!offered?.available && offered.pending === "idle" && offered.nextPhase === YGODuelPhase.Battle;
+}
+
+/** The phase "Next phase" goes to: turn 1 skips the Battle Phase and Main 2, unless the engine offers it. */
+export function nextPhaseOf(current: YGODuelPhase, turn: number, battleOnTurn1 = false): YGODuelPhase | undefined {
   let nextIndex = YGO_DUEL_PHASE_ORDER.indexOf(current) + 1;
-  if (turn === 1 && current === YGODuelPhase.Main1) nextIndex += 2;
+  if (turn === 1 && !battleOnTurn1 && current === YGODuelPhase.Main1) nextIndex += 2;
   return YGO_DUEL_PHASE_ORDER[nextIndex];
 }
 
@@ -63,7 +73,7 @@ export function goToPhase(duel: YGODuel, target: YGODuelPhase): Promise<void> {
 
 export function goToNextPhase(duel: YGODuel): void {
   if (whenEngineAnswers(duel, () => goToNextPhase(duel))) return;
-  const next = nextPhaseOf(duel.ygo.state.phase, duel.ygo.state.turn);
+  const next = nextPhaseOf(duel.ygo.state.phase, duel.ygo.state.turn, battleOfferedOnTurn1(duel));
   if (next && !duel.gameActions.goToPhaseAssisted([next])) duel.gameActions.setDuelPhase({ phase: next });
 }
 
