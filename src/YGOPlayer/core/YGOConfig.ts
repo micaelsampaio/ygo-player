@@ -45,6 +45,8 @@ export interface YGOConfig extends YGOProps {
   cardImages?: CardImageMode
   /** Called with every error the player catches and recovers from (see YGOPlayerLogger). */
   onError?: YGOPlayerErrorHandler
+  /** The host opens another puzzle after a solved one (the HUD's "Next challenge"). */
+  puzzleNext?: boolean
   /** Who is playing, as the host knows it: a logged-in player or a guest (ui/turn-hint.ts). */
   viewer?: YGOViewer
   actions?: {

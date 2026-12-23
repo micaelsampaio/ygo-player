@@ -66,6 +66,7 @@ export function serverPropsToConfig(props: YGOPlayerConnectToServerProps): YGOCo
     endGameActions: props.endGameActions,
     endGameActionLabels: props.endGameActionLabels,
     onError: props.onError,
+    ...(props.puzzleNext ? { puzzleNext: true } : {}),
     ...(props.viewer ? { viewer: { loggedIn: !!props.viewer.loggedIn } } : {}),
   };
 }

@@ -1,6 +1,7 @@
 import { YGODuelPhase } from "ygo-core";
 import { getStorage, safeGetItem, safeSetItem } from "../scripts/safe-storage";
 import type { Section, OptionRow } from "./assist-sections";
+import { phaseLabel } from "./duel-status";
 
 /**
  * The "Your turn" hint banner above the hand (ui/menus/turn-hint-banner.tsx) and the auto-advance
@@ -38,6 +39,8 @@ export interface TurnHintInput {
   /** The card the opponent just played, only when it is public (publicChainTopName); else null. */
   playedName: string | null;
   botDuel: boolean;
+  /** A challenge that fails when the turn ends: the banner never offers End Turn there. */
+  endTurnFails?: boolean;
 }
 
 export const DONT_RESPOND = "Don't respond";
@@ -73,6 +76,15 @@ export function turnHintFor(i: TurnHintInput): TurnHint | null {
     };
   }
   if (i.phase === YGODuelPhase.Main1 || i.phase === YGODuelPhase.Main2) {
+    if (i.endTurnFails) {
+      if (i.nextPhaseLabel !== phaseLabel(YGODuelPhase.Battle)) return null;
+      return {
+        kind: "main",
+        text: `Your turn: tap a glowing card to use it, or go to the ${i.nextPhaseLabel} to attack.`,
+        actionLabel: i.nextPhaseLabel,
+        action: "next-phase",
+      };
+    }
     return {
       kind: "main",
       text: `Your turn: tap a glowing card in your hand to play it, or ${END_TURN} when you're done.`,

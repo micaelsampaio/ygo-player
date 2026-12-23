@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { YGODuel } from "../../core/YGODuel";
 import { CardMenu } from "../components/CardMenu";
 import { YGODuelPhase } from "ygo-core";
-import { endTurn, goToNextPhase, goToPhase } from "../../domain/phase-navigation";
+import { battleOfferedOnTurn1, endTurn, goToNextPhase, goToPhase } from "../../domain/phase-navigation";
 import { PhaseName, phaseButtonState } from "./phase-buttons";
 import { RESOLVE_ALL_LABEL, chainModeOn, currentChain, resolveLinkLabel, showResolveAll } from "../../domain/chain-mode";
 
@@ -52,7 +52,7 @@ export function DuelPhaseActionsMenu({
   const chain = chainModeOn(duel) ? currentChain(duel) : [];
 
   const phaseButton = (phase: YGODuelPhase) => {
-    const state = phaseButtonState(phase as PhaseName, { currentPhase: currentDuelPhase, turn: currentTurn, transitioning });
+    const state = phaseButtonState(phase as PhaseName, { currentPhase: currentDuelPhase, turn: currentTurn, transitioning, battleOnTurn1: battleOfferedOnTurn1(duel) });
     return <button
       key={phase}
       type="button"

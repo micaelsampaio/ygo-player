@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextPuzzleView, opponentPolicyText, puzzleProgress, puzzleResultTitle, readPuzzleView, retryRequestOf } from "./puzzle-state";
+import { failsAtTurnEnd, nextPuzzleView, opponentPolicyText, puzzleProgress, puzzleResultTitle, readPuzzleView, retryRequestOf } from "./puzzle-state";
 import { roomEventFor, duelRoomId } from "../../core/room-events";
 
 const view = (over: Record<string, unknown> = {}) => ({
@@ -45,9 +45,18 @@ describe("puzzle-state", () => {
     expect(p).toMatchObject({ dealt: 3000, target: 3000, ratio: 1, label: "4200 / 3000 damage" });
     expect(puzzleProgress(readPuzzleView(view({ goal: { type: "win" } }))!)).toBeNull();
     expect(opponentPolicyText("pass")).toMatch(/won't/);
-    expect(puzzleResultTitle(readPuzzleView(view({ status: "failed" }))!)).toBe("Not this time");
+    expect(puzzleResultTitle(readPuzzleView(view({ status: "failed" }))!)).toBe("Failed");
     expect(puzzleResultTitle(readPuzzleView(view())!)).toBeNull();
     expect(retryRequestOf(readPuzzleView(view({ attempt: 3 }))!)).toEqual({ roomId: "r1", puzzleId: "through-the-mirror", attempt: 3 });
+  });
+});
+
+describe("failsAtTurnEnd", () => {
+  it("a set-hand challenge lasts one turn; a board challenge and a combo recording do not", () => {
+    expect(failsAtTurnEnd(view())).toBe(true);
+    expect(failsAtTurnEnd(view({ kind: "board" }))).toBe(false);
+    expect(failsAtTurnEnd(view({ goal: { type: "record" } }))).toBe(false);
+    expect(failsAtTurnEnd(undefined)).toBe(false);
   });
 });
 

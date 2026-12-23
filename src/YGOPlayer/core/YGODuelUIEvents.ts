@@ -3,7 +3,7 @@ import type { CardActivatedEvent } from "../domain/card-activated";
 import type { AssistQueryResult } from "../domain/assist-query";
 import type { DropIntent } from "../domain/hand-drag";
 import type { YGOEndGameAction } from "../domain/end-game";
-import type { PuzzleRetryRequest } from "../domain/puzzle-retry";
+import type { PuzzleNextRequest, PuzzleRetryRequest } from "../domain/puzzle-retry";
 import type { GameCard } from "../game/GameCard";
 
 /** The game-level flags the UI controller hands every menu/action as `config`. */
@@ -99,6 +99,7 @@ export interface YGODuelUIEvents {
     "game-defeat": (args: { player: number }) => void;
     "end-game-action": (args: { action: YGOEndGameAction; loser: number; replay: YGOReplayData | null }) => void;
     "puzzle-retry": (args: PuzzleRetryRequest) => void;
+    "puzzle-next": (args: PuzzleNextRequest) => void;
 
     // Room events from the server (room-events.ts); payloads are read defensively.
     "puzzle-state": (data: unknown) => void;

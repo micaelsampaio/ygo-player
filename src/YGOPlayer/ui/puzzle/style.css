@@ -18,6 +18,18 @@
         gap: 6px;
     }
 
+    /* A phone: beside the opponent's life points and the options panel, not over them. The
+       result takes the middle; the duel is over by then. */
+    @media (max-width: 640px) {
+        .ygo-puzzle-hud:not(.ygo-puzzle-hud-open) {
+            top: 8px;
+            left: 8px;
+            transform: none;
+            width: min(172px, calc(50vw - 16px));
+            padding: 8px 10px;
+        }
+    }
+
     .ygo-puzzle-hud-solved {
         border-color: var(--ygo-success-color);
     }
@@ -103,6 +115,7 @@
 
     .ygo-puzzle-hud-actions {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: var(--ygo-gap-sm);

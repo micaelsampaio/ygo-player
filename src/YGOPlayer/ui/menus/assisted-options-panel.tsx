@@ -3,10 +3,10 @@ import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
 import { isNoAnswer } from "../../core/YGOAssistController";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistChooseRowEvent } from "../../core/YGODuelUIEvents";
-import { YGOClientType } from "ygo-core";
+import { YGOClientType, YGODuelPhase } from "ygo-core";
 import { HIGHLIGHT_CSS } from "../../game/meshes/highlight-frame";
 import { promptKey } from "../assist-zones";
-import { assistErrorMessage, assistUnavailableReason } from "../duel-status";
+import { assistErrorMessage, assistUnavailableReason, phaseLabel } from "../duel-status";
 import { useDuelTurnState } from "../use-duel-turn-state";
 import { assistPanelTitle, mustStayOpen, opponentWaitingText, yourChainLinkText } from "../assist-respond";
 import { AnimationGate, createAnimationGate } from "./animation-gate";
@@ -30,6 +30,7 @@ import { zoneHighlights } from "../../domain/assist-zones";
 import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachResponsesOf, coachTags, decisionKey, responseFor, opponentChainTop, responseTags, type CoachPreview } from "../../domain/coach";
 import { useCoach } from "./coach-panel";
 import { idleNudgeText, useIdleFor } from "../idle-nudge";
+import { failsAtTurnEnd } from "../puzzle/puzzle-state";
 import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
 import { readNewToBotDuels, useTurnHint } from "./use-turn-hint";
 import { TurnHintBanner } from "./turn-hint-banner";
@@ -330,7 +331,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const allRows = sections.flatMap((s) => s.rows);
   const nextPhaseRowNow = sections.find((s) => s.title === "Next Phase")?.rows[0] ?? null;
   const passRowNow = allRows.find((r) => r.commandType === "Pass") ?? null;
-  const nudgeText = botDuelRoom && turnState.isPlayerClient && turnState.isLocalTurn && isActive && !held && !prompt
+  // A challenge that fails when its turn ends: nothing here may invite the player to end it.
+  const endTurnFails = failsAtTurnEnd((duel.ygo?.options as { puzzle?: unknown } | undefined)?.puzzle);
+  const onlyEndTurnLeft = endTurnFails && nextPhaseRowNow?.label === phaseLabel(YGODuelPhase.End);
+  const nudgeText = botDuelRoom && !onlyEndTurnLeft && turnState.isPlayerClient && turnState.isLocalTurn && isActive && !held && !prompt
     ? idleNudgeText({
         phase: turnState.phase,
         pending: result.available ? result.pending : undefined,
@@ -368,6 +372,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name, duel.ygo?.state?.chain ?? [])
           : null,
         botDuel: botDuelRoom,
+        endTurnFails,
       })
     : null;
   // The moment the banner goes away for: the rest of a turn's phase, or one window to pass (each

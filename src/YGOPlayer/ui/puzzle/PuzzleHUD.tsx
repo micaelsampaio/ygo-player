@@ -3,6 +3,7 @@ import type { YGODuel } from "../../core/YGODuel";
 import {
   isComboRecording,
   nextPuzzleView,
+  nextRequestOf,
   opponentPolicyText,
   PuzzleView,
   puzzleProgress,
@@ -57,8 +58,22 @@ export function PuzzleHUD({ duel }: { duel: YGODuel }) {
     duel.events.dispatch("puzzle-retry", retryRequestOf(view));
   };
 
+  const openResult = !!result && !dismissed;
+  const solved = view.status === "solved";
+  const again = solved ? "Play again" : "Try again";
+  // The step on: the next challenge once solved (where the host has one), else another try.
+  const offersNext = solved && !!duel.config?.puzzleNext;
+  const buttons = <>
+    <button type="button" className={`ygo-btn ${offersNext ? "ygo-btn-action" : "ygo-btn-primary"} ygo-btn-sm`} disabled={retrying} onClick={retry}>
+      {retrying ? "Starting…" : again}
+    </button>
+    {offersNext && <button type="button" className="ygo-btn ygo-btn-primary ygo-btn-sm" onClick={() => duel.events.dispatch("puzzle-next", nextRequestOf(view))}>
+      Next challenge
+    </button>}
+  </>;
+
   return <div
-    className={`ygo-puzzle-hud ygo-puzzle-hud-${view.status}`}
+    className={`ygo-puzzle-hud ygo-puzzle-hud-${view.status}${openResult ? " ygo-puzzle-hud-open" : ""}`}
     role="region"
     aria-label="Puzzle"
     onMouseDown={stopPointer}
@@ -83,21 +98,17 @@ export function PuzzleHUD({ duel }: { duel: YGODuel }) {
         ? <p>{view.hint}</p>
         : <button type="button" className="ygo-btn ygo-btn-action ygo-btn-sm" onClick={() => setShowHint(true)}>Show hint</button>}
     </div>}
-    {result && !dismissed && <div className="ygo-puzzle-hud-result" role="status" aria-live="assertive">
+    {openResult && <div className="ygo-puzzle-hud-result" role="status" aria-live="assertive">
       <div className="ygo-puzzle-hud-result-title">{result}</div>
       {view.reason && <p className="ygo-puzzle-hud-result-reason">{view.reason}</p>}
       <div className="ygo-puzzle-hud-actions">
         <button type="button" className="ygo-btn ygo-btn-action ygo-btn-sm" onClick={() => setDismissed(true)}>Look at the board</button>
-        <button type="button" className="ygo-btn ygo-btn-primary ygo-btn-sm" disabled={retrying} onClick={retry}>
-          {retrying ? "Starting…" : view.status === "solved" ? "Play again" : "Try again"}
-        </button>
+        {buttons}
       </div>
     </div>}
     {result && dismissed && <div className="ygo-puzzle-hud-actions">
       <span className="ygo-puzzle-hud-result-chip">{result}</span>
-      <button type="button" className="ygo-btn ygo-btn-primary ygo-btn-sm" disabled={retrying} onClick={retry}>
-        {retrying ? "Starting…" : "Try again"}
-      </button>
+      {buttons}
     </div>}
   </div>
 }
