@@ -13,6 +13,7 @@ import { StatusPill } from "./BotThinking";
 import { LOCAL_DECIDING_TEXT, OPPONENT_DECIDING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
 import { useOpponentZoneView } from "./ZoneViewing";
 import { zoneViewingLabel, zoneViewingText } from "./zone-viewing";
+import { plateClass, plateStyle, usePlatePlacement } from "./use-plate-placement";
 
 enum LifePointsState {
     IDLE,
@@ -27,6 +28,7 @@ const PLAYER_STATES = {
 
 export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: number, visible: boolean }) {
     const playerPOV = duel.perspective.isPlayerPOV(player) ? 0 : 1;
+    const place = usePlatePlacement(duel, playerPOV === 0);
     const field = duel.ygo.getField(player);
     const state = field.state;
     const playerName = field.player.name;
@@ -80,7 +82,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     // Our own plate: "Thinking…" while an engine question waits on us (ui/local-deciding.ts).
     const showLocalDeciding = isLocalPlayer && player === duel.perspective.playerIndex;
 
-    return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}`}>
+    return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}${plateClass(place)}`} style={plateStyle(place)}>
         {gameData.games > 1 && <div className={`ygo-player-hud-game-results ygo-player-${playerPOV}`}>
             {
                 gameData.gamesArray.map(gameId => {
@@ -141,7 +143,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                             }}
                         >
                             <span className="ygo-lp-text">LP</span>
-                            <span className="ygo-lp-value">{formatLifePoints(LP)}</span>
+                            <span className={`ygo-lp-value${LP >= 10000 ? " ygo-lp-value-long" : ""}`}>{formatLifePoints(LP)}</span>
                         </div>
                         {lpEditorOpen && canEditLp && <LifePointsPopover
                             playerName={playerName}

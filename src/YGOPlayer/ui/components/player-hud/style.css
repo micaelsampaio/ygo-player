@@ -691,3 +691,180 @@
     0%, 80%, 100% { opacity: 0.35; }
     40% { opacity: 1; }
 }
+
+/*
+ * The plates beside, above or under the board (DU-32, domain/plate-placement.ts): place, width and
+ * the size of the life points come from the board as it stands on the screen, so a plate never lies
+ * on a card. The rules above are only for the moment before the board is measured.
+ */
+.ygo-player-core .ygo-player-hud.ygo-plate {
+    box-sizing: border-box;
+    padding: 0;
+    transform: none;
+    /* Taps go through to the board: only the life points are a button. */
+    pointer-events: none;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-lp-anchor {
+    pointer-events: auto;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-player-content {
+    width: 100%;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-turn-chip {
+    margin-bottom: 1px;
+    padding: 1px 6px;
+    font-size: 12px;
+    line-height: 14px;
+    letter-spacing: 0.03em;
+    background: rgba(var(--ygo-hud-accent-deep), 0.92);
+}
+
+.ygo-player-core .ygo-plate-column .ygo-player-hud-turn-chip {
+    white-space: normal;
+    text-wrap: balance;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-avatar {
+    width: 44px;
+    height: 48px;
+}
+
+.ygo-player-core .ygo-plate-column .ygo-player-hud-avatar {
+    align-self: flex-start;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-avatar-inner {
+    width: calc(100% - 6px);
+    height: calc(100% - 6px);
+    font-size: 20px;
+}
+
+.ygo-player-core .ygo-plate-no-avatar .ygo-player-hud-avatar,
+.ygo-player-core .ygo-plate-line .ygo-player-hud-avatar {
+    display: none;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-main {
+    margin: 0;
+}
+
+.ygo-player-core .ygo-plate:not(.ygo-plate-no-avatar):not(.ygo-plate-line) .ygo-player-hud-main {
+    margin-left: -8px;
+}
+
+.ygo-player-core .ygo-plate.ygo-player-1:not(.ygo-plate-no-avatar):not(.ygo-plate-line) .ygo-player-hud-main {
+    margin-left: 0;
+    margin-right: -8px;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-name-row {
+    gap: 4px;
+}
+
+.ygo-player-core .ygo-player-hud.ygo-plate .ygo-player-hud-name {
+    padding: 0 12px;
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.ygo-player-core .ygo-player-hud.ygo-plate .ygo-player-hud-lp {
+    box-sizing: border-box;
+    padding: 0 8px 0 12px;
+    font-size: var(--ygo-plate-lp);
+    line-height: 1.1;
+}
+
+.ygo-player-core .ygo-player-hud.ygo-plate.ygo-player-1 .ygo-player-hud-lp {
+    padding: 0 12px 0 8px;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-lp .ygo-lp-text {
+    display: inline;
+    font-size: 14px;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-lp .ygo-lp-value-long {
+    font-size: 0.85em;
+    letter-spacing: 0;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-game-results {
+    top: 3px;
+    left: auto;
+    right: 4px;
+    gap: 4px;
+}
+
+.ygo-player-core .ygo-plate.ygo-player-1 .ygo-player-hud-game-results {
+    left: 4px;
+    right: auto;
+}
+
+.ygo-player-core .ygo-plate .ygo-player-hud-game-results .ygo-game-result-bullet {
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+}
+
+.ygo-player-core .ygo-plate .ygo-bot-thinking.ygo-bot-thinking-shown {
+    gap: 4px;
+    padding: 0 7px;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+}
+
+/* Beside the board there is no room next to the name, but free room over and under the plate. */
+.ygo-player-core .ygo-plate-column .ygo-bot-thinking.ygo-bot-thinking-shown {
+    position: absolute;
+    bottom: calc(100% + 34px);
+    left: 0;
+}
+
+.ygo-player-core .ygo-plate-column.ygo-player-1 .ygo-bot-thinking.ygo-bot-thinking-shown {
+    top: calc(100% + var(--ygo-plate-lp) * 1.1 + 8px);
+    bottom: auto;
+    left: auto;
+    right: 0;
+}
+
+/* One row: name, life points, turn. */
+.ygo-player-core .ygo-plate-line .ygo-player-hud-player-content {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.ygo-player-core .ygo-plate-line.ygo-player-1 .ygo-player-hud-player-content {
+    flex-direction: row;
+}
+
+.ygo-player-core .ygo-plate-line .ygo-player-hud-turn-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.ygo-player-core .ygo-plate-line .ygo-player-hud-turn-chip-idle,
+.ygo-player-core .ygo-plate-line .ygo-player-hud-bar {
+    display: none;
+}
+
+.ygo-player-core .ygo-plate-line .ygo-player-hud-row,
+.ygo-player-core .ygo-plate-line .ygo-player-hud-main {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    max-width: 100%;
+}
+
+.ygo-player-core .ygo-player-hud.ygo-plate-line .ygo-player-hud-name {
+    max-width: 90px;
+    padding: 0 6px;
+    clip-path: none;
+}
