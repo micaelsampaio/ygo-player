@@ -7,7 +7,7 @@ import { HIDDEN_LAYER, PILE_STEP } from "./pile-stack";
 import { CARD_DEPTH } from "../constants";
 
 /** What the Deck touches: the scene, textures, mouse events, actions and the core field. */
-function fakeDuel({ deckSize = 40, autoChangePlayer = false, hidden = false, room = "" } = {}) {
+function fakeDuel({ deckSize = 40, autoChangePlayer = false, hidden = false, room = "", engine = false, gameMode = "DUEL" } = {}) {
   const scene = new THREE.Scene();
   const registerElement = vi.fn();
   const setAction = vi.fn();
@@ -22,10 +22,10 @@ function fakeDuel({ deckSize = 40, autoChangePlayer = false, hidden = false, roo
     gameController: { getComponent: () => ({ registerElement }) },
     actionManager: { setAction, clearAction },
     events: { dispatch },
-    config: { autoChangePlayer },
+    config: { autoChangePlayer, gameMode },
     setActivePlayer,
     serverActions: room ? { room: { id: () => room } } : undefined,
-    ygo: { getField: () => ({ mainDeck: new Array(deckSize) }), state: { fields: [{ mainDeck }, { mainDeck }] } },
+    ygo: { options: engine ? { assistedMode: true, botDuel: true } : {}, getField: () => ({ mainDeck: new Array(deckSize) }), state: { fields: [{ mainDeck }, { mainDeck }] } },
   } as unknown as YGODuel;
   return { duel, scene, registerElement, setAction, clearAction, dispatch, setActivePlayer };
 }
@@ -87,8 +87,24 @@ describe("Deck", () => {
     expect(action.eventData).toEqual({ duel, deck, mouseEvent: event });
   });
 
-  it("a left click opens the deck at once, no menu in between (item 37)", () => {
-    const { duel, setAction, clearAction, dispatch } = fakeDuel();
+  it("manual duel: a tap opens the deck's menu (Draw is in it), whatever the deck shows", () => {
+    for (const options of [{}, { hidden: true, room: "r1" }]) {
+      const { duel, setAction, dispatch } = fakeDuel(options);
+      newDeck(duel).onMouseClick({} as MouseEvent);
+      expect(setAction.mock.calls[0][0].eventType).toBe("deck-menu");
+      expect(dispatch).not.toHaveBeenCalled();
+    }
+  });
+
+  it("a replay's left click still opens the pile", () => {
+    const { duel, setAction, dispatch } = fakeDuel({ gameMode: "REPLAY" });
+    newDeck(duel).onMouseClick({} as MouseEvent);
+    expect(setAction).not.toHaveBeenCalled();
+    expect(dispatch.mock.calls[0][1].type).toBe("view-main-deck");
+  });
+
+  it("the engine draws for you: a left click opens the deck at once, no menu in between (item 37)", () => {
+    const { duel, setAction, clearAction, dispatch } = fakeDuel({ engine: true });
     const deck = newDeck(duel);
     deck.onMouseClick({} as MouseEvent);
     expect(setAction).not.toHaveBeenCalled();
@@ -97,12 +113,12 @@ describe("Deck", () => {
   });
 
   it("a hidden deck: a left click searches your own through the server, else opens the menu", () => {
-    const own = fakeDuel({ hidden: true, room: "r1" });
+    const own = fakeDuel({ hidden: true, room: "r1", engine: true });
     newDeck(own.duel, 0).onMouseClick({} as MouseEvent);
     expect(own.dispatch).toHaveBeenCalledWith("toggle-ui-menu", { group: "game-popup", type: "deck-search", data: {} });
     expect(own.setAction).not.toHaveBeenCalled();
 
-    const theirs = fakeDuel({ hidden: true, room: "r1" });
+    const theirs = fakeDuel({ hidden: true, room: "r1", engine: true });
     newDeck(theirs.duel, 1).onMouseClick({} as MouseEvent);
     expect(theirs.dispatch).not.toHaveBeenCalled();
     expect(theirs.setAction.mock.calls[0][0].eventType).toBe("deck-menu");
