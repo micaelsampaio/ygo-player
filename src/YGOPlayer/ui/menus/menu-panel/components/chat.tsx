@@ -199,7 +199,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
     }
-  }, [message]);
+  }, [message, visible]);
 
   useEffect(() => {
     const container = messagesContainerRef.current;

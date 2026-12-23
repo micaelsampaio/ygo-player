@@ -467,7 +467,7 @@
   min-height: 44px;
 }
 .ygo-player-core .ygo-chat-sheet .ygo-chat-container { padding: 6px; }
-.ygo-player-core .ygo-chat-sheet .ygo-chat-input .ygo-input { font-size: 16px; }
+.ygo-player-core .ygo-chat-sheet .ygo-chat-input .ygo-input { font-size: 16px; min-height: 44px; }
 .ygo-player-core .ygo-chat-sheet .ygo-chat-input-footer .ygo-btn {
   min-width: 88px;
   min-height: 44px;
