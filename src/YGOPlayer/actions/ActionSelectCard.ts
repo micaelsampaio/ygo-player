@@ -39,6 +39,8 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
     private held: boolean = false;
     /** While true, clicks on the board and Esc leave this selection alone (YGOMapClick, CardZone, YGODuel). */
     public uncancellable: boolean = false;
+    /** What is being chosen, for `n` picked so far: the line over the board (none for the engine's own question). */
+    private titleFor: ((n: number) => string) | null = null;
     /** The glow put back after a menu or an animation took it down: not a new question. */
     private again: boolean = false;
     private reducedMotion: MediaQueryList | null;
@@ -113,6 +115,11 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
             if (!this.held) this.cancelSelection();
         };
 
+        this.showSelectionMenu();
+    }
+
+    /** The line that says what to choose, with Cancel, and (several picks) the Confirm button. */
+    private showSelectionMenu() {
         const emz1 = this.duel.fields[0].extraMonsterZone[0].gameObject.position;
         const emz2 = this.duel.fields[0].extraMonsterZone[1].gameObject.position;
         const middlePoint = emz1.clone().add(emz2).multiplyScalar(0.5);
@@ -124,7 +131,9 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
             data: {
                 confirmButtonPivot: screenPoint,
                 showConfirm: this.isMultipleSelection ? this.showConfirm : false,
-                onCompleted: this.onMultipleSelectionCompletedClick.bind(this)
+                onCompleted: this.onMultipleSelectionCompletedClick.bind(this),
+                title: this.held ? undefined : this.titleFor?.(this.selectedZones.length) ?? "Choose a zone",
+                onCancel: () => this.cancelSelection()
             }
         });
     }
@@ -162,9 +171,11 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
      * Returns an id for isSelecting(). `held`: the
      * engine waits for this answer, so the player can't dismiss it; `again`: it is only put back.
      */
-    public startSelection({ zones, showConfirm = true, selectionType, onSelectionCompleted, held = false, again = false }: { zones: CardZone[], selectionType: CardSelectionType, showConfirm?: boolean, onSelectionCompleted: (cardZone: CardZone) => void, held?: boolean, again?: boolean }): number {
+    public startSelection({ zones, showConfirm = true, selectionType, onSelectionCompleted, held = false, again = false, title }: { zones: CardZone[], selectionType: CardSelectionType, showConfirm?: boolean, onSelectionCompleted: (cardZone: CardZone) => void, held?: boolean, again?: boolean, title?: string }): number {
         this.held = held;
         this.again = again;
+        this.titleFor = title ? () => title : null;
+        this.selectedZones = [];
         this.selectionId++;
         this.time = 0;
         this.selectionType = selectionType;
@@ -178,12 +189,13 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
         return this.selectionId;
     }
 
-    public startMultipleSelection({ zones, selectionType, showConfirm = true, onSelectionCompleted }: { zones: CardZone[], showConfirm?: boolean, selectionType: CardSelectionType, onSelectionCompleted: (cardZones: CardZone[]) => void }): void {
+    public startMultipleSelection({ zones, selectionType, showConfirm = true, onSelectionCompleted, titleFor }: { zones: CardZone[], showConfirm?: boolean, selectionType: CardSelectionType, onSelectionCompleted: (cardZones: CardZone[]) => void, titleFor?: (chosen: number) => string }): void {
         this.time = 0;
         this.selectionType = selectionType;
         this.isMultipleSelection = true;
         this.held = false;
         this.again = false;
+        this.titleFor = titleFor ?? ((n) => `Choose cards (${n} chosen)`);
         this.zones = zones;
         this.showConfirm = showConfirm;
         this.selectedZones = [];
@@ -229,6 +241,8 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
 
             if (!availableZones) {
                 this.onMultipleSelectionCompletedClick();
+            } else {
+                this.showSelectionMenu(); // the count
             }
         } else {
             this.selecting = false;

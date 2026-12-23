@@ -2,6 +2,7 @@ import { YGOCommands, YGOGameUtils } from "ygo-core";
 import { Card, CardPosition, FieldZone } from "ygo-core";
 import { getCardZones, getXyzMonstersZones } from "../../scripts/ygo-utils";
 import { SummonActions } from "./summon-actions";
+import { cardLabel, zoneTitle } from "./base";
 import { chainModeOn, chainResolveOrder, currentChain, newestChainLink, nextChainLink } from "../../domain/chain-mode";
 
 /** Moves and effects on a card: set, activate, send, banish, return, flip, materials, destroy, target, negate. */
@@ -35,7 +36,8 @@ export class CardActions extends SummonActions {
     if (selectZone) {
       this.selectZoneThen(
         () => getCardZones(this.duel, [card.originalOwner], ["S"]),
-        (zone, player) => new YGOCommands.SetCardCommand({ player, id: card.id, originZone, zone, reveal })
+        (zone, player) => new YGOCommands.SetCardCommand({ player, id: card.id, originZone, zone, reveal }),
+        { title: zoneTitle(card) }
       );
     } else {
       this.execOnCard(YGOCommands.SetCardCommand, { card, originZone, zone, reveal });
@@ -63,7 +65,8 @@ export class CardActions extends SummonActions {
     if (selectZone) {
       this.selectZoneThen(
         () => getCardZones(this.duel, [card.originalOwner], ["S"]),
-        (zone, player) => new YGOCommands.ActivateCardCommand({ player, id: card.id, originZone, zone, ...this.chainLinkData(newChain) })
+        (zone, player) => new YGOCommands.ActivateCardCommand({ player, id: card.id, originZone, zone, ...this.chainLinkData(newChain) }),
+        { title: zoneTitle(card) }
       );
     } else {
       const chainLink = this.chainLinkData(newChain);
@@ -157,7 +160,8 @@ export class CardActions extends SummonActions {
   public toST({ card, originZone }: { card: Card; originZone: FieldZone }) {
     this.selectZoneThen(
       () => getCardZones(this.duel, [card.originalOwner], ["S"]),
-      (zone, player) => new YGOCommands.ToSTCommand({ player, id: card.id, originZone, zone })
+      (zone, player) => new YGOCommands.ToSTCommand({ player, id: card.id, originZone, zone }),
+      { title: zoneTitle(card) }
     );
   }
 
@@ -241,7 +245,8 @@ export class CardActions extends SummonActions {
         if (YGOGameUtils.isFieldSpell(card)) zonesToMove.push("F");
         return getCardZones(this.duel, [0, 1], zonesToMove).filter((c) => c.zone !== originZone);
       },
-      (zone, player) => new YGOCommands.MoveCardCommand({ player, id: card.id, originZone, zone })
+      (zone, player) => new YGOCommands.MoveCardCommand({ player, id: card.id, originZone, zone }),
+      { title: zoneTitle(card) }
     );
   }
 
@@ -288,7 +293,7 @@ export class CardActions extends SummonActions {
     this.selectZoneThen(
       () => getXyzMonstersZones(this.duel, [0, 1]).filter(c => c.getCardReference() !== card),
       (zone, player) => new YGOCommands.XYZAttachMaterialCommand({ player, id: card.id, originZone, zone }),
-      { skipIfNoZones: true }
+      { skipIfNoZones: true, title: `Choose an Xyz Monster to attach ${cardLabel(card)} to` }
     );
   }
 

@@ -4,7 +4,7 @@ import type { Command } from "ygo-core";
 import { CardZone } from "../../game/CardZone";
 import { getCardZones, getGameZone, getMonstersZones } from "../../scripts/ygo-utils";
 import { CardZoneKV } from "../../types";
-import { GameActionsBase } from "./base";
+import { cardLabel, GameActionsBase, zoneTitle } from "./base";
 
 /** Normal, Set, Special, Tribute, Extra Deck (Link / Xyz / Synchro / Fusion) Summons and tokens. */
 export class SummonActions extends GameActionsBase {
@@ -55,7 +55,7 @@ export class SummonActions extends GameActionsBase {
     this.pickZone(zonesToSummon, (cardZone: CardZone) => {
       this.duel.execCommand(build(cardZone.zone));
       this.clearAction();
-    }, { showConfirm });
+    }, { showConfirm, title: zoneTitle(card) });
   }
 
   /**
@@ -89,6 +89,7 @@ export class SummonActions extends GameActionsBase {
     this.cardSelection.startMultipleSelection({
       zones,
       selectionType: "card",
+      titleFor: (chosen) => `Choose materials for ${cardLabel(card)} (${chosen} chosen)`,
       onSelectionCompleted: (cardZones: CardZone[]) => {
         const materials = cardZones.map((cardZone) => ({
           id: cardZone.getCardReference()!.id,
@@ -116,7 +117,8 @@ export class SummonActions extends GameActionsBase {
     if (this.routeAssisted("Normal Summon", card, originZone)) return;
     this.selectZoneThen(
       () => getCardZones(this.duel, [card.originalOwner], ["M"]),
-      (zone, player) => new YGOCommands.NormalSummonCommand({ player, id: card.id, originZone, zone })
+      (zone, player) => new YGOCommands.NormalSummonCommand({ player, id: card.id, originZone, zone }),
+      { title: zoneTitle(card) }
     );
   }
 
@@ -130,7 +132,8 @@ export class SummonActions extends GameActionsBase {
     if (this.routeAssisted("Set Monster", card, originZone)) return;
     this.selectZoneThen(
       () => getCardZones(this.duel, [card.originalOwner], ["M"]),
-      (zone, player) => new YGOCommands.SetMonsterCommand({ player, id: card.id, originZone, zone })
+      (zone, player) => new YGOCommands.SetMonsterCommand({ player, id: card.id, originZone, zone }),
+      { title: zoneTitle(card) }
     );
   }
 
@@ -154,7 +157,8 @@ export class SummonActions extends GameActionsBase {
         }
         return getCardZones(this.duel, [card.originalOwner], zoneTypes);
       },
-      (zone, player) => new YGOCommands.SpecialSummonCommand({ player, id: card.id, originZone, zone, position })
+      (zone, player) => new YGOCommands.SpecialSummonCommand({ player, id: card.id, originZone, zone, position }),
+      { title: zoneTitle(card) }
     );
   }
 
@@ -177,6 +181,7 @@ export class SummonActions extends GameActionsBase {
     this.cardSelection.startMultipleSelection({
       zones,
       selectionType: "card",
+      titleFor: (chosen) => `Choose Tributes for ${cardLabel(card)} (${chosen} chosen)`,
       onSelectionCompleted: (cardZones: CardZone[]) => {
         const tributes = cardZones.map((cardZone) => ({
           id: cardZone.getCardReference()!.id,
@@ -281,7 +286,8 @@ export class SummonActions extends GameActionsBase {
   public createToken({ position }: { position?: CardPosition } = {}) {
     this.selectZoneThen(
       () => getCardZones(this.duel, [0, 1], ["M"]),
-      (zone, player) => new YGOCommands.CreateTokenCommand({ player, originZone: zone, position })
+      (zone, player) => new YGOCommands.CreateTokenCommand({ player, originZone: zone, position }),
+      { title: "Choose a zone for the token" }
     );
   }
 }

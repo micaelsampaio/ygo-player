@@ -87,6 +87,24 @@ describe("ActionCardSelection", () => {
     }
   });
 
+  it("tells what to choose, counts the picks, and its Cancel ends it; the engine's question brings its own line", () => {
+    const b = board();
+    const menu = () => b.dispatched.filter((d) => d.event === "set-ui-action").pop()!.data.data;
+    const cardOf = () => ({ position: "faceup-attack" });
+    b.monsters.forEach((z) => { z.getCardReference = cardOf as never; });
+    b.selection.startMultipleSelection({ zones: b.monsters, selectionType: "card", titleFor: (n) => `Choose materials for X (${n} chosen)`, onSelectionCompleted: vi.fn() });
+    expect(menu().title).toBe("Choose materials for X (0 chosen)");
+    b.monsters[0].onClickCb!(b.monsters[0]);
+    expect(menu().title).toBe("Choose materials for X (1 chosen)");
+    menu().onCancel();
+    expect(b.manager.isIdle()).toBe(true);
+
+    b.selection.startSelection({ zones: b.monsters, selectionType: "zone", title: "Choose a zone for X", onSelectionCompleted: vi.fn() });
+    expect(menu().title).toBe("Choose a zone for X");
+    b.selection.startSelection({ zones: b.monsters, selectionType: "zone", held: true, onSelectionCompleted: vi.fn() });
+    expect(menu().title).toBeUndefined();
+  });
+
   it("put back on a phone, it keeps the card being read selected", () => {
     const b = board();
     b.selection.startSelection({ zones: b.monsters, selectionType: "zone", held: true, onSelectionCompleted: vi.fn() });

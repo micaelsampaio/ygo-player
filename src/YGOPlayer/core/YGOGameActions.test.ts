@@ -110,6 +110,15 @@ describe("YGOGameActions — Extra Deck material summons", () => {
     });
   }
 
+  it("says what is being chosen: the materials (counted), then the zone, by the card's name", () => {
+    const card = { ...s.edCard, name: "Proxy Dragon" };
+    s.duel.ygo.state.fields[0].extraDeck[1] = card;
+    s.actions.linkSummon({ card: card as any });
+    const { titleFor } = s.cardSelection.startMultipleSelection.mock.calls[0][0];
+    expect([0, 1].map(titleFor)).toEqual(["Choose materials for Proxy Dragon (0 chosen)", "Choose materials for Proxy Dragon (1 chosen)"]);
+    expect(pickMaterials(s.cardSelection, [s.faceUp]).title).toBe("Choose a zone for Proxy Dragon");
+  });
+
   it("xyzSummon passes a requested position through", () => {
     s.actions.xyzSummon({ card: s.edCard as any, position: "faceup-defense" });
     pickMaterials(s.cardSelection, [s.faceUp]).onSelectionCompleted({ zone: "M-1" });
