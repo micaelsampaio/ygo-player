@@ -1,6 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
-import { Chat } from "./components/chat";
+import { Chat, NO_UNREAD, type ChatUnread } from "./components/chat";
+import { MobileChatButton } from "./components/mobile-chat-button";
+import { LOCAL_DECISION_EVENT } from "../../local-deciding";
 import { SelectedCardMenu } from "./components/selected-card-menu";
 import { stopPropagationCallback } from "../../../scripts/utils";
 import { safeGetItem, safeSetItem } from "../../../scripts/safe-storage";
@@ -12,7 +15,8 @@ import "./left-menu.css";
 
 enum LEFT_MENUS {
   EMPTY,
-  SELECTED_CARD
+  SELECTED_CARD,
+  CHAT
 }
 
 const COLLAPSED_KEY = "ygo-left-panel-collapsed";
@@ -53,10 +57,34 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
     duel.events.dispatch("toggle-ui-menu", { group: "game-overlay", type: "settings-menu" });
   }, [duel]);
 
+  // Pass, Thinking and Wait are for the two who play, not for somebody who watches.
+  const plays = duel.client?.type === YGOClientType.PLAYER && !duel.ygo.options.viewOpponentCards;
+  const hasChat = duel.ygo.options.showChat !== false;
+  const chatOpen = openMenu === LEFT_MENUS.CHAT;
+  const [unread, setUnread] = useState<ChatUnread>(NO_UNREAD);
+  const closeMenu = useCallback(() => setOpenMenu(LEFT_MENUS.EMPTY), []);
+
+  // A question from the duel needs an answer: the phone's chat makes way for it (a half-written
+  // message stays). Opened again while the question stands, it lies under it.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    const onDecision = ({ open }: { open: boolean }) => {
+      setAsked(open);
+      if (open) setOpenMenu((menu) => (menu === LEFT_MENUS.CHAT ? LEFT_MENUS.EMPTY : menu));
+    };
+    duel.events.on(LOCAL_DECISION_EVENT, onDecision);
+    return () => duel.events.off(LOCAL_DECISION_EVENT, onDecision);
+  }, [duel]);
+
   return <>
     {isMobileLayout && <div className="ygo-left-menu-panel-mobile">
       {/* Pass stays reachable while the other floating buttons are folded away. */}
-      {!duel.ygo.options.viewOpponentCards && <PlayerRemoteActionsComponent duel={duel} compact />}
+      {plays && <PlayerRemoteActionsComponent duel={duel} compact />}
+      {/* The chat too: a message from the other player or the Judge must be seen. */}
+      {hasChat && <MobileChatButton unread={unread} open={chatOpen} toggle={() => {
+        duel.clearActions();
+        setOpenMenu(chatOpen ? LEFT_MENUS.EMPTY : LEFT_MENUS.CHAT);
+      }} />}
       {showMenus && <>
       <MobileSelectedCardButton
         duel={duel}
@@ -78,14 +106,15 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
     </div>}
 
 
-    <div className={`ygo-left-menu-panel ${isMobileLayout && openMenu === LEFT_MENUS.SELECTED_CARD ? "ygo-left-menu-aside-open" : ""} ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`}>
+    <div className={`ygo-left-menu-panel ${isMobileLayout && openMenu === LEFT_MENUS.SELECTED_CARD ? "ygo-left-menu-aside-open" : ""} ${isMobileLayout && chatOpen ? (asked ? "ygo-left-menu-chat-under-prompt" : "ygo-left-menu-chat-open") : ""} ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`}>
       <button
         className="ygo-left-menu-collapse"
         onClick={toggleCollapsed}
-        aria-label={collapsed ? "Expand side panel" : "Collapse side panel"}
+        aria-label={collapsed ? (unread.count > 0 ? "Expand side panel (new messages)" : "Expand side panel") : "Collapse side panel"}
         title={collapsed ? "Expand" : "Collapse"}
       >
         {collapsed ? "»" : "«"}
+        {collapsed && unread.count > 0 && <span className="ygo-chat-coach-dot" aria-hidden="true" />}
       </button>
 
       {/* A heading and two square buttons (Settings, collapse): nothing that looks like a tab. */}
@@ -111,7 +140,7 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
         <YgoAsideMenu
           isMobile={isMobileLayout}
           visible={openMenu === LEFT_MENUS.SELECTED_CARD}
-          close={() => setOpenMenu(LEFT_MENUS.EMPTY)}
+          close={closeMenu}
         >
           <SelectedCardMenu
             duel={duel}
@@ -119,14 +148,18 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
         </YgoAsideMenu>
       </div>
 
-      {
-        !duel.ygo.options.viewOpponentCards && <>
-          <PlayerRemoteActionsComponent duel={duel} />
-        </>
-      }
+      {plays && !isMobileLayout && <PlayerRemoteActionsComponent duel={duel} />}
 
-
-      <Chat duel={duel} />
+      <Chat
+        duel={duel}
+        onScreen={!collapsed}
+        onUnread={setUnread}
+        sheet={isMobileLayout ? {
+          open: chatOpen,
+          onClose: closeMenu,
+          actions: plays ? <PlayerRemoteActionsComponent duel={duel} talkOnly /> : null,
+        } : undefined}
+      />
 
       {replayCommands && <div className="ygo-left-menu-item-container">
         <GameTimelineControls duel={duel} />

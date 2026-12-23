@@ -7,9 +7,10 @@ const LONG_PRESS_MS = 600;
 
 /**
  * Pass/OK, plus Think and Wait for a human opponent (they mean nothing to the bot). `compact`
- * is the phone version: OK alone, as a floating button.
+ * is the phone version: OK alone, as a floating button; `talkOnly` its other half, Think and Wait
+ * in the phone's chat sheet.
  */
-export function PlayerRemoteActionsComponent({ duel, compact = false }: { duel: YGODuel; compact?: boolean }) {
+export function PlayerRemoteActionsComponent({ duel, compact = false, talkOnly = false }: { duel: YGODuel; compact?: boolean; talkOnly?: boolean }) {
   const vsHuman = !isEngineRoom(duel.ygo.options);
   // Lit for a held OK, and in Assisted Mode for Chain stops Off (the same thing, kept on).
   const isLit = () => duel.continuousAccept || duel.chainStops?.value === "off";
@@ -74,8 +75,10 @@ export function PlayerRemoteActionsComponent({ duel, compact = false }: { duel: 
     duel.serverActions.ygo.sendPlayerAction({ action: YGOPlayerRemoteActions.WAIT });
   }, [duel]);
 
-  return <div className={compact ? "ygo-player-actions-compact" : "ygo-player-actions-menu"}>
-    <button
+  if (talkOnly && !vsHuman) return null;
+
+  return <div className={talkOnly ? "ygo-player-actions-talk" : compact ? "ygo-player-actions-compact" : "ygo-player-actions-menu"}>
+    {!talkOnly && <button
       className={compact
         ? `ygo-floating-button${continuousAccept ? " ygo-floating-button-active" : ""}`
         : `ygo-btn ygo-btn-action${continuousAccept ? " ygo-btn-action-active" : ""}`}
@@ -90,7 +93,7 @@ export function PlayerRemoteActionsComponent({ duel, compact = false }: { duel: 
       title={chainStopsOff && !duel.continuousAccept ? "Chain stops is Off: only forced chains stop. Hold to set it back to Auto." : continuousAccept ? "Auto-pass is on. Hold to turn it off." : "Pass / OK. Hold to auto-pass every response."}
     >
       <div className="ygo-ui-icon ygo-p-action-ok"></div>
-    </button>
+    </button>}
     {vsHuman && !compact && <>
     <button className="ygo-btn ygo-btn-action" type="button" onClick={thinking} aria-label="Thinking" title="Thinking: tell your opponent you need a moment">
       <div className="ygo-ui-icon ygo-p-action-think"></div>

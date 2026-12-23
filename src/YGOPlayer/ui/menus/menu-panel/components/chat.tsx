@@ -1,7 +1,10 @@
 import { ChangeEvent, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { YGOTextArea } from "../../../components/TextArea";
+import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../../core/YGODuel";
 import { useCoach } from "../../coach-panel";
+import { bindEscapeToCancel } from "../../../components/escape-to-cancel";
+import { clickableProps } from "../../../components/a11y";
 
 /** What a replay's chat panel reads off ygo-core: its command queue and position in it. */
 type ReplayCommands = {
@@ -40,7 +43,34 @@ type ChatMessage = {
   /** When it arrived: the coach's lines are merged in by time. */
   at?: number;
   message: ReactNode;
+  /** The words alone, for the preview beside a phone's chat button. */
+  text?: string;
 };
+
+/** What came in since the chat was last on screen. */
+export interface ChatUnread {
+  count: number;
+  /** The newest of them: who and what. */
+  last: { key: string; from: string; text: string } | null;
+}
+
+export const NO_UNREAD: ChatUnread = { count: 0, last: null };
+
+/** The messages by others after the first `seen` of them (your own never count as unread). */
+export function unreadMessages(messages: ReadonlyArray<Pick<ChatMessage, "key" | "username" | "owner" | "system" | "text">>, seen: number): ChatUnread {
+  const others = messages.filter((m) => !m.owner);
+  const count = Math.max(0, others.length - seen);
+  const last = others[others.length - 1];
+  return count === 0 || !last ? NO_UNREAD : { count, last: { key: last.key, from: last.system ? "" : last.username, text: last.text ?? "" } };
+}
+
+/** The phone's chat: a sheet over the board, opened by a button (LeftMenuPanel). */
+export interface ChatSheet {
+  open: boolean;
+  onClose: () => void;
+  /** Thinking / Wait. */
+  actions?: ReactNode;
+}
 
 const lines = (text: string) => text.split(/\n/g).map((line, index) => <div key={index}>{line}</div>);
 
@@ -79,7 +109,14 @@ function storedChatHeight(): number {
   }
 }
 
-export function Chat({ duel }: { duel: YGODuel }) {
+export function Chat({ duel, sheet, onScreen = true, onUnread }: {
+  duel: YGODuel;
+  /** Phones: the chat is a sheet. Without it, the chat of the side panel. */
+  sheet?: ChatSheet;
+  /** The side panel is open (a collapsed one hides the chat too). */
+  onScreen?: boolean;
+  onUnread?: (unread: ChatUnread) => void;
+}) {
   const [isChatHidden, setIsChatHidden] = useState(false);
   const [chatHeight, setChatHeightState] = useState(() => clampChatHeight(storedChatHeight(), typeof window === "undefined" ? 900 : window.innerHeight));
   const setChatHeight = (h: number) => {
@@ -103,11 +140,12 @@ export function Chat({ duel }: { duel: YGODuel }) {
     window.addEventListener("pointerup", up);
   };
   const coach = useCoach(duel);
+  const visible = sheet ? sheet.open : onScreen && !isChatHidden;
   // Coach lines that arrived while the chat was hidden: a dot on its toggle.
   const [seenCoach, setSeenCoach] = useState(0);
   const coachCount = coach.messages.length;
-  useEffect(() => { if (!isChatHidden) setSeenCoach(coachCount); }, [isChatHidden, coachCount]);
-  const unreadCoach = isChatHidden && coachCount > seenCoach;
+  useEffect(() => { if (visible) setSeenCoach(coachCount); }, [visible, coachCount]);
+  const unreadCoach = !visible && coachCount > seenCoach;
   const [message, setMessage] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
 
@@ -116,6 +154,23 @@ export function Chat({ duel }: { duel: YGODuel }) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const isReplay = duel.config.gameMode === "REPLAY";
+
+  // Messages that came in while the chat was not on screen (a replay's chat is a record, never new).
+  const others = chatMessages.filter((m) => !m.owner).length;
+  const [seenMessages, setSeenMessages] = useState(0);
+  useEffect(() => { if (visible) setSeenMessages(others); }, [visible, others]);
+  const unread = isReplay || visible ? NO_UNREAD : unreadMessages(chatMessages, seenMessages);
+  const unreadKey = `${unread.count}:${unread.last?.key ?? ""}:${unreadCoach}`;
+  useEffect(() => {
+    onUnread?.(unread.count === 0 && unreadCoach ? { count: coachCount - seenCoach, last: null } : unread);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unreadKey, onUnread]);
+
+  const sheetOpen = !!sheet?.open;
+  const closeSheet = sheet?.onClose;
+  useEffect(() => (sheetOpen && closeSheet ? bindEscapeToCancel(document, closeSheet) : undefined), [sheetOpen, closeSheet]);
+  // A sheet that opens starts at the newest message.
+  useEffect(() => { if (sheetOpen) messagesEndRef.current?.scrollIntoView({ block: "nearest" }); }, [sheetOpen]);
 
   const toggleChat = () => {
     setIsChatHidden(prev => !prev);
@@ -167,6 +222,7 @@ export function Chat({ duel }: { duel: YGODuel }) {
       owner: data.username === duel.client.username,
       at: Date.now(),
       message: lines(data.message),
+      text: data.message,
     });
 
     if (isReplay) {
@@ -192,6 +248,7 @@ export function Chat({ duel }: { duel: YGODuel }) {
         username: "",
         owner: false,
         message: data.message,
+        text: data.message,
         system: true,
         at: Date.now(),
       };
@@ -220,12 +277,25 @@ export function Chat({ duel }: { duel: YGODuel }) {
 
   if(duel.ygo.options.showChat === false) return null;
 
+  const unreadWords = unread.count > 0 ? " (new messages)" : unreadCoach ? " (new coach tips)" : "";
+  const folded = !sheet && isChatHidden;
+
   return (
     <div
-      className={`ygo-left-menu-chat-container ${isChatHidden ? "ygo-hidden" : ""}`}
-      style={isChatHidden ? undefined : ({ "--ygo-chat-height": `${chatHeight}px` } as React.CSSProperties)}
+      className={sheet
+        ? `ygo-left-menu-chat-container ygo-chat-sheet${sheet.open ? "" : " ygo-chat-sheet-closed"}`
+        : `ygo-left-menu-chat-container ${folded ? "ygo-hidden" : ""}`}
+      style={sheet || folded ? undefined : ({ "--ygo-chat-height": `${chatHeight}px` } as React.CSSProperties)}
+      {...(sheet ? { role: "dialog", "aria-label": "Chat" } : {})}
     >
-      {!isChatHidden && (
+      {sheet && (
+        <div className="ygo-chat-sheet-header">
+          <span className="ygo-chat-sheet-title">Chat</span>
+          {sheet.actions}
+          <div className="ygo-close ygo-chat-sheet-close" {...clickableProps(sheet.onClose, "Close")}></div>
+        </div>
+      )}
+      {!sheet && !isChatHidden && (
         <div
           className="ygo-chat-resize"
           role="separator"
@@ -243,22 +313,22 @@ export function Chat({ duel }: { duel: YGODuel }) {
           }}
         />
       )}
-      <div className="ygo-chat-toggle-wrapper">
+      {!sheet && <div className="ygo-chat-toggle-wrapper">
         <button
           type="button"
           className="ygo-chat-toggle-btn"
           onClick={toggleChat}
-          aria-label={isChatHidden ? (unreadCoach ? "Show chat (new coach tips)" : "Show chat") : "Hide chat"}
+          aria-label={isChatHidden ? `Show chat${unreadWords}` : "Hide chat"}
           aria-expanded={!isChatHidden}
-          title={isChatHidden ? (unreadCoach ? "Show chat: new coach tips" : "Show chat") : "Hide chat"}
+          title={isChatHidden ? `Show chat${unreadWords}` : "Hide chat"}
         >
           <div className={`ygo-close-btn-icon ${isChatHidden ? "ygo-collapsed" : ""}`}></div>
-          {unreadCoach && <span className="ygo-chat-coach-dot" aria-hidden="true" />}
+          {(unreadCoach || unread.count > 0) && <span className="ygo-chat-coach-dot" aria-hidden="true" />}
         </button>
-      </div>
-      <div className={`ygo-chat-container ${isChatHidden ? "ygo-hidden" : ""}`}>
+      </div>}
+      <div className={`ygo-chat-container ${folded ? "ygo-hidden" : ""}`}>
         <div className="ygo-chat-messages" ref={messagesContainerRef}>
-          {shown.length === 0 && <div className="ygo-chat-empty">{chatEmptyText({ isReplay, botDuel: !!duel.ygo?.options?.botDuel, solo: !!(duel.ygo?.options as { solo?: unknown } | undefined)?.solo })}</div>}
+          {shown.length === 0 && <div className="ygo-chat-empty">{chatEmptyText({ isReplay, watching: duel.client?.type !== YGOClientType.PLAYER, botDuel: !!duel.ygo?.options?.botDuel, solo: !!(duel.ygo?.options as { solo?: unknown } | undefined)?.solo })}</div>}
           {shown.map((msg) => {
 
             if (msg.coach) {
@@ -328,7 +398,7 @@ export function Chat({ duel }: { duel: YGODuel }) {
   );
 }
 
-/** The empty chat's line: only a duel against a person invites a hello (not a replay, a bot duel or solo practice). */
-export function chatEmptyText({ isReplay, botDuel, solo }: { isReplay: boolean; botDuel: boolean; solo: boolean }): string {
-  return isReplay || botDuel || solo ? "No messages yet." : "No messages yet. Say hi to your opponent.";
+/** The empty chat's line: only a duel you play against a person invites a hello (not a replay, a duel you watch, a bot duel or solo practice). */
+export function chatEmptyText({ isReplay, watching = false, botDuel, solo }: { isReplay: boolean; watching?: boolean; botDuel: boolean; solo: boolean }): string {
+  return isReplay || watching || botDuel || solo ? "No messages yet." : "No messages yet. Say hi to your opponent.";
 }
