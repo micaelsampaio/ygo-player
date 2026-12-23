@@ -14,11 +14,14 @@ export { PHASE_LABELS, phaseLabel, turnOwnerLabel, turnStatusText, phaseObjectTo
  * only answers `{ available: false }`, so the reason is inferred from what
  * the client already knows: whose turn it is and who holds priority.
  */
-export function assistUnavailableReason({ loading, gameActive, isLocalTurn, hasPriority }: {
+export function assistUnavailableReason({ loading, gameActive, isLocalTurn, hasPriority, opponentResponding = false, opponentName = "the opponent" }: {
   loading: boolean;
   gameActive: boolean;
   isLocalTurn: boolean;
   hasPriority: boolean;
+  /** A duel between two people: the opponent may be answering something (use-ask-again.ts). */
+  opponentResponding?: boolean;
+  opponentName?: string;
 }): string {
   if (!gameActive) return "The duel is over.";
   if (loading) return "Checking your options…";
@@ -27,7 +30,7 @@ export function assistUnavailableReason({ loading, gameActive, isLocalTurn, hasP
       ? "Opponent's turn. Respond with OK or a card's menu."
       : "Opponent's turn. Waiting for the opponent…";
   }
-  if (!hasPriority) return "Waiting for the opponent to respond…";
+  if (!hasPriority || opponentResponding) return `Waiting for ${opponentName} to respond…`;
   // Our turn and our priority, yet the engine has nothing for us right now:
   // it's still resolving (the opponent's response, an automatic step). Our
   // own chain windows and effect prompts are shown by the panel itself.

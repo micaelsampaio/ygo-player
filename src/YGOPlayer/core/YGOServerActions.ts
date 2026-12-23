@@ -117,6 +117,9 @@ export class YGOServerActions extends YGOComponent {
    */
   private resync: { from: number; live: unknown[] } | null = null;
   private resuming = false;
+  /** Drops so far, and a reconnect that came while a resume was still waiting: it resumes again. */
+  private drops = 0;
+  private reconnectedMeanwhile = false;
 
   get lastReceivedCommandId(): number {
     return this.lastCommandId;
@@ -137,8 +140,10 @@ export class YGOServerActions extends YGOComponent {
   public onConnectionDropped(): void {
     const assist = this.duel.assist;
     if (!assist?.resume || !assist.onReconnect) return;
+    this.drops++;
     if (!this.offReconnect) {
       this.offReconnect = assist.onReconnect(() => {
+        if (this.resuming) { this.reconnectedMeanwhile = true; return; }
         void this.resumeAfterReconnect().then((outcome) => {
           if (outcome === "resumed") this.room.send("duel:presence", { visible: typeof document === "undefined" || document.visibilityState !== "hidden" });
         });
@@ -161,6 +166,8 @@ export class YGOServerActions extends YGOComponent {
     const resume = this.duel.assist?.resume;
     if (!resume || this.resuming) return "failed";
     this.resuming = true;
+    this.reconnectedMeanwhile = false;
+    const drops = this.drops;
     const resync = this.resync ?? { from: this.lastCommandId, live: [] };
     this.resync = resync;
     let res: { success?: boolean; commands?: unknown; gone?: boolean; truncated?: boolean } | undefined;
@@ -176,6 +183,12 @@ export class YGOServerActions extends YGOComponent {
     } catch (error) {
       // emitEvent rejects with the ack itself when it carries an error.
       res = error as typeof res;
+    }
+    // The connection went again before the answer: nothing was missed for good yet. Keep the gap (and
+    // what came live) for the next reconnect, instead of playing on past it.
+    if (!res?.success && !res?.gone && this.drops !== drops) {
+      this.resuming = false;
+      return this.reconnectedMeanwhile ? this.resumeAfterReconnect() : "failed";
     }
     try {
       if (res?.gone) {
