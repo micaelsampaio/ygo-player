@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { clickableProps } from "../a11y";
 import { bindEscapeToCancel } from "../escape-to-cancel";
 import {
   HALF_LIFE_POINTS_VALUE,
@@ -23,8 +24,12 @@ const QUICK: { label: string; title: string; value: string }[] = [
   { label: "Half", title: "Halve LP (rounded up)", value: HALF_LIFE_POINTS_VALUE },
 ];
 
+/** On a touch screen the number field would open the keyboard over the quick buttons. */
+const isTouch = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
 /** Inline LP editor replacing the old blocking prompt("LPS:"): quick
- * buttons for the common changes plus an explicit Damage / Gain / Set. */
+ * buttons for the common changes plus an explicit Damage / Gain / Set. On a
+ * phone it is a sheet along the bottom edge (style.css). */
 export function LifePointsPopover({ playerName, currentLp, onApply, onClose }: {
   playerName: string;
   currentLp: number;
@@ -39,7 +44,7 @@ export function LifePointsPopover({ playerName, currentLp, onApply, onClose }: {
   const invalid = raw.trim() !== "" && amount === null;
 
   useEffect(() => {
-    inputRef.current?.focus();
+    (isTouch() ? rootRef.current : inputRef.current)?.focus();
     const unbindEscape = bindEscapeToCancel(document, onClose);
     // The popover's parent also holds the LP readout that toggles it, so a
     // click there is left to that toggle instead of closing-then-reopening.
@@ -65,12 +70,16 @@ export function LifePointsPopover({ playerName, currentLp, onApply, onClose }: {
     ref={rootRef}
     className="ygo-lp-popover"
     role="dialog"
+    tabIndex={-1}
     aria-label={`Change ${playerName}'s life points`}
     onMouseDown={stopPointer}
     onMouseUp={stopPointer}
     onClick={stopPointer}
   >
-    <div className="ygo-lp-popover-title">{playerName} · {currentLp} LP</div>
+    <div className="ygo-lp-popover-title">
+      <span>{playerName} · {currentLp} LP</span>
+      <div className="ygo-close ygo-lp-popover-close" {...clickableProps(onClose, "Close")}></div>
+    </div>
     <div className="ygo-lp-popover-quick">
       {QUICK.map(q => <button
         key={q.label}

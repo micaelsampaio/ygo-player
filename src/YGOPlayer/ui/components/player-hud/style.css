@@ -868,3 +868,74 @@
     padding: 0 6px;
     clip-path: none;
 }
+
+/* The life point editor. A phone gets a sheet along the bottom edge with buttons for a thumb (DU-25). */
+.ygo-player-core .ygo-lp-popover {
+    pointer-events: auto;
+    outline: none;
+}
+
+.ygo-player-core .ygo-lp-popover .ygo-lp-popover-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ygo-player-core .ygo-lp-popover .ygo-lp-popover-close {
+    display: none;
+}
+
+@media (max-width: 767px),
+(min-width: 768px) and (max-width: 1024px) and (orientation: portrait),
+(max-height: 500px) {
+    .ygo-player-core .ygo-player-hud.ygo-player-0 .ygo-lp-popover,
+    .ygo-player-core .ygo-player-hud.ygo-player-1 .ygo-lp-popover {
+        position: fixed;
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 130;
+        width: auto;
+        max-width: 480px;
+        max-height: 100dvh;
+        margin: 0 auto;
+        padding: 8px 12px max(12px, env(safe-area-inset-bottom, 0px));
+        overflow-y: auto;
+        font-family: Arial, sans-serif;
+        border-radius: var(--ygo-border-radius-medium) var(--ygo-border-radius-medium) 0 0;
+    }
+
+    .ygo-player-core .ygo-lp-popover .ygo-lp-popover-title {
+        font-size: 16px;
+    }
+
+    .ygo-player-core .ygo-lp-popover .ygo-lp-popover-close {
+        display: flex;
+        width: 44px;
+        height: 44px;
+    }
+
+    .ygo-player-core .ygo-lp-popover .ygo-btn,
+    .ygo-player-core .ygo-lp-popover .ygo-input {
+        box-sizing: border-box;
+        min-width: 0;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .ygo-player-core .ygo-lp-popover .ygo-lp-popover-hint {
+        min-height: 18px;
+        font-size: 14px;
+    }
+
+    /* The life points themselves: a full thumb's height, reaching up over the name. */
+    .ygo-player-core .ygo-plate .ygo-player-hud-lp-editable::before {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 44px;
+    }
+}
