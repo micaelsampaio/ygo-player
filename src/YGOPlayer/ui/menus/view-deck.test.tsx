@@ -19,6 +19,7 @@ function duel(): YGODuel {
     events: { dispatch: vi.fn() },
     assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url },
     ygo: { state: { fields: [{ mainDeck: MAIN_DECK }, { mainDeck: [] }] } },
+    fields: [{ settings: { showCards: true } }, { settings: { showCards: false } }],
   } as unknown as YGODuel;
 }
 

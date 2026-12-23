@@ -7,6 +7,7 @@ import { pileCardPressHandlers } from "../pile-viewer";
 import { memo } from "react";
 import { activatedEffectRanges, activatedEffectText } from "../../../domain/activated-effect";
 import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
+import type { ReadableCardPlace } from "../../../domain/readable-card";
 import { THINKING_PAUSE_ATTR } from "../../detail-thinking";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
@@ -74,7 +75,7 @@ export const DefaultLogRow = memo(
                     />
                   </> : <>
                     <img
-                      {...pileCardPressHandlers(duel, card)}
+                      {...pileCardPressHandlers(duel, card, zone || orginZone || "", logPlace(log, zone || orginZone))}
                       {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
                       crossOrigin="anonymous"
                       src={duel.assets.cardImageUrl(card)}
@@ -126,6 +127,20 @@ export const DefaultLogRow = memo(
     );
   }
 );
+
+/**
+ * Where the row's card can be read: where the move put it, in the position it got there. The card
+ * in hand here is only the card's data (no side, no position of its own).
+ */
+function logPlace(log: CardMoveLog, zone: FieldZone | undefined): ReadableCardPlace {
+  const inExtraDeck = !!zone?.startsWith("ED");
+  return {
+    player: zone ? zoneOwner(zone) : log.player,
+    // A row without a position is of a face-up card; into the Extra Deck, of a face-down one.
+    position: log.position ?? (inExtraDeck ? "facedown" : "faceup"),
+    revealed: log.type === YGODuelEvents.LogType.Activate,
+  };
+}
 
 /**
  * An activation row's effect text: the effect it activated (domain/activated-effect.ts), up to

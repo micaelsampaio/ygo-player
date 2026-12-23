@@ -42,7 +42,7 @@ export function Banish({
             <div key={card.index}>
               <div
                 style={{ position: "relative" }}
-                {...pileCardPressHandlers(duel, card)}
+                {...pileCardPressHandlers(duel, card, "B", { player: banish.player })}
                 onClick={(e) => { if (isVisible) openCardMenu(e, card); }}
                 {...(isVisible ? pileCardProps<HTMLDivElement>((e) => openCardMenu(e, card), card.name) : {})}
               >

@@ -7,18 +7,35 @@ export function canOpenCardDetail(card: Pick<Card, "id" | "name"> | null | undef
   return !!card && !!card.id && card.id !== HIDDEN_CARD_ID && !!card.name?.trim();
 }
 
+/** Where a card is read from, when the card itself does not say it (a duel log row is about the past). */
+export interface ReadableCardPlace {
+  /** The side it is on; else the zone's, else the card's owner's. */
+  player?: number;
+  /** Its position there; else the card's now. */
+  position?: string;
+  /** The event itself showed the card to everyone (an activation). */
+  revealed?: boolean;
+}
+
+type FieldsSeen = { fields: readonly ({ settings?: { showCards?: boolean } } | undefined)[] };
+
 /**
- * Whether this viewer may read the card in this zone. Never a card of a hand that isn't shown to
- * them, nor a face-down card on a side they don't see, whatever the client holds about it.
+ * Whether this viewer may read the card in this zone: the one place that decides it, for a touch
+ * hold, a mouse hold, R and a menu's first row, whatever data the client holds about the card.
+ * The Graveyard and Xyz materials are public; a hand and a Deck are their side's; anywhere else
+ * (field, banished, Extra Deck) a face-up card is public and a face-down one its side's. A side is
+ * seen by its player, and by everyone where the duel or replay shows all cards (settings.showCards).
  */
-export function mayReadCard(duel: { fields: readonly ({ settings?: { showCards?: boolean; controlCards?: boolean } } | undefined)[] }, card: Card | null | undefined, zone: string): card is Card {
+export function mayReadCard(duel: FieldsSeen, card: Card | null | undefined, zone: string, place: ReadableCardPlace = {}): card is Card {
   if (!canOpenCardDetail(card)) return false;
-  const inHand = /^H\d?-/.test(zone);
-  if (!inHand && !YGOGameUtils.isFaceDown(card)) return true;
-  // A pile's zone ("GY", "B", "ED") names no side: its owner's.
-  const player = zone.includes("-") ? YGOGameUtils.getZoneData(zone as FieldZone).player : card.originalOwner;
-  const settings = duel.fields[player]?.settings;
-  return !!settings?.showCards || (!inHand && !!settings?.controlCards);
+  if (place.revealed) return true;
+  const at = YGOGameUtils.getZoneData(zone as FieldZone);
+  if (at?.zone === "GY" || at?.zone === "ORU") return true;
+  const position = place.position ?? card.position;
+  if (at?.zone && at.zone !== "H" && at.zone !== "D" && position?.includes("faceup")) return true;
+  // A bare pile zone ("B", "ED") may name no side: its owner's then.
+  const named = zone.includes("-") || zone.endsWith("2") ? at?.player : undefined;
+  return !!duel.fields[place.player ?? named ?? card.originalOwner]?.settings?.showCards;
 }
 
 /** Opens the big card with its text (a touch hold, R, a card menu's first row). Nothing is told to the opponent. */

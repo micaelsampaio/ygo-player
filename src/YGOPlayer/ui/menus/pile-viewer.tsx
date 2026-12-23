@@ -4,13 +4,18 @@ import type { YGODuel } from "../../core/YGODuel";
 import { ActionUiMenu } from "../../actions/ActionUiMenu";
 import { stopPropagationCallback } from "../../scripts/utils";
 import { cardPointerEvent, hasPointerPosition } from "../components/pile-menu";
+import { mayReadCard, type ReadableCardPlace } from "../../domain/readable-card";
 import { cancelPendingMenu, openMenuAfterTap, pulseElement, quickActionFor, registerTap, runQuickAction } from "../quick-action";
 
 /** The zone the card menu of each pile viewer reads (assist-card-actions.ts). */
 const PILE_ZONES: Record<string, string> = { "card-gy-menu": "GY", "card-banish-menu": "B", "card-extra-deck-menu": "ED" };
 
-/** The duel's card press events for a card in a pile list (long-press preview, drag…). */
-export function pileCardPressHandlers(duel: YGODuel, card: Card) {
+/**
+ * The duel's card press events for a card in a pile list or a log row (long-press preview). A card
+ * this viewer may not read is not handed on: null, so no ring and no text.
+ */
+export function pileCardPressHandlers(duel: YGODuel, shown: Card, zone: string, place?: ReadableCardPlace) {
+  const card = mayReadCard(duel, shown, zone, place) ? shown : null;
   return {
     onMouseDown: (event: MouseEvent) => duel.events.dispatch("on-card-mouse-down", { card, event: cardPointerEvent(event) }),
     onMouseUp: (event: MouseEvent) => duel.events.dispatch("on-card-mouse-up", { card, event: cardPointerEvent(event) }),

@@ -32,7 +32,7 @@ describe("pileCardPressHandlers", () => {
   it("hands a mouse press's native event to the duel's card press events", () => {
     const { duel, dispatch } = fakeDuel();
     const native = { type: "mousedown", button: 0, clientX: 10, clientY: 20 };
-    const handlers = pileCardPressHandlers(duel, card);
+    const handlers = pileCardPressHandlers(duel, card, "GY");
     handlers.onMouseDown({ nativeEvent: native } as unknown as ReactMouseEvent);
     handlers.onMouseUp({ nativeEvent: { ...native, type: "mouseup" } } as unknown as ReactMouseEvent);
     expect(dispatch).toHaveBeenNthCalledWith(1, "on-card-mouse-down", { card, event: native });
@@ -43,7 +43,7 @@ describe("pileCardPressHandlers", () => {
   it("turns a touch into a mouse event at the touch point, keeping the touch's type", () => {
     const { duel, dispatch } = fakeDuel();
     const touch = { clientX: 33, clientY: 44 };
-    const handlers = pileCardPressHandlers(duel, card);
+    const handlers = pileCardPressHandlers(duel, card, "GY");
     handlers.onTouchStart({ type: "touchstart", touches: [touch], changedTouches: [touch] } as unknown as ReactTouchEvent);
     const [name, payload] = dispatch.mock.calls[0];
     expect(name).toBe("on-card-mouse-down");
@@ -53,7 +53,7 @@ describe("pileCardPressHandlers", () => {
 
   it("uses the lifted finger on touch end (no touches left)", () => {
     const { duel, dispatch } = fakeDuel();
-    pileCardPressHandlers(duel, card).onTouchEnd({ type: "touchend", touches: [], changedTouches: [{ clientX: 5, clientY: 6 }] } as unknown as ReactTouchEvent);
+    pileCardPressHandlers(duel, card, "GY").onTouchEnd({ type: "touchend", touches: [], changedTouches: [{ clientX: 5, clientY: 6 }] } as unknown as ReactTouchEvent);
     expect(dispatch).toHaveBeenCalledWith("on-card-mouse-up", { card, event: expect.objectContaining({ type: "touchend", clientX: 5, clientY: 6 }) });
   });
 });

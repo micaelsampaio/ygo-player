@@ -35,7 +35,7 @@ export function Graveyard({
       {(openCardMenu) => duel.ygo.state.fields[graveyard.player].graveyard.map((card: Card) => (
         <div key={card.index}>
           <img
-            {...pileCardPressHandlers(duel, card)}
+            {...pileCardPressHandlers(duel, card, "GY", { player: graveyard.player })}
             onClick={(e) => openCardMenu(e, card)}
             {...pileCardProps<HTMLImageElement>((e) => openCardMenu(e, card), card.name)}
             alt={card.name}

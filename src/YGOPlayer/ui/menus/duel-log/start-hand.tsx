@@ -38,7 +38,7 @@ export const StartHandLogRow = memo(function ({
               return (
                 <div>
                   <img
-                    {...pileCardPressHandlers(duel, card)}
+                    {...pileCardPressHandlers(duel, card, "H", { player: log.player })}
                     {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
                     crossOrigin="anonymous"
                     src={duel.assets.cardImageUrl(card)}

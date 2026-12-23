@@ -37,7 +37,7 @@ export function ExtraDeck({
         return (
           <div key={card.index}>
             <img
-              {...pileCardPressHandlers(duel, card)}
+              {...pileCardPressHandlers(duel, card, "ED", { player })}
               onClick={(e) => openCardMenu(e, card)}
               {...pileCardProps<HTMLImageElement>((e) => openCardMenu(e, card), card.name)}
               alt={card.name}
