@@ -33,8 +33,8 @@ export class Deck extends DeckPile {
     }
 
     /**
-     * Left click / tap / Enter: in a manual duel the Deck's menu (Draw first); where the engine
-     * draws for you its list at once, or the server's search when its order is hidden (deck-open.ts).
+     * Left click / tap / Enter: the Deck's list at once (the menu's "View Deck"); a Deck whose
+     * order is hidden opens the server's search instead (your own), else its menu.
      */
     onMouseClick(event: MouseEvent): void {
         if (!this.canInteract) return;
@@ -45,7 +45,7 @@ export class Deck extends DeckPile {
         else this.duel.events.dispatch("toggle-ui-menu", { group: "game-popup", type: "deck-search", data: {} });
     }
 
-    /** Right click / long-press / menu key: the Deck menu (Draw, look through it, Shuffle, Mill). */
+    /** Right click / long-press / menu key: the Deck menu (Shuffle, Mill, View, Search, Draw). */
     protected menuEventData(event: MouseEvent): Record<string, unknown> {
         return { duel: this.duel, deck: this, mouseEvent: event };
     }

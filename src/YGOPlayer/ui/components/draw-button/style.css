@@ -1,0 +1,65 @@
+/* Draw (DrawButton.tsx): beside the phase marker on a wide screen; on a phone at the bottom, left
+   of the round controls button, under the hand and right of the player's plate. */
+.ygo-player-core .ygo-draw-button,
+.ygo-player-core .ygo-deck-draw-button {
+    box-sizing: border-box;
+    min-width: 88px;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid rgba(147, 197, 253, 0.8);
+    border-radius: 8px;
+    background: rgb(37, 99, 235);
+    color: #fff;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ygo-player-core .ygo-draw-button {
+    position: absolute;
+    right: 20px;
+    bottom: 50%;
+    transform: translateY(50%);
+    z-index: 100;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.ygo-player-core .ygo-deck-draw-button {
+    margin-right: 12px;
+}
+
+.ygo-player-core .ygo-draw-button:hover:not(:disabled),
+.ygo-player-core .ygo-deck-draw-button:hover:not(:disabled) {
+    background: rgb(29, 78, 216);
+}
+
+.ygo-player-core .ygo-draw-button:focus-visible,
+.ygo-player-core .ygo-deck-draw-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.ygo-player-core .ygo-draw-button:disabled,
+.ygo-player-core .ygo-deck-draw-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+@media (max-width: 767px),
+(min-width: 768px) and (max-width: 1024px) and (orientation: portrait),
+(max-height: 500px) {
+    .ygo-player-core .ygo-draw-button {
+        right: 72px;
+        bottom: 16px;
+        transform: none;
+    }
+}
+
+/* A tablet held upright: the hand reaches the bottom edge, so between it and the zones. */
+@media (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
+    .ygo-player-core .ygo-draw-button {
+        right: 14.5%;
+        bottom: 11.3%;
+    }
+}

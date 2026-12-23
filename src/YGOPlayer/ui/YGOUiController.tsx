@@ -24,6 +24,7 @@ import { AssistedOptionsPanel } from "./menus/assisted-options-panel";
 import { CoachPanel } from "./menus/coach-panel";
 import { HandDragOverlay } from "./components/HandDragOverlay";
 import { ChainLinkBadges } from "./components/chain-links/ChainLinkBadges";
+import { DrawButton } from "./components/draw-button/DrawButton";
 import { FirstDuelTips } from "./components/first-duel-tips/FirstDuelTips";
 import { PuzzleHUD } from "./puzzle/PuzzleHUD";
 import { DuelPerspectiveContext } from "./duel-perspective";
@@ -225,6 +226,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} boardTaken={taken} />}</RenderUiRefresh>
         <RenderUiRefresh duel={duel}>{() => <CoachPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>
         <HandDragOverlay duel={duel} />
+        <RenderUiRefresh duel={duel}>{() => <DrawButton duel={duel} boardTaken={taken} />}</RenderUiRefresh>
         <FirstDuelTips duel={duel} boardTaken={taken} />
         <PuzzleHUD duel={duel} />
 

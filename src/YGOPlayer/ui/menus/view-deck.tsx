@@ -9,6 +9,7 @@ import { clickableProps } from "../components/a11y";
 import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers } from "./pile-viewer";
 import { onCardImageError } from "../card-image-fallback";
+import { DeckDrawButton } from "../components/draw-button/DrawButton";
 
 const NO_CARDS: never[] = [];
 
@@ -133,6 +134,7 @@ export function ViewDeckPopup({
       >
         <div className="game-popup-header">
           <div className="game-popup-header-title">View Deck</div>
+          <DeckDrawButton duel={duel} player={player} onDrawn={close} />
           <div>
             <button aria-label="Close" className="ygo-close" onClick={close}></button>
           </div>
