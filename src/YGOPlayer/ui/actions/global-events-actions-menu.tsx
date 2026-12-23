@@ -17,7 +17,9 @@ export function GlobalEventsActionsMenu({
   const menuRef = useRef<HTMLDivElement>();
   const player = duel.serverActions.getActivePlayer();
   const field = duel.ygo.state.fields[player];
-  const [pendingConfirm, setPendingConfirm] = useState<"destroy-all" | "admit-defeat" | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<"destroy-all" | "admit-defeat" | "random-hand" | "random-handrip" | null>(null);
+  // Alone you test hands; against someone these cost you your hand (or a card), so they ask first.
+  const solo = !!duel.ygo.options.controlOpponentCards;
   const cancelConfirm = useCallback(() => setPendingConfirm(null), []);
 
   const destroyAllCards = useCallback(() => {
@@ -100,7 +102,7 @@ export function GlobalEventsActionsMenu({
       >
         Create Token DEF
       </button>
-      <button type="button" className="ygo-card-item" onClick={newRandomPlayerHand}>
+      <button type="button" className="ygo-card-item" onClick={() => (solo ? newRandomPlayerHand() : setPendingConfirm("random-hand"))}>
         New Random Hand
       </button>
       <button type="button" className="ygo-card-item" onClick={shuffleHand}>
@@ -117,7 +119,7 @@ export function GlobalEventsActionsMenu({
         Flip Coin
       </button>
 
-      <button type="button" className="ygo-card-item" onClick={ripCardFromHandRandom}>
+      <button type="button" className="ygo-card-item" onClick={() => (solo ? ripCardFromHandRandom() : setPendingConfirm("random-handrip"))}>
         Random Handrip
       </button>
 
@@ -139,6 +141,26 @@ export function GlobalEventsActionsMenu({
       onConfirm={() => { setPendingConfirm(null); destroyAllCards(); }}
     >
       Every card on your side of the field will be sent to the Graveyard.
+    </ConfirmDialog>
+
+    <ConfirmDialog
+      visible={pendingConfirm === "random-hand"}
+      title="Get a new random hand?"
+      confirmLabel="New hand"
+      onCancel={cancelConfirm}
+      onConfirm={() => { setPendingConfirm(null); newRandomPlayerHand(); }}
+    >
+      Your whole hand goes back into your deck and you get as many random cards from it. The duel log shows it to your opponent.
+    </ConfirmDialog>
+
+    <ConfirmDialog
+      visible={pendingConfirm === "random-handrip"}
+      title="Send a random card from your hand to the Graveyard?"
+      confirmLabel="Send it"
+      onCancel={cancelConfirm}
+      onConfirm={() => { setPendingConfirm(null); ripCardFromHandRandom(); }}
+    >
+      One card from your hand, picked at random, goes to your Graveyard.
     </ConfirmDialog>
 
     <ConfirmDialog

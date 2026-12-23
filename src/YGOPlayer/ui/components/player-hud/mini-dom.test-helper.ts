@@ -40,6 +40,7 @@ class MiniText extends MiniNode {
   set data(v: string) { this.nodeValue = v; }
 }
 class MiniElement extends MiniNode {
+  focus() {}
   attributes = new Map<string, string>();
   style: Record<string, string> & { setProperty(k: string, v: string): void; removeProperty(k: string): void };
   namespaceURI = "http://www.w3.org/1999/xhtml";
