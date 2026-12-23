@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import { isEngineRoom } from "../../../domain/chain-mode";
+import { playsBothSides } from "../../../domain/plays-both-sides";
+import { LOCAL_DECISION_EVENT } from "../../local-deciding";
 import {
   FIRST_DUEL_TIPS,
   dismissFirstDuelTips,
@@ -9,7 +11,9 @@ import {
   hasDismissedFirstDuelTips,
   readFirstTimerForTips,
   shouldOfferFirstDuelTips,
+  tipBody,
 } from "./first-duel-tips-storage";
+import { isTouchPrimary } from "../../../scripts/touch";
 import "./style.css";
 
 const stopPointer = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -26,13 +30,25 @@ function useTurnHintShowing(duel: YGODuel): boolean {
   return showing;
 }
 
+/** True while the engine asks this player something (a zone, a target, a response): ui/local-deciding.ts. */
+function useDecisionOpen(duel: YGODuel): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onDecision = (payload: { open: boolean }) => setOpen(!!payload?.open);
+    duel.events.on(LOCAL_DECISION_EVENT, onDecision);
+    return () => duel.events.off(LOCAL_DECISION_EVENT, onDecision);
+  }, [duel]);
+  return open;
+}
+
 /** Short dismissible walkthrough for this kind of duel, for first-timers only (the banner's rule,
  * readFirstTimerForTips), until the viewer closes it once; while the "Your turn" hint banner is up,
- * it waits until the banner is gone. */
-export function FirstDuelTips({ duel }: { duel: YGODuel }) {
+ * it waits until the banner is gone. It never lies over a choice: it steps aside while the engine
+ * asks something or a menu or a selection is open (`boardTaken`). */
+export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boardTaken?: boolean }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
-    controlsBothSides: !!duel.ygo.options.controlOpponentCards,
+    controlsBothSides: playsBothSides(duel),
   }));
   const tips = FIRST_DUEL_TIPS[kind];
   const [open, setOpen] = useState(() => shouldOfferFirstDuelTips({
@@ -41,13 +57,14 @@ export function FirstDuelTips({ duel }: { duel: YGODuel }) {
   }) && !hasDismissedFirstDuelTips(kind) && readFirstTimerForTips({ loggedIn: !!duel.config?.viewer?.loggedIn }));
   const [step, setStep] = useState(0);
   const hintShowing = useTurnHintShowing(duel);
+  const decisionOpen = useDecisionOpen(duel);
 
   const close = useCallback(() => {
     dismissFirstDuelTips(kind);
     setOpen(false);
   }, [kind]);
 
-  if (!open || hintShowing) return null;
+  if (!open || hintShowing || decisionOpen || boardTaken) return null;
 
   const tip = tips[step];
   const isLast = step === tips.length - 1;
@@ -66,7 +83,7 @@ export function FirstDuelTips({ duel }: { duel: YGODuel }) {
       <button type="button" className="ygo-first-duel-tips-close" onClick={close} aria-label="Dismiss tips" title="Dismiss tips">✕</button>
     </div>
     <div className="ygo-first-duel-tips-title">{tip.title}</div>
-    <p className="ygo-first-duel-tips-body">{tip.body}</p>
+    <p className="ygo-first-duel-tips-body">{tipBody(tip, isTouchPrimary())}</p>
     <div className="ygo-first-duel-tips-actions">
       <button type="button" className="ygo-btn ygo-btn-action ygo-btn-sm" onClick={close}>
         Skip

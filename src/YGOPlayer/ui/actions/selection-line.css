@@ -1,0 +1,59 @@
+/* The line over the board while the player picks a zone or materials: at the top, where the engine's
+   own zone question has its line (prompt-dialog/style.css, ygo-md-prompt-compact), clear of the
+   player's zones. */
+.ygo-player-core .ygo-selection-line {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 120;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: min(320px, calc(100% - 24px));
+    max-width: min(440px, calc(100% - 24px));
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 6px 14px;
+    border: 1px solid rgba(196, 214, 245, 0.6);
+    border-radius: 6px;
+    background: rgba(10, 18, 36, 0.94);
+    color: #eef3ff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.ygo-player-core .ygo-selection-line-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ygo-player-core .ygo-selection-line-title {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.ygo-player-core .ygo-selection-line-hint {
+    font-size: 12px;
+    line-height: 1.25;
+    opacity: 0.8;
+}
+
+.ygo-player-core .ygo-selection-line-cancel {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 1px solid rgba(120, 160, 230, 0.5);
+    border-radius: 4px;
+    background: rgba(30, 60, 120, 0.7);
+    color: #eef3ff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ygo-player-core .ygo-selection-line-cancel:focus-visible {
+    outline: 2px solid #c8f53a;
+    outline-offset: 1px;
+}

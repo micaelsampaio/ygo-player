@@ -62,7 +62,10 @@ describe("chain-aware wording", () => {
     expect(opponentWaitingText({ pending: "chain", isLocalTurn: false, botDuel: true, chainLength: 1 }))
       .toBe("The bot's turn is paused: respond to chain link 1, or choose Don't respond.");
     expect(opponentWaitingText({ pending: "chain", isLocalTurn: false, botDuel: true, chainLength: 0 }))
-      .toBe("The bot's turn is paused: activate a card now, or choose Continue.");
+      .toBe("The bot's turn is paused: activate a card now, or choose Don't respond.");
+    // Between two players the window sits in the panel, where the button is Continue.
+    expect(opponentWaitingText({ pending: "chain", isLocalTurn: false, botDuel: false, chainLength: 0 }))
+      .toBe("Your opponent is waiting: activate a card now, or choose Continue.");
     expect(opponentWaitingText({ pending: "chain", isLocalTurn: false, botDuel: true, chainLength: 1, respondingTo: "Fairy Tail - Luna" }))
       .toBe("The bot's turn is paused: respond to Fairy Tail - Luna's effect (chain link 1), or choose Don't respond.");
     expect(assistPanelTitle({ pending: "chain", isLocalTurn: false, chainLength: 0 })).toBe("Your options");

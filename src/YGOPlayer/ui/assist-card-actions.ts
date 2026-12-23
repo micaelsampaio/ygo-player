@@ -86,7 +86,7 @@ export const CHECKING_MOVES_TEXT = "Checking this card's moves…";
 export const WAITING_ENGINE_TEXT = "Waiting for the engine…";
 export const OPPONENT_TURN_TEXT = "It's your opponent's turn: nothing to do with this card now.";
 export const CANT_ATTACK_TEXT = "It can't attack now: it already attacked this turn, or isn't in Attack Position.";
-export const PROMPT_OPEN_TEXT = "Finish the open choice first (its dialog), then this card's moves come back.";
+export const PROMPT_OPEN_TEXT = "Finish the open choice first, then this card's moves come back.";
 export const CHAIN_OPEN_TEXT = "A chain window is open: respond or Continue in the panel first, then you can attack.";
 
 /**

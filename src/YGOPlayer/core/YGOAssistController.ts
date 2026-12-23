@@ -1,6 +1,7 @@
 import type { CardData } from "ygo-core";
 import type { AssistQueryResult } from "../domain/assist-query";
 import { keepsDropIntent, type DropIntent } from "../domain/hand-drag";
+import { cardToPlaceAfter } from "../domain/assist-place-card";
 
 /** A board card double-clicked during an effect's card choice: a hand card, or the card in a field zone. */
 export type PromptDoublePickTarget = { kind: "hand"; player: number; code: number } | { kind: "zone"; zone: string; code: number };
@@ -43,7 +44,7 @@ export interface AssistControllerHost {
     on(event: "assist-options", cb: AssistOptionsListener): void;
     off(event: "assist-options", cb: AssistOptionsListener): void;
   };
-  ygo?: { state?: { registerCardData?(cards: CardData[]): void } };
+  ygo?: { state?: { registerCardData?(cards: CardData[]): void; getCardData?(code: number): { type?: string } | null | undefined } };
 }
 
 /**
@@ -68,6 +69,9 @@ export class YGOAssistController {
 
   /** A card just dragged from the hand: its zone and position answer the engine's questions about that move. */
   public dropIntent: DropIntent | null = null;
+
+  /** The card the engine's zone question is for ("Choose a zone for …"), when that is certain. */
+  public cardToPlace: number | null = null;
 
   private requestId = 0;
   private pending = 0;
@@ -146,6 +150,12 @@ export class YGOAssistController {
    */
   choose(action: AssistAction): Promise<AssistChoiceResult> {
     if (!this.host.assist) return Promise.reject(new Error("Assisted Mode is not available"));
+    this.cardToPlace = cardToPlaceAfter(
+      this.cardToPlace,
+      action,
+      (this.options as { prompt?: { kind?: string } } | null)?.prompt?.kind,
+      (code) => /Spell|Trap/.test(this.host.ygo?.state?.getCardData?.(code)?.type ?? ""),
+    );
     this.answeredRequest = this.requestId;
     this.choosing++;
     let gaveUp = false;

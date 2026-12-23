@@ -26,7 +26,8 @@ export function opponentWaitingText({ pending, isLocalTurn, botDuel, chainLength
   if (settled || isLocalTurn || (pending !== "chain" && pending !== "prompt")) return null;
   const who = botDuel ? "The bot's turn is paused" : "Your opponent is waiting";
   if (pending === "prompt") return `${who} until you make this choice.`;
-  if (chainLength === 0) return `${who}: activate a card now, or choose ${passLabel(0)}.`;
+  // A bot duel's dialog has one pass button, Don't respond, for an open window too.
+  if (chainLength === 0) return `${who}: activate a card now, or choose ${passLabel(botDuel ? undefined : 0)}.`;
   if (chainLength) return `${who}: respond to ${chainTarget(chainLength, respondingTo)}, or choose ${passLabel(chainLength)}.`;
   return `${who}: chain a card, or choose ${passLabel(chainLength)}.`;
 }

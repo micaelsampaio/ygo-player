@@ -133,7 +133,8 @@ function nameFromDescription(desc: string | undefined, nameOf: NameOf): string |
 }
 
 /** The "Your choice" headline. */
-export function promptTitle(prompt: PromptData, nameOf: NameOf): string {
+/** `cardToPlace`: the card a zone question is for, when known (YGOAssistController.cardToPlace). */
+export function promptTitle(prompt: PromptData, nameOf: NameOf, cardToPlace?: number | null): string {
   const min = prompt.min ?? 1;
   const max = prompt.max ?? min;
   switch (prompt.kind) {
@@ -157,7 +158,8 @@ export function promptTitle(prompt: PromptData, nameOf: NameOf): string {
       return "Choose a position";
     case "place":
       // Answered on the field itself (the free zones glow) — see assist-zones.ts.
-      return (prompt.count ?? 1) > 1 ? `Choose ${prompt.count} zones on the field` : "Choose a zone on the field";
+      if ((prompt.count ?? 1) > 1) return `Choose ${prompt.count} zones on the field`;
+      return cardToPlace && nameOf(cardToPlace) ? `Choose a zone for ${nameOf(cardToPlace)}` : "Choose a zone on the field";
     default:
       return "Your choice";
   }

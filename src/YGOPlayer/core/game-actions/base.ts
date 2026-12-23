@@ -8,6 +8,10 @@ import { CardZone } from "../../game/CardZone";
 import type { YGODuel } from "../YGODuel";
 import { leftmostZone } from "../../domain/zone-order";
 
+/** The card's name in the line over the board. */
+export const cardLabel = (card: Pick<Card, "name">): string => card.name || "this card";
+export const zoneTitle = (card: Pick<Card, "name">): string => `Choose a zone for ${cardLabel(card)}`;
+
 /** The engine ref a card-menu move names its card by. */
 export const refPayload = (ref: CardRefData): Record<string, unknown> => ({ id: ref.code, ctrl: ref.ctrl, loc: ref.loc, seq: ref.seq });
 
@@ -97,21 +101,21 @@ export class GameActionsBase {
   protected selectZoneThen(
     getZones: () => CardZone[],
     build: (zone: FieldZone, player: number) => Command,
-    { skipIfNoZones = false }: { skipIfNoZones?: boolean } = {}
+    { skipIfNoZones = false, title }: { skipIfNoZones?: boolean; title?: string } = {}
   ) {
     this.clearAction();
     const player = this.duel.serverActions.getActivePlayer();
     const zones = getZones();
     if (skipIfNoZones && zones.length === 0) return;
 
-    this.pickZone(zones, (cardZone) => this.duel.execCommand(build(cardZone.zone, player)));
+    this.pickZone(zones, (cardZone) => this.duel.execCommand(build(cardZone.zone, player)), { title });
   }
 
   /**
    * Have the player pick one of `zones` on the field, or, with the "auto place" setting on, take
    * the leftmost free one at once (Main Monster / Spell & Trap zones before the Extra Monster Zones).
    */
-  protected pickZone(zones: CardZone[], onPicked: (cardZone: CardZone) => void, { showConfirm }: { showConfirm?: boolean } = {}) {
+  protected pickZone(zones: CardZone[], onPicked: (cardZone: CardZone) => void, { showConfirm, title }: { showConfirm?: boolean; title?: string } = {}) {
     if (this.duel.settings?.getConfigFromPath("autoPlaceZone") && zones.length > 0) {
       onPicked(leftmostZone(zones));
       return;
@@ -120,6 +124,7 @@ export class GameActionsBase {
       zones,
       selectionType: "zone",
       ...(showConfirm === undefined ? {} : { showConfirm }),
+      ...(title === undefined ? {} : { title }),
       onSelectionCompleted: onPicked,
     });
   }

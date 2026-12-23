@@ -12,6 +12,7 @@ import {
 } from "./deck-search";
 import "./style.css";
 import { onCardImageError } from "../../card-image-fallback";
+import { DeckDrawButton } from "../../components/draw-button/DrawButton";
 
 const TARGETS: DeckTakeTarget[] = ["hand", "graveyard", "banish"];
 
@@ -95,6 +96,7 @@ export function DeckSearchPopup({ duel, visible = true }: { duel: YGODuel; visib
       >
         <div className="game-popup-header">
           <div className="game-popup-header-title">Search Deck{contents ? ` (${contents.size})` : ""}</div>
+          <DeckDrawButton duel={duel} player={duel.perspective.playerIndex} onDrawn={close} />
           <div>
             <button aria-label="Close" className="ygo-close" onClick={close}></button>
           </div>

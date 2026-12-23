@@ -13,7 +13,8 @@ import { AnimationGate, createAnimationGate } from "./animation-gate";
 import { GROUP_COLLAPSE_AT } from "./special-summon-groups";
 import { canSummonFromExtraDeck, offeredPileCodes } from "./extra-deck-highlight";
 import { useChainStops } from "./duel-preferences";
-import { singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from "../assist-prompt";
+import { isTouchPrimary } from "../../scripts/touch";
+import { promptAsSeen, promptTitle, singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from "../assist-prompt";
 import { AssistQueryResult, chainTopName, chainableText, isCommandData, OptionRow, sectionsFor, spaceRow, TONE_TITLE, type Tone } from "../assist-sections";
 import { staleOwnTurnOptions } from "./stale-own-turn";
 import { chainDialogFor } from "./chain-dialog-rule";
@@ -27,7 +28,6 @@ import { MdPromptDialog } from "./prompt-dialog/PromptDialog";
 import { triggerKeysOf } from "../../domain/assist-query";
 import { classifyAnswer } from "./chain-window-hold";
 import type { CountdownMemory } from "./prompt-dialog/auto-pass-countdown";
-import { zoneHighlights } from "../../domain/assist-zones";
 import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachResponsesOf, coachTags, decisionKey, responseFor, opponentChainTop, responseTags, type CoachPreview } from "../../domain/coach";
 import { useCoach } from "./coach-panel";
 import { idleNudgeText, useIdleFor } from "../idle-nudge";
@@ -43,16 +43,6 @@ const DUEL_NOTICE_NAME = "ℹ️ Duel";
 const OPEN_WINDOW_RECHECK_MS = 3000;
 import { keyCardNote, liveHandTraps, type HeldChance } from "../../domain/coach-live";
 import { shownByOpp } from "./use-coach-now";
-
-/**
- * A one-zone choice with zones to click on the board needs no hint: the zones glow. The prompt
- * view stays mounted (it wires the board's zone clicks) but hidden. With no zone on the board
- * (the list is the only way) or several zones to pick (the "Picked 1 of 2" count), it shows.
- */
-export function zoneHintHidden(prompt: { kind?: string; count?: number } & Parameters<typeof zoneHighlights>[0], me: number): boolean {
-  if (prompt.kind !== "place" || (prompt.count ?? 1) > 1) return false;
-  return zoneHighlights(prompt, me).onField.length > 0;
-}
 
 /** The longest a chain question waits for its activation to reach the board. */
 const CHAIN_AHEAD_MAX_MS = 3000;
@@ -70,6 +60,8 @@ export function isOwnMovePrompt(result: AssistQueryResult | null | undefined): b
 }
 
 const ERROR_VISIBLE_MS = 6000;
+/** Said once the hint banner's ✕ is pressed: it is for good, and this is the way back (game-settings.tsx). */
+export const HINTS_OFF_TEXT = "Hints are off. Turn them on again in Settings: Your turn hints.";
 /** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
 export const AUTO_ADVANCE_MS = 600;
 /** The bot duel chain window's countdown for players new to bot duels, in seconds. */
@@ -88,7 +80,12 @@ const NOTICE_VISIBLE_MS = 6000;
  * as a fallback either way. Renders nothing if the room didn't enable
  * assisted mode.
  */
-export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: YGODuel; isMobileLayout?: boolean }) {
+export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false }: {
+  duel: YGODuel;
+  isMobileLayout?: boolean;
+  /** A card's menu, a selection or a dialog is open (YGOUiController): the hint banner steps aside. */
+  boardTaken?: boolean;
+}) {
   const [result, setResult] = useState<AssistQueryResult>({ available: false });
   /** Counts the engine's answers: two windows in a row can look the same (two open ones). */
   const [resultSeq, setResultSeq] = useState(0);
@@ -111,6 +108,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
   const [hover, setHover] = useState<HighlightTarget | null>(null);
+  // The last move or answer was made with the keyboard: the question it raises takes the focus.
+  // Only that one: a later question (the opponent's doing, say) leaves the focus where it is.
+  const byKeyboardRef = useRef(false);
   const turnState = useDuelTurnState(duel);
   const coach = useCoach(duel);
 
@@ -371,6 +371,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name, duel.ygo?.state?.chain ?? [])
           : null,
         botDuel: botDuelRoom,
+        touch: isTouchPrimary(),
       })
     : null;
   // The moment the banner goes away for: the rest of a turn's phase, or one window to pass (each
@@ -435,6 +436,15 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen });
   }, [duel, relayOpen]);
   useEffect(() => () => duel.events.dispatch(RELAY_DECISION_EVENT, { open: false }), [duel]);
+
+  // Used up by the next decision on screen (its dialog has read it by now: a child's effects run
+  // first), and by the end of the turn.
+  const choosing = pendingKey !== null;
+  useEffect(() => {
+    if (result.available && !choosing) byKeyboardRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultSeq]);
+  useEffect(() => { byKeyboardRef.current = false; }, [turnState.turn]);
 
   if (!enabled) return null;
 
@@ -503,6 +513,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     // send() ignores clicks while a move is still playing out: say so instead of doing nothing.
     if (busy) { setNotice("Wait for the current move to finish, then pick again."); return; }
     if (row.drop) controller.setDropIntent({ ...row.drop, at: Date.now() });
+    byKeyboardRef.current = false;
     send(`card:${row.key}`, row.commandType, row.data);
   };
   const spaceTarget = prompt ? null : spaceRow(sections);
@@ -568,7 +579,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       className="ygo-card-item"
       disabled={busy}
       aria-busy={pendingKey === row.key}
-      onClick={() => choose(row)}
+      // detail 0: Enter or Space on the row, not a pointer.
+      onClick={(e) => { byKeyboardRef.current = e.detail === 0; choose(row); }}
       onMouseEnter={() => setHover(row.code !== undefined ? { code: row.code, side: me, tone: row.tone, loc: typeof row.data?.loc === "number" ? row.data.loc : undefined } : null)}
       onMouseLeave={() => setHover(null)}
       onFocus={() => setHover(row.code !== undefined ? { code: row.code, side: me, tone: row.tone, loc: typeof row.data?.loc === "number" ? row.data.loc : undefined } : null)}
@@ -596,6 +608,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   // Master Duel style: the engine's question is a dialog over the board, not a panel row.
   const promptAsDialog = isMasterDuelStyle(duel);
+  // As the question itself says it: a card you can't see has no name (assist-prompt-view.tsx).
+  const seesOpponentCards = !!duel.ygo?.options?.viewOpponentCards || !!duel.config?.options?.revealOpponentCards;
+  const question = prompt ? promptTitle(promptAsSeen(prompt, seesOpponentCards), (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace) : null;
+  const placeTitle = prompt?.kind === "place" ? question : null;
   // …and so is a chance to respond to something: the cards you can chain (glowing gold: the engine only lists responses here) and
   // Don't respond. That is after something happened: a link on the chain, a forced chain, or
   // the engine saying these cards answer the event (`responding`: a summon you could negate, an
@@ -642,13 +658,14 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         } : undefined}
       />
     )}
-    {turnHint.shown && (
-      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={turnHint.dismiss} underDialog={promptAsDialog && chainWindow.dialog} />
+    {/* Never over a card's menu or a dialog: it steps aside while one is open. */}
+    {turnHint.shown && !boardTaken && (
+      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={() => { turnHint.dismiss(); setNotice(HINTS_OFF_TEXT); }} underDialog={promptAsDialog && chainWindow.dialog} />
     )}
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
-      // A zone choice is answered on the board (the zones glow): a slim hint at the top instead of
-      // the full dialog, which covered the very zones to click.
-      <MdPromptDialog label="Your choice" resetKey={promptKey(prompt)} className={prompt.kind === "place" ? (zoneHintHidden(prompt, me) ? "ygo-md-prompt-compact ygo-md-prompt-hidden" : "ygo-md-prompt-compact") : undefined}>
+      // A zone choice is answered on the board (the zones glow): one slim line at the top with
+      // Cancel and the zone list, instead of the full dialog, which covered the very zones to click.
+      <MdPromptDialog label={placeTitle ?? "Your choice"} resetKey={promptKey(prompt)} focusFirst={byKeyboardRef.current} onKeyboardUse={() => { byKeyboardRef.current = true; }} className={placeTitle ? "ygo-md-prompt-compact" : undefined}>
         <PromptView
           key={promptKey(prompt)}
           duel={duel}
@@ -787,8 +804,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
           coachPick={coachPromptPick}
         />
       )}
+      {/* Always there, so a screen reader reads each question as it comes up, wherever the focus is. */}
+      <div role="status" className="ygo-visually-hidden">{prompt !== answeredPrompt ? question : null}</div>
       {prompt && promptAsDialog && (
-        <div role="status" style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>Answer the question on the board.</div>
+        <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>{placeTitle ? `${placeTitle}.` : "Answer the question on the board."}</div>
       )}
       {chainDialog && (
         <div role="status" style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>Answer the question on the board.</div>
