@@ -158,7 +158,8 @@ export class CardZone extends YGOEntity implements YGOUiElement {
         } else {
           openMenuAfterTap(this.duel, !!row || positionPromptFor(this.duel, cardRef.id), openMenu);
         }
-      } else {
+      } else if (!this.duel.actionManager.action?.uncancellable) {
+        // An empty zone: a click away. The engine's own question (which zone?) stays open.
         this.duel.actionManager.clearAction();
         this.duel.events.dispatch("clear-ui-action");
       }

@@ -16,6 +16,7 @@ export class YGOActionManager extends YGOComponent {
     public onActionTransition: ((prevAction: YGOAction, action: YGOAction) => void) | null;
     public onChangeAction: ((action: YGOAction) => void) | null;
     private timers: YGOTimerUtils;
+    private idleListeners = new Set<() => void>();
 
     constructor(private logger: YGOPlayerLogger = new YGOPlayerLogger()) {
         super("actions_manager");
@@ -44,12 +45,24 @@ export class YGOActionManager extends YGOComponent {
 
             if (this.onActionTransition) this.onActionTransition(prevAction, this.action);
             if (this.onChangeAction) this.onChangeAction(this.action);
+            if (this.isIdle()) this.idleListeners.forEach((listener) => listener());
 
         } catch (error) {
             this.logger.swallowed("YGOActionManager.setAction", error, action);
         } finally {
             this.state = YGOActionManagerState.IDLE;
         }
+    }
+
+    /** Nothing going on: no menu open, no selection on the board. */
+    isIdle(): boolean {
+        return this.action === this.defaultAction;
+    }
+
+    /** Called every time an action ends with nothing in its place (a menu closed). Returns the unsubscribe. */
+    onIdle(listener: () => void): () => void {
+        this.idleListeners.add(listener);
+        return () => { this.idleListeners.delete(listener); };
     }
 
     setActionNextFrame(action: YGOAction = this.defaultAction) {

@@ -89,16 +89,14 @@ function ChoiceButton({ label, where, onClick, disabled, busy, selected, highlig
  * A held zone prompt (SELECT_PLACE) is answered on the field: every free zone
  * glows with the same pulsing frame the free-form "choose a zone" uses
  * (ActionCardSelection — steady under prefers-reduced-motion) and a click on
- * one answers it. The glow comes back after animations; if the player
- * dismisses it (Esc / click away) it stays off until they ask for it again
- * from the panel. Cleared once the prompt is answered or goes away.
+ * one answers it. A click beside them leaves the question open (field-selection.ts).
+ * Cleared once the prompt is answered or goes away.
  */
 function useFieldZoneSelection(duel: YGODuel, zones: ZoneHighlight[], enabled: boolean, onPick: (place: EnginePlace) => void) {
-  return useFieldSelection(duel, zones.map((z) => ({ zone: z.zone, value: z.place })), zones.map((z) => z.zone).join(","), {
+  useFieldSelection(duel, zones.map((z) => ({ zone: z.zone, value: z.place })), zones.map((z) => z.zone).join(","), {
     selectionType: "zone",
     enabled,
     onPick,
-    dismissible: true,
   });
 }
 
@@ -147,7 +145,7 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond }: {
     // dropPlaceKey is dropPlace's identity (rebuilt every render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropPlaceKey, busy]);
-  const field = useFieldZoneSelection(duel, onField, !busy && !dropPlace, pick);
+  useFieldZoneSelection(duel, onField, !busy && !dropPlace, pick);
   const listed = [...onField.map((z) => ({ ...z.place, label: z.label })), ...offField];
   // A bot duel: Esc / right-click / Cancel take the play back (the server's undo) before any zone is picked.
   const cancellable = heldPromptCancellable(duel, prompt) && picked.length === 0;
@@ -161,9 +159,6 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond }: {
       <div style={{ fontSize: 12, opacity: 0.75, display: "flex", alignItems: "center", gap: 6 }}>
         <span className="ygo-inline-spinner" aria-hidden="true" /> Placing…
       </div>
-    )}
-    {field.dismissed && onField.length > 0 && (
-      <ChoiceButton label="Show the zones on the field" disabled={busy} highlight onClick={field.showAgain} />
     )}
     {picked.length > 0 && (
       <ChoiceButton label="Clear picks" disabled={busy} onClick={() => setPicked([])} />
