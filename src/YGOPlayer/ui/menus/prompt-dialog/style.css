@@ -110,6 +110,10 @@
 }
 
 .ygo-player-core .ygo-md-prompt-peek:hover,
+.ygo-player-core .ygo-md-prompt-content:focus {
+  outline: none;
+}
+
 .ygo-player-core .ygo-md-prompt-peek:focus-visible {
   color: #9ad6ff;
   outline: none;

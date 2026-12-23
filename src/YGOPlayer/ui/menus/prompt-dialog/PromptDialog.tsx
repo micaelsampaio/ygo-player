@@ -20,12 +20,15 @@ function isWriting(): boolean {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName));
 }
 
+/** On a button that gives the move or effect up (Cancel, No): it never gets the focus by itself. */
+export const DECLINES = { "data-declines": "" };
+
 /** The dialog's shell. `resetKey` changing (a new question) brings a peeked dialog back. */
 export function MdPromptDialog({ label, className, resetKey, focusFirst = false, onKeyboardUse, children }: {
   label: string;
   className?: string;
   resetKey?: string;
-  /** The question came from a move made with the keyboard: its first control takes the focus. */
+  /** The question came from a move made with the keyboard: its first real answer takes the focus, else the question. */
   focusFirst?: boolean;
   /** One of its buttons was pressed with the keyboard. */
   onKeyboardUse?: () => void;
@@ -35,7 +38,9 @@ export function MdPromptDialog({ label, className, resetKey, focusFirst = false,
   useEffect(() => setPeek(false), [resetKey]);
   const contentRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (focusFirst && !isWriting()) contentRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+    const content = contentRef.current;
+    // Never a button that throws something away: a second Enter would press it.
+    if (focusFirst && content && !isWriting()) (content.querySelector<HTMLElement>("button:not(:disabled):not([data-declines])") ?? content).focus({ preventScroll: true });
     // Read when the question comes up only: the focus is taken once, never later.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
@@ -66,7 +71,7 @@ export function MdPromptDialog({ label, className, resetKey, focusFirst = false,
           <path d="M7 6 L12 11 L17 6" fill="none" stroke="currentColor" strokeWidth="1.6" opacity="0.6" />
         </svg>
       </button>
-      <div ref={contentRef} className="ygo-md-prompt-content" aria-hidden={peek || undefined}>
+      <div ref={contentRef} tabIndex={-1} className="ygo-md-prompt-content" aria-hidden={peek || undefined}>
         {children}
       </div>
     </div>

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { findAll, installMiniDom, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "./assisted-options-panel";
 import { idle, panelDuel, zone } from "./assisted-options-panel.test-helper";
+import { DECLINES, MdPromptDialog } from "./prompt-dialog/PromptDialog";
 
 /** Which questions take the keyboard focus in a bot duel, and that every one of them is announced. */
 
@@ -60,6 +61,16 @@ describe("a question takes the focus only right after your own keyboard move", (
     await press("List", "keyboard", zone);
     await press("Monster Zone 3", "keyboard", position);
     expect(focused().tagName).toBe("button");
+  });
+
+  it("an effect question gives it to Yes, not to No or Cancel: a second Enter must not throw the effect away", async () => {
+    await press("#5", "keyboard", yesNo);
+    expect(focused().textContent).toBe("Yes (Space)");
+  });
+
+  it("a question with nothing but Cancel takes it itself", () => {
+    act(() => root.render(<MdPromptDialog label="Q" focusFirst><p>Really?</p><button {...DECLINES}>Cancel</button></MdPromptDialog>));
+    expect(focused().className).toBe("ygo-md-prompt-content");
   });
 
   it.each([

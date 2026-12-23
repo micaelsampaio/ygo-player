@@ -41,10 +41,10 @@ class MiniText extends MiniNode {
 }
 class MiniElement extends MiniNode {
   focus() { this.ownerDocument.activeElement = this; }
-  /** Only what the prompt dialog asks for: its first button that can be pressed. */
+  /** Only what the prompt dialog asks for: its first real answer that can be pressed. */
   querySelector(selector: string): MiniElement | null {
-    if (selector !== "button:not(:disabled)") throw new Error(`mini DOM: no querySelector for ${selector}`);
-    return findAll(this, (el) => el.tagName === "button" && !el.hasAttribute("disabled"))[0] ?? null;
+    if (selector !== "button:not(:disabled):not([data-declines])") throw new Error(`mini DOM: no querySelector for ${selector}`);
+    return findAll(this, (el) => el.tagName === "button" && !el.hasAttribute("disabled") && !el.hasAttribute("data-declines"))[0] ?? null;
   }
   closest(): null { return null; }
   attributes = new Map<string, string>();

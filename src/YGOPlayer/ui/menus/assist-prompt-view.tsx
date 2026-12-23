@@ -26,7 +26,7 @@ import { findCardObjects, type HighlightTarget } from "./assist-highlights";
 import { dropPlaceAnswer, dropPositionAnswer } from "../../domain/hand-drag";
 import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
-import { CardThumbGroups, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
+import { CardThumbGroups, DECLINES, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
 import { applyImageFallback, cardImageFallbacks } from "../card-image-fallback";
 
 /**
@@ -190,7 +190,7 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
       );
     })}</div>}
     {cancellable && (inDialog
-      ? <button type="button" className="ygo-place-cancel" disabled={busy} onClick={cancel}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</button>
+      ? <button type="button" {...DECLINES} className="ygo-place-cancel" disabled={busy} onClick={cancel}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</button>
       : <ChoiceButton label="Cancel (Esc)" disabled={busy} onClick={cancel} />)}
   </>;
 }
@@ -490,7 +490,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     const thumbGroups = (thumbs: Array<{ view: ThumbView; ref: CardRefData }>) =>
       groupByLocation(thumbs, (t) => t.ref, prompt.player).map((g) => ({ ...g, items: g.items.map((t) => t.view) }));
     const cancelButton = prompt.cancelable && (
-      <MdButton variant="secondary" disabled={busy} busy={pendingKey === "cancel"} onClick={() => respond("cancel", { indices: [] })}>Cancel</MdButton>
+      <MdButton {...DECLINES} variant="secondary" disabled={busy} busy={pendingKey === "cancel"} onClick={() => respond("cancel", { indices: [] })}>Cancel</MdButton>
     );
     let dialogBody: ReactNode = null;
     let footer: ReactNode = null;
@@ -557,7 +557,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
           },
         })))} />;
         if (prompt.finishable || prompt.cancelable) {
-          footer = <MdButton variant={prompt.finishable ? "primary" : "secondary"} disabled={busy} busy={pendingKey === "finish"} onClick={() => respond("finish", { index: -1 })}>
+          footer = <MdButton {...(prompt.finishable ? {} : DECLINES)} variant={prompt.finishable ? "primary" : "secondary"} disabled={busy} busy={pendingKey === "finish"} onClick={() => respond("finish", { index: -1 })}>
             {prompt.finishable ? "Done" : "Cancel"}
           </MdButton>;
         }
@@ -571,7 +571,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
           </div>
         ) : null;
         footer = <>
-          <MdButton variant="secondary" disabled={busy} busy={pendingKey === "no"} onClick={() => respond("no", { yes: 0 })}>No</MdButton>
+          <MdButton {...DECLINES} variant="secondary" disabled={busy} busy={pendingKey === "no"} onClick={() => respond("no", { yes: 0 })}>No</MdButton>
           <MdButton variant="primary" disabled={busy} busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}>Yes (Space)</MdButton>
         </>;
         break;
@@ -603,7 +603,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     }
     if (heldCancel) {
       footer = <>
-        <MdButton variant="secondary" disabled={busy} onClick={cancelHeld}>Cancel (Esc)</MdButton>
+        <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>Cancel (Esc)</MdButton>
         {footer}
       </>;
     }
