@@ -88,6 +88,40 @@ describe("YGOServerActions — resuming after a reconnect", () => {
     }
   });
 
+  it("a second drop before the answer: the gap is kept, and the next reconnect plays all of it in order", async () => {
+    const answers: Array<{ resolve: (v: unknown) => void; reject: (v: unknown) => void }> = [];
+    const t = setup(() => new Promise((resolve, reject) => { answers.push({ resolve, reject }); }));
+    await t.actions.processServerCommand("server:exec", exec(0));
+    t.disconnect();
+    t.reconnect();
+    // Live 3 on the second socket; 1 and 2 were missed.
+    await t.actions.processServerCommand("server:exec", exec(3));
+    t.disconnect();
+    answers[0].reject({ error: "The connection was lost before the server answered." });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(playedIds(t.commands)).toEqual([0]);
+    t.reconnect();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(t.duel.assist.resume).toHaveBeenLastCalledWith(0);
+    answers[1].resolve({ success: true, commands: [exec(1), exec(2), exec(3), exec(4)] });
+    await vi.waitFor(() => expect(playedIds(t.commands)).toEqual([0, 1, 2, 3, 4]));
+    expect(t.actions.resyncing).toBe(false);
+  });
+
+  it("back again while the first resume still waits: it is asked a second time", async () => {
+    const answers: Array<(v: unknown) => void> = [];
+    const t = setup(() => new Promise((_resolve, reject) => { answers.push(reject); }));
+    await t.actions.processServerCommand("server:exec", exec(0));
+    t.disconnect();
+    t.reconnect();
+    t.disconnect();
+    t.reconnect();
+    expect(answers).toHaveLength(1);
+    answers[0]({ error: "timeout" });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+  });
+
   it("the drop takes the host's reconnect hook (bound after mount): the reconnect resumes, once, from the drop", async () => {
     const t = setup(async () => ({ success: true, commands: [exec(1)] }));
     await t.actions.processServerCommand("server:exec", exec(0));

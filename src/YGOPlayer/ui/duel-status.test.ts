@@ -54,6 +54,11 @@ describe("assistUnavailableReason", () => {
     expect(assistUnavailableReason({ ...base, hasPriority: false })).toBe("Waiting for the opponent to respond…");
   });
 
+  it("names the opponent who may respond, also while the priority is yours", () => {
+    expect(assistUnavailableReason({ ...base, hasPriority: false, opponentName: "Ana" })).toBe("Waiting for Ana to respond…");
+    expect(assistUnavailableReason({ ...base, opponentResponding: true, opponentName: "Ana" })).toBe("Waiting for Ana to respond…");
+  });
+
   it("says the engine is still resolving on your own priority (no dead-end 'not your window')", () => {
     expect(assistUnavailableReason(base)).toMatch(/^Resolving/);
     expect(assistUnavailableReason(base)).not.toMatch(/Not your window/);

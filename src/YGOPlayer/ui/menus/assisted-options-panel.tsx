@@ -18,6 +18,7 @@ import { AssistQueryResult, chainTopName, chainableText, isCommandData, OptionRo
 import { staleOwnTurnOptions } from "./stale-own-turn";
 import { chainDialogFor } from "./chain-dialog-rule";
 import { HighlightTarget, promptTargets, rowHighlightTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
+import { useAskAgain } from "./use-ask-again";
 import { usePanelPlacement } from "./use-panel-placement";
 import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
@@ -307,6 +308,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
     }, OPEN_WINDOW_RECHECK_MS);
     return () => clearInterval(timer);
   }, [showingBotTurnWindow, duel]);
+  // Two people: what the server holds for this player may come with nothing on the board to say so.
+  const opponentResponding = useAskAgain(duel, enabled && !loading && !result.available && !botDuelRoom && pendingKey === null && duel.isGameActive !== false);
   const baseSections = isActive ? sectionsFor(duel, result) : [];
   const prompt = isActive && result.pending === "prompt" ? result.prompt : null;
   const me = duel.perspective.playerIndex;
@@ -458,6 +461,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
       gameActive: duel.isGameActive,
       isLocalTurn: turnState.isLocalTurn,
       hasPriority: turnState.hasPriority,
+      opponentResponding,
+      opponentName: duel.ygo.getField(1 - me)?.player?.name || undefined,
     });
 
   const send = (key: string, commandType: string, data: Record<string, unknown>) => {
