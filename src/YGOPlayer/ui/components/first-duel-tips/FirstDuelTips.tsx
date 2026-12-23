@@ -10,7 +10,9 @@ import {
   hasDismissedFirstDuelTips,
   readFirstTimerForTips,
   shouldOfferFirstDuelTips,
+  tipBody,
 } from "./first-duel-tips-storage";
+import { isTouchPrimary } from "../../../scripts/touch";
 import "./style.css";
 
 const stopPointer = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -80,7 +82,7 @@ export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boa
       <button type="button" className="ygo-first-duel-tips-close" onClick={close} aria-label="Dismiss tips" title="Dismiss tips">✕</button>
     </div>
     <div className="ygo-first-duel-tips-title">{tip.title}</div>
-    <p className="ygo-first-duel-tips-body">{tip.body}</p>
+    <p className="ygo-first-duel-tips-body">{tipBody(tip, isTouchPrimary())}</p>
     <div className="ygo-first-duel-tips-actions">
       <button type="button" className="ygo-btn ygo-btn-action ygo-btn-sm" onClick={close}>
         Skip

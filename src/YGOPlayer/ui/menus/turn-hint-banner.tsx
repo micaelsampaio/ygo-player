@@ -46,7 +46,7 @@ export function TurnHintBanner({ hint, busy, onAction, onDismiss, underDialog = 
         type="button"
         className="ygo-turn-hint-close"
         aria-label="Hide these hints for good"
-        title="Hide these hints for good"
+        title="Hide these hints for good (Settings turns them on again)"
         onMouseDown={keepFocusOff}
         onClick={onDismiss}
       >

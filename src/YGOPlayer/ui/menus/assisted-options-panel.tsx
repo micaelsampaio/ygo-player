@@ -13,6 +13,7 @@ import { AnimationGate, createAnimationGate } from "./animation-gate";
 import { GROUP_COLLAPSE_AT } from "./special-summon-groups";
 import { canSummonFromExtraDeck, offeredPileCodes } from "./extra-deck-highlight";
 import { useChainStops } from "./duel-preferences";
+import { isTouchPrimary } from "../../scripts/touch";
 import { promptTitle, singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from "../assist-prompt";
 import { AssistQueryResult, chainTopName, chainableText, isCommandData, OptionRow, sectionsFor, spaceRow, TONE_TITLE, type Tone } from "../assist-sections";
 import { staleOwnTurnOptions } from "./stale-own-turn";
@@ -58,6 +59,8 @@ export function isOwnMovePrompt(result: AssistQueryResult | null | undefined): b
 }
 
 const ERROR_VISIBLE_MS = 6000;
+/** Said once the hint banner's ✕ is pressed: it is for good, and this is the way back (game-settings.tsx). */
+export const HINTS_OFF_TEXT = "Hints are off. Turn them on again in Settings: Your turn hints.";
 /** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
 export const AUTO_ADVANCE_MS = 600;
 /** The bot duel chain window's countdown for players new to bot duels, in seconds. */
@@ -364,6 +367,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           ? publicChainTopName(chainRespond.chain, (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number }>, (code) => duel.ygo.state.getCardData(code)?.name, duel.ygo?.state?.chain ?? [])
           : null,
         botDuel: botDuelRoom,
+        touch: isTouchPrimary(),
       })
     : null;
   // The moment the banner goes away for: the rest of a turn's phase, or one window to pass (each
@@ -640,7 +644,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     )}
     {/* Never over a card's menu or a dialog: it steps aside while one is open. */}
     {turnHint.shown && !boardTaken && (
-      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={turnHint.dismiss} underDialog={promptAsDialog && chainWindow.dialog} />
+      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={() => { turnHint.dismiss(); setNotice(HINTS_OFF_TEXT); }} underDialog={promptAsDialog && chainWindow.dialog} />
     )}
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
       // A zone choice is answered on the board (the zones glow): one slim line at the top with

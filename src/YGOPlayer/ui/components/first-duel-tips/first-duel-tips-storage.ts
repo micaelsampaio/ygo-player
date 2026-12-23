@@ -56,7 +56,13 @@ export function readFirstTimerForTips({ loggedIn }: { loggedIn: boolean }, stora
   });
 }
 
-type Tip = { title: string; body: string };
+/** `touch`: the words for a phone or a tablet (no keys, Undo is behind the ⋯ button). */
+type Tip = { title: string; body: string; touch?: string };
+
+/** The tip's words for this device. */
+export function tipBody(tip: Tip, touch: boolean): string {
+  return touch ? tip.touch ?? tip.body : tip.body;
+}
 
 const CARD_MENUS: Tip = {
   title: "Card menus",
@@ -66,6 +72,7 @@ const CARD_MENUS: Tip = {
 const TURN_BAR: Tip = {
   title: "Phases and turns",
   body: "Click the phase marker on the field to move to the next phase or end your turn (N and E on a keyboard). Undo is at the bottom right.",
+  touch: "Tap the phase marker on the field to move to the next phase or end your turn. Undo is behind the ⋯ button at the bottom right.",
 };
 
 export const FIRST_DUEL_TIPS: Record<DuelTipsKind, Tip[]> = {
@@ -78,6 +85,7 @@ export const FIRST_DUEL_TIPS: Record<DuelTipsKind, Tip[]> = {
     {
       title: "Responding",
       body: "When the bot does something you can answer, a prompt asks you. Space picks Continue or the only option; Chain stops in Settings decides how often it asks.",
+      touch: "When the bot does something you can answer, a prompt asks you. Pick a card, or tap Don't respond. Chain stops in Settings decides how often it asks.",
     },
   ],
   solo: [

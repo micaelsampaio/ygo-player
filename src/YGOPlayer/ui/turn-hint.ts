@@ -38,6 +38,8 @@ export interface TurnHintInput {
   /** The card the opponent just played, only when it is public (publicChainTopName); else null. */
   playedName: string | null;
   botDuel: boolean;
+  /** A finger, no keyboard: Space isn't named. */
+  touch?: boolean;
 }
 
 export const DONT_RESPOND = "Don't respond";
@@ -58,7 +60,7 @@ export function turnHintFor(i: TurnHintInput): TurnHint | null {
   if (drawOrStandby && i.pending === "chain" && i.canPass && !i.chainLength && i.passLabel) {
     return {
       kind: "draw",
-      text: `Your turn. Tap ${i.passLabel} (or Space) to go to your Main Phase.`,
+      text: `Your turn. Tap ${i.passLabel}${i.touch ? "" : " (or Space)"} to go to your Main Phase.`,
       actionLabel: i.passLabel,
       action: "pass",
     };
@@ -67,7 +69,7 @@ export function turnHintFor(i: TurnHintInput): TurnHint | null {
   if (drawOrStandby && i.nextPhaseLabel) {
     return {
       kind: "draw",
-      text: `Your turn. Tap ${i.nextPhaseLabel} (or Space) to go to your Main Phase.`,
+      text: `Your turn. Tap ${i.nextPhaseLabel}${i.touch ? "" : " (or Space)"} to go to your Main Phase.`,
       actionLabel: i.nextPhaseLabel,
       action: "next-phase",
     };
