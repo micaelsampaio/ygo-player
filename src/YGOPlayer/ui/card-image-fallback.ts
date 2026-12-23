@@ -1,8 +1,8 @@
 import type { SyntheticEvent } from "react";
 
 /**
- * Card images that never show as a broken <img> (item 38: Nibiru's Primal Being Token was an empty
- * frame in "Choose 1-3 cards": a token has no image of its own on the CDN, its url 404s).
+ * Card images that never show as a broken <img> (a token has no image of its own on the CDN, its
+ * url 404s, and it used to show as an empty frame in "Choose 1-3 cards").
  *
  * A failed image steps through a fallback chain. A token: the board's token image (the one the
  * field draws every token with, ygo-core TokenCard: /images/token.jpg), then a tile drawn here

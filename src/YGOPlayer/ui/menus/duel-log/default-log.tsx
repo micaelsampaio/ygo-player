@@ -52,7 +52,7 @@ export const DefaultLogRow = memo(
     const zoneClassName = getZoneData(perspective, zone)!;
     const isFaceDown = SHOW_CARD_COMMANDS.has(log.type) ? false : HIDE_CARD_COMMANDS.has(log.type) ? true : log.position ? !log.position.includes("faceup") : false;
     const defenseData = isDefenseData(zone || orginZone, log.position);
-    // An activation row (a face-up card): a click on it opens the card's detail, the effect underlined (item 59).
+    // An activation row (a face-up card): a click on it opens the card's detail, the effect underlined.
     const openDetail = log.type === YGODuelEvents.LogType.Activate && !isFaceDown && canOpenCardDetail(card)
       ? () => openActivatedCardDetail(duel, card, activatedEffectRanges(card, log))
       : undefined;
@@ -129,7 +129,7 @@ export const DefaultLogRow = memo(
 
 /**
  * An activation row's effect text: the effect it activated (domain/activated-effect.ts), up to
- * four lines; a click opens the card's detail with it underlined (item 59).
+ * four lines; a click opens the card's detail with it underlined.
  */
 function LogEffectText({ text, onOpen }: { text: string | undefined; onOpen?: () => void }) {
   if (!text) return null;
