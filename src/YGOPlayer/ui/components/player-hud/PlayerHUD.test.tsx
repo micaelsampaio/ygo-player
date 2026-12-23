@@ -84,20 +84,20 @@ describe("BotThinking", () => {
   });
 });
 
-describe("Thinking pill on our plate (item 58)", () => {
+describe("The pill on our plate (item 58)", () => {
   it("our plate carries the same pill, hidden until a decision waits on us, on the name line", () => {
     const own = renderToStaticMarkup(<PlayerHUD duel={duel()} player={0} visible />);
     expect(own).toMatch(/<div class="ygo-player-hud-name-row"><div class="ygo-player-hud-name">slattmyslime <\/div><div class="ygo-bot-thinking" aria-hidden="true" data-testid="local-deciding">/);
-    expect(own).not.toContain("Thinking");
+    expect(own).not.toMatch(/Thinking|Your choice/);
     const other = renderToStaticMarkup(<PlayerHUD duel={duel()} player={1} visible />);
     expect(other).not.toContain("local-deciding");
   });
 
-  it("'Thinking…' is the bot pill with other words: same classes, the three dots, no read-out", () => {
+  it("'Your choice' is the bot pill with other words: same classes, the three dots, no read-out", () => {
     const html = renderToStaticMarkup(<StatusPill state={{ shown: true, announcement: "" }} text={LOCAL_DECIDING_TEXT} testId="local-deciding" />);
     const bot = renderToStaticMarkup(<BotThinking state={{ shown: true, announcement: "" }} />);
-    expect(html).toContain('ygo-bot-thinking-text">Thinking<');
-    expect(html.replace(">Thinking<", ">X<").replace("local-deciding", "bot-thinking")).toBe(bot.replace(">Bot is thinking<", ">X<"));
+    expect(html).toContain('ygo-bot-thinking-text">Your choice<');
+    expect(html.replace(">Your choice<", ">X<").replace("local-deciding", "bot-thinking")).toBe(bot.replace(">Bot is thinking<", ">X<"));
     expect(html).toContain('<span class="ygo-bot-thinking-dots"><span></span><span></span><span></span></span>');
   });
 

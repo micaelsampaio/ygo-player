@@ -8,7 +8,7 @@ import { useDetailThinking } from "./detail-thinking";
 import { reportsZoneViewing } from "./components/player-hud/zone-viewing";
 
 /**
- * "Thinking…" on our own plate while the engine waits on us (item 58), and "Opponent is
+ * "Your choice" on our own plate while the engine waits on us (item 58), and "Opponent is
  * deciding…" on theirs in a duel against a person. Same pill as "Bot is thinking…" (StatusPill).
  * Hidden information: only "a decision is pending", which the game pausing already shows; never
  * what the decision is.
@@ -32,7 +32,10 @@ import { reportsZoneViewing } from "./components/player-hud/zone-viewing";
  * never shows it). It goes the moment the answer is sent or the question closes.
  */
 export const DECIDING_DELAY_MS = 500;
-export const LOCAL_DECIDING_TEXT = "Thinking…";
+/** On our own plate it says whose move it is: "Thinking…" there read as the game being busy. */
+export const LOCAL_DECIDING_TEXT = "Your choice";
+/** Reading an activation's card detail: everything waits until it is closed. */
+export const LOCAL_READING_TEXT = "Thinking…";
 export const OPPONENT_DECIDING_TEXT = "Opponent is thinking…";
 
 export interface LocalDecisionInputs {
@@ -118,14 +121,14 @@ export function watchLocalDeciding(events: DecidingEvents, onChange: (shown: boo
   };
 }
 
-/** Our plate's "Thinking…" pill state (watchLocalDeciding). Nothing for a spectator / replay. */
-export function useLocalDeciding(duel: Pick<YGODuel, "client" | "config" | "isGameActive"> & { events: DecidingEvents }): BotThinkingState {
+/** Our plate's pill (watchLocalDeciding) and its words. Nothing for a spectator / replay. */
+export function useLocalDeciding(duel: Pick<YGODuel, "client" | "config" | "isGameActive"> & { events: DecidingEvents }): BotThinkingState & { text: string } {
   const [shown, setShown] = useState(false);
   const seated = isSeatedPlayer(duel);
   useEffect(() => (seated ? watchLocalDeciding(duel.events, setShown) : undefined), [duel, seated]);
   // Reading an activation's card detail (item 59's thinking pause): "Thinking…" at once.
   const reading = useDetailThinking(duel.events as never);
-  return { shown: (shown || reading) && seated && !!duel.isGameActive, announcement: "" };
+  return { shown: (shown || reading) && seated && !!duel.isGameActive, announcement: "", text: shown ? LOCAL_DECIDING_TEXT : LOCAL_READING_TEXT };
 }
 
 /**

@@ -10,6 +10,7 @@ import type { YGODuel } from "../../core/YGODuel";
 import { HIGHLIGHT_CSS, PICK_CSS } from "../../game/meshes/highlight-frame";
 import { useFieldSelection } from "./field-selection";
 import { heldPromptCancellable, useCancelHeldPlay } from "./cancel-held-play";
+import { isTouchPrimary } from "../../scripts/touch";
 import { EnginePlace, pickZone, placeToYgoZone, samePlace, ZoneHighlight, zoneHighlights } from "../assist-zones";
 import { PileChoicePopup } from "./pile-choice/PileChoicePopup";
 import { quickActionEnabled } from "../quick-action";
@@ -115,12 +116,13 @@ function useFieldCardSelection(duel: YGODuel, targets: Array<{ index: number; zo
 }
 
 /** The zone prompt's part of "Your choice": pick on the field; the list is a collapsed fallback. */
-function PlaceChoice({ duel, prompt, busy, pendingKey, respond }: {
+function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false }: {
   duel: YGODuel;
   prompt: PromptData;
   busy: boolean;
   pendingKey: string | null;
   respond: (key: string, data: PromptResponse) => void;
+  inDialog?: boolean;
 }) {
   const [picked, setPicked] = useState<EnginePlace[]>([]);
   const need = prompt.count || 1;
@@ -165,13 +167,15 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond }: {
     )}
     <button
       type="button"
+      className="ygo-place-list-toggle"
       onClick={() => setListOpen((open) => !open)}
       aria-expanded={listOpen}
-      style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", padding: "2px 0", fontSize: 11, opacity: 0.6, textAlign: "left" }}
+      aria-label={inDialog ? "Pick the zone from a list" : undefined}
+      style={inDialog ? undefined : { background: "none", border: "none", color: "inherit", cursor: "pointer", padding: "2px 0", fontSize: 11, opacity: 0.6, textAlign: "left" }}
     >
-      {listOpen ? "▾" : "▸"} Pick from a list
+      {listOpen ? "▾" : "▸"} {inDialog ? "List" : "Pick from a list"}
     </button>
-    {listOpen && listed.map((z) => {
+    {listOpen && <div className="ygo-place-list" role="group" aria-label="Zones" style={{ display: "flex", flexDirection: "column", gap: 4 }}>{listed.map((z) => {
       const key = `zone:${z.player}:${z.loc}:${z.seq}`;
       const place = { player: z.player, loc: z.loc, seq: z.seq };
       return (
@@ -184,8 +188,10 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond }: {
           onClick={() => pick(place)}
         />
       );
-    })}
-    {cancellable && <ChoiceButton label="Cancel (Esc)" disabled={busy} onClick={cancel} />}
+    })}</div>}
+    {cancellable && (inDialog
+      ? <button type="button" className="ygo-place-cancel" disabled={busy} onClick={cancel}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</button>
+      : <ChoiceButton label="Cancel (Esc)" disabled={busy} onClick={cancel} />)}
   </>;
 }
 
@@ -336,7 +342,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
   // that happens to be in your hand or on the field. Green, like every choice.
   const hoverFor = (c: CardRefData) => (on: boolean) =>
     onHover(on ? { code: c.code, side: c.ctrl === prompt.player ? me : 1 - me, loc: c.loc, tone: "pick" } : null);
-  const title = promptTitle(prompt, nameOf);
+  const title = promptTitle(prompt, nameOf, duel.assistController.cardToPlace);
   const subtitle = promptSubtitle(prompt, nameOf);
   const candidates = prompt.candidates ?? [];
   const onBoard = (c: CardRefData) => (c.loc & (LOC_HAND | LOC_M | LOC_S)) !== 0;
@@ -477,6 +483,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     const subjectCode = prompt.code || decodeDescription(prompt.description)?.code;
     const terms = [
       ...PROMPT_KEYWORDS,
+      prompt.kind === "place" && duel.assistController.cardToPlace ? nameOf(duel.assistController.cardToPlace) : undefined,
       subjectCode ? nameOf(subjectCode) : undefined,
       ...candidates.map((c) => (c.code ? nameOf(c.code) : undefined)),
     ];
@@ -591,7 +598,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         />;
         break;
       case "place":
-        dialogBody = <div className="ygo-md-prompt-place"><PlaceChoice duel={duel} prompt={prompt} busy={busy} pendingKey={pendingKey} respond={respond} /></div>;
+        dialogBody = <div className="ygo-md-prompt-place"><PlaceChoice duel={duel} prompt={prompt} busy={busy} pendingKey={pendingKey} respond={respond} inDialog /></div>;
         break;
     }
     if (heldCancel) {

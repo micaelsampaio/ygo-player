@@ -10,7 +10,7 @@ import { LifePointsPopover } from "./LifePointsPopover";
 import { formatLifePoints, playerInitial } from "./hud-format";
 import { useBotThinking } from "../../bot-thinking";
 import { StatusPill } from "./BotThinking";
-import { LOCAL_DECIDING_TEXT, OPPONENT_DECIDING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
+import { OPPONENT_DECIDING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
 import { useOpponentZoneView } from "./ZoneViewing";
 import { zoneViewingLabel, zoneViewingText } from "./zone-viewing";
 
@@ -77,7 +77,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
     // Bot duels: in the bot's plate only (the other side's), beside its name: inside the plate, so
     // the options panel docked under the plate never covers it (ui/bot-thinking.ts).
     const showBotThinking = !isLocalPlayer && player !== duel.perspective.playerIndex;
-    // Our own plate: "Thinking…" while an engine question waits on us (ui/local-deciding.ts).
+    // Our own plate: "Your choice" while an engine question waits on us (ui/local-deciding.ts).
     const showLocalDeciding = isLocalPlayer && player === duel.perspective.playerIndex;
 
     return <div className={`ygo-player-hud ygo-player-${playerPOV}${isTurnPlayer ? " ygo-player-hud-active-turn" : ""}`}>
@@ -120,7 +120,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                             : opponentDeciding.shown
                                 ? <StatusPill state={opponentDeciding} text={OPPONENT_DECIDING_TEXT} testId="opponent-deciding" />
                                 : <StatusPill state={botThinking} />)}
-                        {showLocalDeciding && <StatusPill state={localDeciding} text={LOCAL_DECIDING_TEXT} testId="local-deciding" />}
+                        {showLocalDeciding && <StatusPill state={localDeciding} text={localDeciding.text} testId="local-deciding" />}
                     </div>
                     <div className="ygo-player-hud-bar"></div>
                     <div className="ygo-player-hud-lp-anchor">

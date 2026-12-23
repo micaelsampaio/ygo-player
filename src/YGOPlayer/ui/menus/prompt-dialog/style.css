@@ -522,9 +522,65 @@
   display: none;
 }
 
-/* A one-zone choice answered on the board (the zones glow): the hint stays mounted, unseen. */
-.ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.ygo-md-prompt-hidden {
-  display: none;
+/* One line: "Choose a zone for …", the zone list and Cancel; the list opens under it. */
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-content {
+  padding: 6px 8px 6px 14px;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-view {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-question {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-question-text {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place {
+  display: contents;
+}
+
+/* What only shows at times (a count, the list) takes its own row under the line. */
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > * {
+  order: 3;
+  flex: 1 1 100%;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > .ygo-place-list-toggle,
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > .ygo-place-cancel {
+  order: 1;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid rgba(120, 160, 230, 0.4);
+  border-radius: 4px;
+  background: transparent;
+  color: #eef3ff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > .ygo-place-cancel {
+  order: 2;
+  background: rgba(30, 60, 120, 0.7);
+}
+
+.ygo-player-core .ygo-md-prompt-compact .ygo-place-list-toggle:focus-visible,
+.ygo-player-core .ygo-md-prompt-compact .ygo-place-cancel:focus-visible {
+  outline: 2px solid var(--md-lime);
+  outline-offset: 1px;
 }
 
 /* Duel Coach tips in the chain dialog: one line per card you can chain. */

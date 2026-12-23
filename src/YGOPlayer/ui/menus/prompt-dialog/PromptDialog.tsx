@@ -5,7 +5,7 @@
  * angled buttons. A chevron tab hides the panel to peek at the board (the
  * prompt stays held and its board picks keep working).
  */
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { highlightSegments, LocationGroup, LocationKind } from "./prompt-dialog";
 import "./style.css";
 import { applyImageFallback } from "../../card-image-fallback";
@@ -15,14 +15,20 @@ const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 const keepFocusOff = (e: { preventDefault(): void }) => e.preventDefault();
 
 /** The dialog's shell. `resetKey` changing (a new question) brings a peeked dialog back. */
-export function MdPromptDialog({ label, className, resetKey, children }: {
+export function MdPromptDialog({ label, className, resetKey, focusFirst = false, children }: {
   label: string;
   className?: string;
   resetKey?: string;
+  /** The question came from a move made with the keyboard: its first control takes the focus. */
+  focusFirst?: boolean;
   children: ReactNode;
 }) {
   const [peek, setPeek] = useState(false);
   useEffect(() => setPeek(false), [resetKey]);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (focusFirst) contentRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [resetKey, focusFirst]);
   return (
     <div
       className={`ygo-card-menu ygo-assist-prompt-dialog ygo-md-prompt${className ? ` ${className}` : ""}${peek ? " is-peeking" : ""}`}
@@ -48,7 +54,7 @@ export function MdPromptDialog({ label, className, resetKey, children }: {
           <path d="M7 6 L12 11 L17 6" fill="none" stroke="currentColor" strokeWidth="1.6" opacity="0.6" />
         </svg>
       </button>
-      <div className="ygo-md-prompt-content" aria-hidden={peek || undefined}>
+      <div ref={contentRef} className="ygo-md-prompt-content" aria-hidden={peek || undefined}>
         {children}
       </div>
     </div>
