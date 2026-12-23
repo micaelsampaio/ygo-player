@@ -13,7 +13,7 @@ import { findAll, installMiniDom, type MiniElement } from "./mini-dom.test-helpe
 
 /**
  * Page level (item 65): both real plates mounted with react-dom, the real watchers (bot thinking,
- * our Your choice, the PvP opponent's) and the real YGOAssistController, on a fake duel. The pill
+ * our Thinking…, the PvP opponent's) and the real YGOAssistController, on a fake duel. The pill
  * states the player sees, all in one place.
  */
 
@@ -104,7 +104,7 @@ describe("PlayerHUD pills, page level (item 65)", () => {
     expect(pills()).toEqual([]);
   });
 
-  it("(2) our prompt open on the bot's turn: our 'Your choice', the bot pill hidden", async () => {
+  it("(2) our prompt open on the bot's turn: our 'Thinking…', the bot pill hidden", async () => {
     const f = fakeDuel();
     mount(f.duel);
     advance(BOT_THINKING_QUIET_MS);
@@ -115,10 +115,10 @@ describe("PlayerHUD pills, page level (item 65)", () => {
     await flush();
     act(() => f.ui("local-decision", { open: true }));
     advance(DECIDING_DELAY_MS);
-    expect(pills()).toEqual(["local-deciding:Your choice"]);
+    expect(pills()).toEqual(["local-deciding:Thinking"]);
     expect(plateOf("local-deciding")).toBe(0);
     advance(BOT_THINKING_QUIET_MS * 4);
-    expect(pills()).toEqual(["local-deciding:Your choice"]);
+    expect(pills()).toEqual(["local-deciding:Thinking"]);
   });
 
   it("(3) PvP, our turn, priority with the opponent: 'Opponent is thinking…' on their plate", () => {
@@ -140,9 +140,9 @@ describe("PlayerHUD pills, page level (item 65)", () => {
     act(() => f.ui("local-decision", { open: true }));
     advance(DECIDING_DELAY_MS);
     // The window really waits on us: our pill, not the bot's.
-    expect(pills()).toEqual(["local-deciding:Your choice"]);
+    expect(pills()).toEqual(["local-deciding:Thinking"]);
     advance(BOT_THINKING_QUIET_MS * 2);
-    expect(pills()).toEqual(["local-deciding:Your choice"]);
+    expect(pills()).toEqual(["local-deciding:Thinking"]);
     // Don't respond: the answer goes out, the panel's decision closes, it asks again; the server
     // acks at once but the new query waits for the bot's search (up to a minute on prod).
     const answer = f.assistController.choose({ commandType: "Pass", data: {} });
@@ -165,6 +165,6 @@ describe("PlayerHUD pills, page level (item 65)", () => {
     act(() => f.ui("local-decision", { open: true }));
     expect(pills()).toEqual([]);
     advance(DECIDING_DELAY_MS);
-    expect(pills()).toEqual(["local-deciding:Your choice"]);
+    expect(pills()).toEqual(["local-deciding:Thinking"]);
   });
 });
