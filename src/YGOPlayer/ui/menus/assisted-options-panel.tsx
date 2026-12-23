@@ -14,7 +14,7 @@ import { GROUP_COLLAPSE_AT } from "./special-summon-groups";
 import { canSummonFromExtraDeck, offeredPileCodes } from "./extra-deck-highlight";
 import { useChainStops } from "./duel-preferences";
 import { isTouchPrimary } from "../../scripts/touch";
-import { promptTitle, singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from "../assist-prompt";
+import { promptAsSeen, promptTitle, singlePromptAnswer, LOC_GRAVE, LOC_REMOVED, type PromptResponse } from "../assist-prompt";
 import { AssistQueryResult, chainTopName, chainableText, isCommandData, OptionRow, sectionsFor, spaceRow, TONE_TITLE, type Tone } from "../assist-sections";
 import { staleOwnTurnOptions } from "./stale-own-turn";
 import { chainDialogFor } from "./chain-dialog-rule";
@@ -107,7 +107,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
   const [hover, setHover] = useState<HighlightTarget | null>(null);
-  // The last move was made with the keyboard: the question it raises takes the focus.
+  // The last move or answer was made with the keyboard: the question it raises takes the focus.
+  // Only that one: a later question (the opponent's doing, say) leaves the focus where it is.
   const byKeyboardRef = useRef(false);
   const turnState = useDuelTurnState(duel);
   const coach = useCoach(duel);
@@ -433,6 +434,15 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   }, [duel, relayOpen]);
   useEffect(() => () => duel.events.dispatch(RELAY_DECISION_EVENT, { open: false }), [duel]);
 
+  // Used up by the next decision on screen (its dialog has read it by now: a child's effects run
+  // first), and by the end of the turn.
+  const choosing = pendingKey !== null;
+  useEffect(() => {
+    if (result.available && !choosing) byKeyboardRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultSeq]);
+  useEffect(() => { byKeyboardRef.current = false; }, [turnState.turn]);
+
   if (!enabled) return null;
 
   const activePending = isActive ? result.pending : null;
@@ -593,9 +603,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   // Master Duel style: the engine's question is a dialog over the board, not a panel row.
   const promptAsDialog = isMasterDuelStyle(duel);
-  const placeTitle = prompt?.kind === "place"
-    ? promptTitle(prompt, (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace)
-    : null;
+  // As the question itself says it: a card you can't see has no name (assist-prompt-view.tsx).
+  const seesOpponentCards = !!duel.ygo?.options?.viewOpponentCards || !!duel.config?.options?.revealOpponentCards;
+  const question = prompt ? promptTitle(promptAsSeen(prompt, seesOpponentCards), (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace) : null;
+  const placeTitle = prompt?.kind === "place" ? question : null;
   // …and so is a chance to respond to something: the cards you can chain (glowing gold: the engine only lists responses here) and
   // Don't respond. That is after something happened: a link on the chain, a forced chain, or
   // the engine saying these cards answer the event (`responding`: a summon you could negate, an
@@ -649,7 +660,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
       // A zone choice is answered on the board (the zones glow): one slim line at the top with
       // Cancel and the zone list, instead of the full dialog, which covered the very zones to click.
-      <MdPromptDialog label={placeTitle ?? "Your choice"} resetKey={promptKey(prompt)} focusFirst={byKeyboardRef.current} className={placeTitle ? "ygo-md-prompt-compact" : undefined}>
+      <MdPromptDialog label={placeTitle ?? "Your choice"} resetKey={promptKey(prompt)} focusFirst={byKeyboardRef.current} onKeyboardUse={() => { byKeyboardRef.current = true; }} className={placeTitle ? "ygo-md-prompt-compact" : undefined}>
         <PromptView
           key={promptKey(prompt)}
           duel={duel}
@@ -788,8 +799,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           coachPick={coachPromptPick}
         />
       )}
+      {/* Always there, so a screen reader reads each question as it comes up, wherever the focus is. */}
+      <div role="status" className="ygo-visually-hidden">{prompt !== answeredPrompt ? question : null}</div>
       {prompt && promptAsDialog && (
-        <div role="status" style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>{placeTitle ? `${placeTitle}.` : "Answer the question on the board."}</div>
+        <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>{placeTitle ? `${placeTitle}.` : "Answer the question on the board."}</div>
       )}
       {chainDialog && (
         <div role="status" style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>Answer the question on the board.</div>

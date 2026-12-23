@@ -40,7 +40,12 @@ class MiniText extends MiniNode {
   set data(v: string) { this.nodeValue = v; }
 }
 class MiniElement extends MiniNode {
-  focus() {}
+  focus() { this.ownerDocument.activeElement = this; }
+  /** Only what the prompt dialog asks for: its first button that can be pressed. */
+  querySelector(selector: string): MiniElement | null {
+    if (selector !== "button:not(:disabled)") throw new Error(`mini DOM: no querySelector for ${selector}`);
+    return findAll(this, (el) => el.tagName === "button" && !el.hasAttribute("disabled"))[0] ?? null;
+  }
   closest(): null { return null; }
   attributes = new Map<string, string>();
   style: Record<string, string> & { setProperty(k: string, v: string): void; removeProperty(k: string): void };
