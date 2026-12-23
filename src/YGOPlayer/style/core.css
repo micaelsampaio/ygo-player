@@ -1406,6 +1406,12 @@
     gap: 12px;
 }
 
+@media (pointer: coarse) {
+    .ygo-player-core .ygo-card-menu .ygo-card-item.ygo-card-item-read {
+        min-height: 44px;
+    }
+}
+
 .ygo-player-core .ygo-card-menu .ygo-card-item-read-name {
     min-width: 0;
     overflow: hidden;
