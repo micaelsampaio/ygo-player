@@ -1,5 +1,5 @@
 import "./duel-log.css";
-import { useEffect, useReducer, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ComponentType } from "react";
 import { YGODuel } from "../../../core/YGODuel";
 import { YGODuelEvents } from "ygo-core";
 import { DefaultLogRow } from "./default-log";
@@ -19,6 +19,8 @@ import { ChainLinkResolvedLogRow } from "./chain-link-resolved-log";
 import type { LogRowProps } from "./log-row-props";
 import { subscribeDuelLogs } from "./duel-log-subscription";
 import type { UiMenuState } from "../../ui-types";
+import { isLoneScale, PLACED_SCALE } from "../../../domain/pendulum";
+import { logPlace, type LogPlace } from "./log-place";
 
 /** Each log type's row; a row's props narrow `log` to its own log type. */
 const COMPONENTS: Partial<Record<string, ComponentType<LogRowProps<never>>>> = {
@@ -118,8 +120,52 @@ export function isSetByMove(logs: YGODuelEvents.DuelLog[], index: number): boole
     && next?.type === YGODuelEvents.LogType.ChangeCardPosition && next.id === log.id && next.originZone === log.zone && next.position === "facedown";
 }
 
+/** Follows the plates and the options panel while the log is open (a plate grows with its turn chip, the panel folds or is dragged). */
+function useLogPlace(ref: { current: HTMLDivElement | null }, isVisible: boolean): LogPlace | null {
+  const [place, setPlace] = useState<LogPlace | null>(null);
+  useLayoutEffect(() => {
+    if (!isVisible) return;
+    const measure = () => {
+      const el = ref.current;
+      const root = el?.closest(".ygo-player-core");
+      if (!el || !root) return;
+      const boxes = (selector: string) => Array.from(root.querySelectorAll(selector), (e) => e.getBoundingClientRect());
+      const next = logPlace(root.getBoundingClientRect(), el.offsetWidth, {
+        above: boxes(".ygo-player-hud.ygo-player-1"),
+        below: boxes(".ygo-player-hud.ygo-player-0"),
+        panels: boxes(".ygo-assisted-options-panel, .ygo-coach-panel"),
+      });
+      setPlace((prev) => (prev && prev.top === next.top && prev.bottom === next.bottom && prev.right === next.right ? prev : next));
+    };
+    measure();
+    const timer = setInterval(measure, 250);
+    window.addEventListener("resize", measure);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("resize", measure);
+    };
+  }, [ref, isVisible]);
+  return isVisible ? place : null;
+}
+
+/**
+ * The end of a chain that was only a scale placed in its zone: nothing resolved, so nothing is
+ * listed. With something chained to it the chain is listed as any other.
+ */
+export function isLoneScaleResolved(logs: YGODuelEvents.DuelLog[], index: number, cardOf: (id: number) => { frameType?: string; type?: string } | null | undefined): boolean {
+  const { LogType } = YGODuelEvents;
+  if (logs[index].type !== LogType.ChainResolved && logs[index].type !== LogType.ChainLinkResolved) return false;
+  for (let i = index - 1; i >= 0; i--) {
+    if (logs[i].type === LogType.Activate) return isLoneScale(logs, i, cardOf);
+    // Only what the placing itself does comes in between.
+    if (logs[i].type === LogType.DuelTurn || logs[i].type === LogType.DuelPhase) return false;
+  }
+  return false;
+}
+
 type Target = { id: number; zone?: string; position?: string };
 const withTargetsCache = new WeakMap<YGODuelEvents.DuelLog, { key: string; value: YGODuelEvents.DuelLog }>();
+const scaleLogCache = new WeakMap<YGODuelEvents.DuelLog, YGODuelEvents.DuelLog>();
 const setLogCache = new WeakMap<YGODuelEvents.DuelLog, YGODuelEvents.DuelLog>();
 
 /**
@@ -146,6 +192,16 @@ export function asSetLog(log: YGODuelEvents.DuelLog): YGODuelEvents.DuelLog {
   return value;
 }
 
+/** A lone scale's row: placed, with no chain link and no effect. The same object for the same log. */
+export function asScaleLog(log: YGODuelEvents.DuelLog): YGODuelEvents.DuelLog {
+  let value = scaleLogCache.get(log);
+  if (!value) {
+    value = { ...log, type: PLACED_SCALE, chainLink: undefined, effect: undefined } as unknown as YGODuelEvents.DuelLog;
+    scaleLogCache.set(log, value);
+  }
+  return value;
+}
+
 export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState[] }) {
   // The core sends the same array each time, so it is kept by reference and a
   // version bump re-renders, instead of copying every log on every update.
@@ -153,10 +209,12 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
   const logsRef = useRef<YGODuelEvents.DuelLog[]>(duel?.ygo?.duelLog?.logs ?? []);
   const [logsVersion, logsChanged] = useReducer((version: number) => version + 1, 0);
   const logs = logsRef.current;
+  const cardOf = (id: number) => duel.ygo?.state?.getCardData(id);
   const [isVisible, setVisible] = useState(() => menus.some((menu) => menu.type === "duel-log"));
   const duelLogsContainer = useRef<HTMLDivElement>(null);
   const scrollBottomRef = useRef<boolean>(true);
   const scrollTimerRef = useRef<number>(-1);
+  const place = useLogPlace(duelLogsContainer, isVisible);
 
 
   const scrollToBottom = () => {
@@ -190,7 +248,8 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
         scrollToBottom();
       }
     }
-  }, [isVisible, logsVersion]);
+    // The column's height changed: the newest row stays in view.
+  }, [isVisible, logsVersion, place]);
 
   useEffect(() => {
     if (isVisible) {
@@ -222,6 +281,7 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
 
   return (
     <div className={`ygo-duel-log-container ${isVisible ? "" : "ygo-hidden"}`} ref={duelLogsContainer}
+      style={place ? { top: place.top, bottom: place.bottom, right: place.right } : undefined}
       role="presentation"
       onClick={stopPropagationCallback}
       onMouseMove={stopPropagationCallback}
@@ -246,6 +306,7 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
         {isVisible && logs.map((log, index) => {
           if (log.type === YGODuelEvents.LogType.Target) return null;
           if (isRevealOfItsToHand(logs, index) || isPartOfItsActivation(logs, index)) return null;
+          if (isLoneScaleResolved(logs, index, cardOf)) return null;
           // The flip of a "Set" pair is its move's row.
           if (index > 0 && isSetByMove(logs, index - 1)) return null;
           const Component = rowFor(log);
@@ -260,7 +321,7 @@ export function DuelLogMenu({ duel, menus }: { duel: YGODuel; menus: UiMenuState
               duel={duel}
               ygo={duel.ygo}
               index={index}
-              log={withTargets(log, targets)}
+              log={isLoneScale(logs, index, cardOf) ? asScaleLog(log) : withTargets(log, targets)}
             />
           );
         })}

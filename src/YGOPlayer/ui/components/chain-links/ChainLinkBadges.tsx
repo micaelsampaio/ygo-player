@@ -6,6 +6,7 @@ import { getGameZone, getZonePosition } from "../../../scripts/ygo-utils";
 import { ndcToContainer } from "../../field-overlay";
 import { ChainBoardView, chainBadgeScale, chainBadges, exitingItems } from "./chain-links";
 import { RESOLVE_ALL_LABEL, chainModeOn, resolveLinkLabel, showResolveAll } from "../../../domain/chain-mode";
+import { chainIsLoneScale } from "../../../domain/pendulum";
 import { stopPropagationCallback } from "../../../scripts/utils";
 import "./style.css";
 
@@ -79,7 +80,9 @@ export function ChainLinkBadges({ duel }: { duel: YGODuel }) {
     const place = () => {
       const root = ref.current;
       const chain = duel.ygo?.state?.chain;
-      const badges = root ? chainBadges(chain, boardView(duel)) : [];
+      // A scale being placed is no "1": a number shows once something is chained to it.
+      const loneScale = !chainModeOn(duel) && chainIsLoneScale(chain, duel.ygo?.duelLog?.logs, (id) => duel.ygo.state.getCardData(id));
+      const badges = root && !loneScale ? chainBadges(chain, boardView(duel)) : [];
       const showControl = !!root && chainModeOn(duel) && (chain?.length ?? 0) > 0;
       const topLink = badges.reduce((m, b) => Math.max(m, b.link), 0);
 

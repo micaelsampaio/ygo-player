@@ -49,7 +49,8 @@ describe("a token in a card choice dialog (item 38)", () => {
     const hungerImg = imgs.find((e) => (e.props as any).src.includes("1001"))!;
     const other = { dataset: {} as Record<string, string>, src: (hungerImg.props as any).src, getAttribute: () => other.src } as any;
     (hungerImg.props as any).onError({ currentTarget: other });
-    expect(other.src).toBe("https://cdn.test/images/card_back.png");
+    // A known card without its picture shows its name and frame, not the card back (DU-55).
+    expect(decodeURIComponent(other.src)).toContain("Unchained Hunger");
   });
 
   it("the chain window's thumbs carry the same fallbacks", () => {

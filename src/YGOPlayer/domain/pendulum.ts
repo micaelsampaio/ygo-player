@@ -55,5 +55,43 @@ export function otherScaleSeq(seq: number): number | null {
   return right !== -1 ? LEFT_SCALE[right] : null;
 }
 
+/** What the log calls a scale placed in its zone with nothing chained to it. */
+export const PLACED_SCALE = "Placed in the Pendulum Zone";
+
+type ChainLog = { type: string; id?: number; chainLink?: number; zone?: string; originZone?: string; effect?: { desc?: string } };
+
+/**
+ * Whether the activation at `index` of the log only placed a scale, with nothing chained to it: the
+ * rules open a window for it, but there is no effect to resolve and no chain a player would count.
+ */
+export function isLoneScale(
+  logs: readonly { type: string }[],
+  index: number,
+  cardOf: (id: number) => { frameType?: string; type?: string } | null | undefined,
+): boolean {
+  const log = logs[index] as ChainLog | undefined;
+  if (!log || log.type !== "Activate" || (log.chainLink ?? 1) !== 1 || log.id === undefined) return false;
+  if (!placesScale(log, cardOf(log.id))) return false;
+  for (let i = index + 1; i < logs.length; i++) {
+    const next = logs[i] as ChainLog;
+    if (next.type !== "Activate") continue;
+    return (next.chainLink ?? 1) === 1;
+  }
+  return true;
+}
+
+/** Whether the chain on the board is only a scale being placed: its card gets no "1". */
+export function chainIsLoneScale(
+  chain: readonly { link: number; id: number }[] | undefined,
+  logs: readonly { type: string }[] | undefined,
+  cardOf: (id: number) => { frameType?: string; type?: string } | null | undefined,
+): boolean {
+  if (chain?.length !== 1 || !logs) return false;
+  for (let i = logs.length - 1; i >= 0; i--) {
+    if (logs[i].type === "Activate") return (logs[i] as ChainLog).id === chain[0].id && isLoneScale(logs, i, cardOf);
+  }
+  return false;
+}
+
 /** The name MoveCardCommandData.reason carries for a card that came with a Pendulum Summon. */
 export const PENDULUM_SUMMON = "Pendulum Summon";

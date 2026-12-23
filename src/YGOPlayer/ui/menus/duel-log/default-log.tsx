@@ -12,6 +12,7 @@ import { THINKING_PAUSE_ATTR } from "../../detail-thinking";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
 
+import { PENDULUM_SUMMON } from "../../../domain/pendulum";
 import { clickableProps } from "../../components/a11y";
 import { onCardImageError } from "../../card-image-fallback";
 const HIDE_CARD_COMMANDS = new Set<CardMoveLog["type"]>([
@@ -92,7 +93,7 @@ export const DefaultLogRow = memo(
                   {...clickableProps(openDetail, openDetail ? `${card.name}: show the card` : undefined)}
                   {...(openDetail ? { [THINKING_PAUSE_ATTR]: "" } : {})}
                 >
-                  {log.type}
+                  {log.reason === PENDULUM_SUMMON ? PENDULUM_SUMMON : log.type}
                   {log.chainLink ? <span className="ygo-duel-log-chain-link"> · Chain Link {log.chainLink}</span> : null}
                   {log.negatedLink ? <span className="ygo-duel-log-chain-link"> · negates Chain Link {log.negatedLink}</span> : null}
                 </div>

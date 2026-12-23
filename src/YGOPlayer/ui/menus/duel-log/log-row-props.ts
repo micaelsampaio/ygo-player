@@ -22,6 +22,8 @@ export type CardMoveLog = YGODuelEvents.DuelLog & {
   previousPosition?: CardPosition;
   chainLink?: number;
   negatedLink?: number;
+  /** Why a card moved (MoveCardCommandData.reason): "Pendulum Summon". */
+  reason?: string;
   /** An activation's targets (the duel log folds its Target logs into it). */
   targets?: Array<{ id: number; zone?: string; position?: string }>;
 };

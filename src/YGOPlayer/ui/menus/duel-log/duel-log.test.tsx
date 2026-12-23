@@ -6,7 +6,7 @@ import type { YGODuelUIEvents } from "../../../core/YGODuelUIEvents";
 import type { YGODuel } from "../../../core/YGODuel";
 import { subscribeDuelLogs } from "./duel-log-subscription";
 import { DefaultLogRow, targetName } from "./default-log";
-import { isPartOfItsActivation, isSetByMove, targetsOf } from "./duel-log";
+import { DuelLogMenu, isPartOfItsActivation, isSetByMove, targetsOf } from "./duel-log";
 import { DuelPerspectiveContext } from "../../duel-perspective";
 
 const duelWithBus = () => ({ events: new EventBus<YGODuelUIEvents>() });
@@ -263,5 +263,46 @@ describe("duel log rows stay still (render cost)", () => {
     );
     expect(render([])).not.toContain("ygo-duel-log-row");
     expect(render([{ group: "game-overlay", type: "duel-log", visible: true }])).toContain("ygo-duel-log-row");
+  });
+});
+
+describe("a scale and a Pendulum Summon in the log (DU-09, DU-12)", () => {
+  const SCALE = { id: 1, name: "Dragonpulse Magician", frameType: "effect_pendulum", type: "Pendulum Effect Monster", desc: "[ Pendulum Effect ]\nOnce per turn: destroy it.", images: { small_url: "dp.jpg" } };
+  const SPELL = { id: 2, name: "Mystical Space Typhoon", frameType: "spell", type: "Spell Card", desc: "Destroy 1 Spell/Trap.", images: { small_url: "mst.jpg" } };
+  const logHtml = (logs: object[]) => {
+    const duel = {
+      events: new EventBus<YGODuelUIEvents>(),
+      createCdnUrl: (p: string) => p, cardBackUrl: () => "back.png", assets: { cardImageUrl: (c: { images: { small_url: string } }) => c.images.small_url },
+      gameActions: {}, ygo: { duelLog: { logs }, state: { getCardData: (id: number) => [SCALE, SPELL].find((c) => c.id === id) ?? null } },
+    };
+    return renderToStaticMarkup(
+      <DuelPerspectiveContext.Provider value={{ getPlayerCssIndex: (p: number) => p, playerIndex: 0 } as never}>
+        <DuelLogMenu duel={duel as unknown as YGODuel} menus={[{ group: "game-overlay", type: "duel-log", visible: true }]} />
+      </DuelPerspectiveContext.Provider>,
+    );
+  };
+  const scale = { type: "Activate", player: 0, commandId: 1, id: 1, originZone: "H-1", zone: "S-1", position: "faceup", chainLink: 1, effect: { desc: "1160" } };
+  const resolved = (links: number) => ({ type: YGODuelEvents.LogType.ChainResolved, player: 0, commandId: 9, links });
+
+  it("a scale alone: placed, without a chain, a link or the text of an effect nobody used", () => {
+    const html = logHtml([{ type: YGODuelEvents.LogType.DuelTurn, player: 0, commandId: 0, turn: 1 }, scale, resolved(1)]);
+    expect(html).toContain("Placed in the Pendulum Zone");
+    for (const wrong of ["Chain Link", "Chain resolved", "Activate", "Once per turn"]) expect(html).not.toContain(wrong);
+    // The turn's row stays in sight.
+    expect(html).toContain("ygo-duel-log-turn");
+  });
+
+  it("with a card chained to it, it is Chain Link 1 and the chain's end is listed", () => {
+    const html = logHtml([scale, { type: "Activate", player: 1, commandId: 2, id: 2, zone: "S2-1", position: "faceup", chainLink: 2 }, resolved(2)]);
+    expect(html).toContain("Chain Link 1");
+    expect(html).toContain("Chain Link 2");
+    expect(html).toContain("Chain resolved (2 links)");
+  });
+
+  it("a monster that came with a Pendulum Summon says so; any other Special Summon keeps its name", () => {
+    const summon = (more: object) => logHtml([{ type: "Special Summon", player: 1, commandId: 3, id: 1, originZone: "H2-1", zone: "M2-1", position: "faceup-attack", ...more }]);
+    expect(summon({ reason: "Pendulum Summon" })).toContain("Pendulum Summon");
+    expect(summon({ reason: "Pendulum Summon" })).not.toContain("Special Summon");
+    expect(summon({})).toContain("Special Summon");
   });
 });

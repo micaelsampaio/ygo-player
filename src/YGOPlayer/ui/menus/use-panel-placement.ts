@@ -10,6 +10,8 @@ interface Placement { x: number | null; y: number | null; collapsed: boolean }
 export interface PanelPlacementOptions {
   key?: string;
   docked?: { desktop: CSSProperties; mobile: CSSProperties };
+  /** Folded while this is true (the duel log needs its column), unless opened again by hand; then as before. */
+  foldWhile?: boolean;
 }
 
 function loadPlacement(key: string): Placement {
@@ -34,6 +36,13 @@ export function usePanelPlacement(panelRef: { current: HTMLDivElement | null }, 
   const storageKey = opts.key ?? PLACEMENT_KEY;
   const [placement, setPlacement] = useState<Placement>(() => loadPlacement(storageKey));
   const [sessionCollapsed, setSessionCollapsed] = useState(true);
+  const foldWhile = !!opts.foldWhile;
+  const [foldedNow, setFoldedNow] = useState<boolean | null>(foldWhile ? true : null);
+  const [foldSeen, setFoldSeen] = useState(foldWhile);
+  if (foldSeen !== foldWhile) {
+    setFoldSeen(foldWhile);
+    setFoldedNow(foldWhile ? true : null);
+  }
   // Collapsed state that isn't remembered: it starts collapsed every duel.
   const perDuel = isMobileLayout || startCollapsed;
   const placementRef = useRef(placement);
@@ -94,13 +103,14 @@ export function usePanelPlacement(panelRef: { current: HTMLDivElement | null }, 
       : dockedPanelStyle(isMobileLayout)
     : { top: y, left: x, right: "auto", maxHeight: isMobileLayout ? "45%" : `calc(100% - ${y + 20}px)` };
 
-  const collapsed = perDuel ? sessionCollapsed : placement.collapsed;
+  const collapsed = foldedNow !== null ? foldedNow : perDuel ? sessionCollapsed : placement.collapsed;
 
   return {
     style,
     collapsed,
     toggleCollapsed: () => {
-      if (perDuel) setSessionCollapsed((value) => !value);
+      if (foldedNow !== null) setFoldedNow(!foldedNow);
+      else if (perDuel) setSessionCollapsed((value) => !value);
       else update({ ...placementRef.current, collapsed: !placementRef.current.collapsed });
     },
     resetPosition: () => update({ ...placementRef.current, x: null, y: null }),

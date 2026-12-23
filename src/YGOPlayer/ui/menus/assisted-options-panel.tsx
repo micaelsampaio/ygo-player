@@ -83,11 +83,13 @@ const NOTICE_VISIBLE_MS = 6000;
  * as a fallback either way. Renders nothing if the room didn't enable
  * assisted mode.
  */
-export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false }: {
+export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false, logOpen = false }: {
   duel: YGODuel;
   isMobileLayout?: boolean;
   /** A card's menu, a selection or a dialog is open (YGOUiController): the hint banner steps aside. */
   boardTaken?: boolean;
+  /** The duel log is open: the panel folds, so the log has its column. */
+  logOpen?: boolean;
 }) {
   const [result, setResult] = useState<AssistQueryResult>({ available: false });
   /** Counts the engine's answers: two windows in a row can look the same (two open ones). */
@@ -410,7 +412,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // The engine's check of each response (also in a window answering their summon: no chain yet).
   const coachResponses = coachKey !== null ? coachResponsesOf(result) : null;
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel));
+  const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel), { foldWhile: logOpen });
 
   // "Thinking…" on our plate (local-deciding.ts): a real engine question shown to us right now.
   const decisionOpen = localDecisionOpen({
