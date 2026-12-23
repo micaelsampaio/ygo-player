@@ -210,7 +210,8 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.ownedMaterials = [frontMaterial, backMaterial];
 
     this.visibleFrontMaterial = frontMaterial;
-    this.hiddenFrontMaterial = getCardColorMaterial(0x000000);
+    // What a viewer who may not see this hand looks at: the card back, as on the other side.
+    this.hiddenFrontMaterial = backMaterial;
 
     const mesh = this.gameObject as THREE.Mesh;
     mesh.material = buildCardFaceMaterials(frontMaterial, backMaterial);
@@ -265,6 +266,7 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     disposeCardMaterials(this.ownedMaterials);
     this.ownedMaterials = [];
     this.visibleFrontMaterial = undefined;
+    this.hiddenFrontMaterial = undefined;
     this.duel.destroy(this);
   }
 }
