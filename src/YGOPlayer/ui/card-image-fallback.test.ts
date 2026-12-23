@@ -18,7 +18,7 @@ describe("card image fallbacks (item 38)", () => {
     expect(isTokenCard(undefined)).toBe(false);
   });
 
-  it("a token: the field's token image, then a drawn tile; any other card: the card back", () => {
+  it("a token: the field's token image, then a drawn tile; a card nobody named: the card back", () => {
     const [tokenImage, tile] = cardImageFallbacks(duel, NIBIRU_TOKEN);
     expect(tokenImage).toBe("https://cdn.test/images/token.jpg");
     expect(tile).toMatch(/^data:image\/svg\+xml/);
@@ -26,7 +26,6 @@ describe("card image fallbacks (item 38)", () => {
     expect(svg).toContain("Primal Being Token");
     expect(svg).toContain("ATK 3000 / DEF 3000");
     expect(svg).toContain(">Token<");
-    expect(cardImageFallbacks(duel, { name: "Ash Blossom", type: "Effect Monster" })).toEqual(["https://cdn.test/images/card_back.png"]);
     expect(cardImageFallbacks(duel, null)).toEqual(["https://cdn.test/images/card_back.png"]);
   });
 
@@ -47,9 +46,27 @@ describe("card image fallbacks (item 38)", () => {
     expect(img.src).toBe(chain[1]);
   });
 
-  it("onCardImageError: a missing card image becomes the card back", () => {
+  it("a known card without its picture: its name, frame and stats, never the card back (DU-55)", () => {
     const img = fakeImg("https://cdn.test/images/cards/1.jpg");
-    onCardImageError(duel, { name: "Missing", type: "Spell Card" })({ currentTarget: img } as any);
-    expect(img.src).toBe("https://cdn.test/images/card_back.png");
+    const card = { id: 1, name: "Blue-Eyes White Dragon", type: "Normal Monster", frameType: "normal", atk: 3000, def: 2500 };
+    onCardImageError(duel, card)({ currentTarget: img } as any);
+    expect(img.src).toMatch(/^data:image\/svg\+xml/);
+    const svg = decodeURIComponent(img.src.split(",")[1]);
+    for (const text of ["Blue-Eyes White", "Dragon", "Normal Monster", "ATK 3000 / DEF 2500"]) expect(svg).toContain(text);
+  });
+
+  it("the frame says the kind of card: Spell, Trap, Link, Pendulum", () => {
+    const svg = (card: object) => decodeURIComponent(cardImageFallbacks(duel, { id: 5, name: "X", ...card })[0].split(",")[1]);
+    expect(svg({ type: "Spell Card", frameType: "spell" })).toContain(">Spell Card<");
+    expect(svg({ type: "Trap Card", frameType: "trap" })).not.toContain("ATK");
+    expect(svg({ type: "Link Monster", frameType: "link", atk: 2300, linkval: 3 })).toContain("ATK 2300 / LINK-3");
+    expect(svg({ type: "Pendulum Effect Monster", frameType: "effect_pendulum" })).toContain(">Pendulum Monster<");
+  });
+
+  it("a card this viewer does not know stays a card back: no card, a placeholder, a card without a name", () => {
+    const back = ["https://cdn.test/images/card_back.png"];
+    expect(cardImageFallbacks(duel, null)).toEqual(back);
+    expect(cardImageFallbacks(duel, { id: 0, name: "Unknown Card", type: "Unknown", frameType: "unknown" })).toEqual(back);
+    expect(cardImageFallbacks(duel, { id: 7, name: " " })).toEqual(back);
   });
 });

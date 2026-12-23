@@ -354,7 +354,7 @@ class CardZoneCounter {
       if (url) {
         // Card images are shared through the asset cache (the same texture the field
         // card uses), so swapping the map never needs a dispose here.
-        this.duel.assets.loadTexture(url).then(tex => {
+        this.duel.assets.loadCardTexture(last).then(tex => {
           // A newer top card may have replaced this one while it was loading.
           if (this.currentUrl !== url) return;
           this.cardMaterial.map = tex;

@@ -37,7 +37,7 @@ export function Banish({
         const isPlayerPOV = duel.perspective.isPlayerPOV(banish.player);
         return cards.map((card: Card) => {
           // A face-down banished card of the opponent's: its back, and no menu.
-          const isVisible = card.position !== "facedown" || isPlayerPOV;
+          const isVisible = !card.position?.includes("facedown") || isPlayerPOV;
           return (
             <div key={card.index}>
               <div
