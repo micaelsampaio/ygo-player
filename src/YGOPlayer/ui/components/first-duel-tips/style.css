@@ -59,7 +59,7 @@
     }
 }
 
-/* Phone layout: no side panel, so the tips sit mid-screen between the two sides' zones. */
+/* Phone layout: no side panel, so the tips sit mid-screen. */
 @media (max-width: 767px),
 (min-width: 768px) and (max-width: 1024px) and (orientation: portrait),
 (max-height: 500px) {
@@ -68,5 +68,15 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
+    }
+}
+
+/* Held upright: over the opponent's side, under the options panel (which starts at 90px). In the
+   middle they lay on the player's own monsters, and a tap to attack hit the tip. */
+@media (max-width: 767px) and (orientation: portrait),
+(min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
+    .ygo-player-core .ygo-first-duel-tips {
+        top: 168px;
+        transform: translateX(-50%);
     }
 }
