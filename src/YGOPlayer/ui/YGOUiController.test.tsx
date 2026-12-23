@@ -3,7 +3,7 @@ import type { SetStateAction } from "react";
 import { EventBus } from "../scripts/event-bus";
 import type { YGODuelUIEvents } from "../core/YGODuelUIEvents";
 import type { YGODuel } from "../core/YGODuel";
-import { bindUiControllerEvents, nextMenus } from "./YGOUiController";
+import { bindUiControllerEvents, boardTaken, nextMenus } from "./YGOUiController";
 import type { UiActionState, UiGameConfig, UiMenuState } from "./ui-types";
 
 const menu = (group: string, type: string, visible = true): UiMenuState => ({ group, type, visible });
@@ -46,6 +46,17 @@ describe("nextMenus — open, toggle, close", () => {
     expect(nextMenus(open, { kind: "close", group: "game-popup" })).toEqual([menu("game-overlay", "duel-log")]);
     expect(nextMenus(open, { kind: "close", type: "duel-log" })).toEqual([menu("game-popup", "gy")]);
     expect(nextMenus(open, { kind: "close" })).toBe(open);
+  });
+});
+
+describe("boardTaken (the hints and tips step aside)", () => {
+  it("while a card's menu, a selection, Settings or a pile is open; not for the duel log or nothing", () => {
+    expect(boardTaken({ type: "" }, [])).toBe(false);
+    expect(boardTaken({ type: "card-hand-menu" }, [])).toBe(true);
+    expect(boardTaken({ type: "card-multiple-selection-menu" }, [])).toBe(true);
+    expect(boardTaken({ type: "" }, [menu("game-overlay", "settings-menu")])).toBe(true);
+    expect(boardTaken({ type: "" }, [menu("game-overlay", "settings-menu", false)])).toBe(false);
+    expect(boardTaken({ type: "" }, [menu("game-overlay", "duel-log")])).toBe(false);
   });
 });
 

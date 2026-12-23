@@ -73,6 +73,8 @@ describe("ActionCardSelection", () => {
     expect(onPick).toHaveBeenCalledWith(b.monsters[1]);
     // Answered: the board's clicks are its own again.
     expect(b.selection.uncancellable).toBe(false);
+    expect(b.manager.isIdle()).toBe(true);
+    expect(b.dispatched[b.dispatched.length - 1].event).toBe("clear-ui-action");
   });
 
   it("a manual duel's selection still ends on a tap elsewhere", () => {

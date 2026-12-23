@@ -145,6 +145,12 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
         this.zones.forEach(zone => zone.onClickCb = null);
     }
 
+    /** Answered: the board is free before what follows (the next selection, a command). */
+    private finish() {
+        this.clear();
+        this.duel.events.dispatch("clear-ui-action");
+    }
+
     private hideAllSelectionCards() {
         for (const [, zoneData] of this.cardSelectionZones) {
             zoneData.card.visible = false;
@@ -226,14 +232,14 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
             }
         } else {
             this.selecting = false;
-            this.clear();
+            this.finish();
             this.onSelectionCompleted(zone);
             this.clickOnZone(zone.position);
         }
     }
 
     private onMultipleSelectionCompletedClick() {
-        this.clear();
+        this.finish();
         this.onMultipleSelectionCompleted(this.selectedZones);
     }
 

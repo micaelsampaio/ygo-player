@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import { isEngineRoom } from "../../../domain/chain-mode";
+import { LOCAL_DECISION_EVENT } from "../../local-deciding";
 import {
   FIRST_DUEL_TIPS,
   dismissFirstDuelTips,
@@ -26,10 +27,22 @@ function useTurnHintShowing(duel: YGODuel): boolean {
   return showing;
 }
 
+/** True while the engine asks this player something (a zone, a target, a response): ui/local-deciding.ts. */
+function useDecisionOpen(duel: YGODuel): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onDecision = (payload: { open: boolean }) => setOpen(!!payload?.open);
+    duel.events.on(LOCAL_DECISION_EVENT, onDecision);
+    return () => duel.events.off(LOCAL_DECISION_EVENT, onDecision);
+  }, [duel]);
+  return open;
+}
+
 /** Short dismissible walkthrough for this kind of duel, for first-timers only (the banner's rule,
  * readFirstTimerForTips), until the viewer closes it once; while the "Your turn" hint banner is up,
- * it waits until the banner is gone. */
-export function FirstDuelTips({ duel }: { duel: YGODuel }) {
+ * it waits until the banner is gone. It never lies over a choice: it steps aside while the engine
+ * asks something or a menu or a selection is open (`boardTaken`). */
+export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boardTaken?: boolean }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
     controlsBothSides: !!duel.ygo.options.controlOpponentCards,
@@ -41,13 +54,14 @@ export function FirstDuelTips({ duel }: { duel: YGODuel }) {
   }) && !hasDismissedFirstDuelTips(kind) && readFirstTimerForTips({ loggedIn: !!duel.config?.viewer?.loggedIn }));
   const [step, setStep] = useState(0);
   const hintShowing = useTurnHintShowing(duel);
+  const decisionOpen = useDecisionOpen(duel);
 
   const close = useCallback(() => {
     dismissFirstDuelTips(kind);
     setOpen(false);
   }, [kind]);
 
-  if (!open || hintShowing) return null;
+  if (!open || hintShowing || decisionOpen || boardTaken) return null;
 
   const tip = tips[step];
   const isLast = step === tips.length - 1;

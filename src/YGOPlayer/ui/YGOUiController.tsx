@@ -85,6 +85,14 @@ export function nextMenus(menus: UiMenuState[], change: UiMenusChange): UiMenuSt
 
 const NO_ACTION: UiActionState = { type: "", data: null };
 
+/**
+ * Whether something the player opened has the board: a card's menu, a selection, Settings, a pile.
+ * The duel's hints and tips step aside for it. The duel log is a side column, not a dialog.
+ */
+export function boardTaken(action: Pick<UiActionState, "type">, menus: ReadonlyArray<Pick<UiMenuState, "type" | "visible">>): boolean {
+    return !!action.type || menus.some((m) => m.visible !== false && m.type !== "duel-log");
+}
+
 export interface UiControllerState {
     setAction: Dispatch<SetStateAction<UiActionState>>;
     setMenus: Dispatch<SetStateAction<UiMenuState[]>>;
@@ -187,6 +195,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
     const Action = componentFor(ACTIONS, action.type);
 
     if (!duel) return null;
+    const taken = boardTaken(action, menus);
 
     return <DuelPerspectiveContext.Provider value={duel.perspective}>
         <DuelLogMenu duel={duel} menus={menus} />
@@ -213,10 +222,10 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         {/* <RotateYourPhoneModal isPortrait={isPortrait} isMobile={isMobile} /> */}
         <RenderUiRefresh duel={duel}>{() => <LeftMenuPanel duel={duel} isMobileLayout={isMobileLayout} showMenus={showFloatingMenus} />}</RenderUiRefresh>
         <ChainLinkBadges duel={duel} />
-        <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>
+        <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} boardTaken={taken} />}</RenderUiRefresh>
         <RenderUiRefresh duel={duel}>{() => <CoachPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>
         <HandDragOverlay duel={duel} />
-        <FirstDuelTips duel={duel} />
+        <FirstDuelTips duel={duel} boardTaken={taken} />
         <PuzzleHUD duel={duel} />
 
         <RenderUiRefresh duel={duel}>{() => <>

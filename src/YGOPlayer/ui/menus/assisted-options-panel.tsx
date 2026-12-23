@@ -76,7 +76,12 @@ const NOTICE_VISIBLE_MS = 6000;
  * as a fallback either way. Renders nothing if the room didn't enable
  * assisted mode.
  */
-export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: YGODuel; isMobileLayout?: boolean }) {
+export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false }: {
+  duel: YGODuel;
+  isMobileLayout?: boolean;
+  /** A card's menu, a selection or a dialog is open (YGOUiController): the hint banner steps aside. */
+  boardTaken?: boolean;
+}) {
   const [result, setResult] = useState<AssistQueryResult>({ available: false });
   /** Counts the engine's answers: two windows in a row can look the same (two open ones). */
   const [resultSeq, setResultSeq] = useState(0);
@@ -633,7 +638,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false }: { duel: Y
         } : undefined}
       />
     )}
-    {turnHint.shown && (
+    {/* Never over a card's menu or a dialog: it steps aside while one is open. */}
+    {turnHint.shown && !boardTaken && (
       <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={turnHint.dismiss} underDialog={promptAsDialog && chainWindow.dialog} />
     )}
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
