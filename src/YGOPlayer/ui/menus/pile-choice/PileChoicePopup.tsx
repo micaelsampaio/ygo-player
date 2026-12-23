@@ -7,6 +7,7 @@ import { createDoubleTapDetector, type DoubleTapDetector } from "../../../domain
 import { pileChoiceClick, pileTabs } from "./pile-choice";
 import { pickTag, type CoachPick } from "../../../domain/coach";
 import "./style.css";
+import { useDialogFocus } from "../../components/use-dialog-focus";
 import { onCardImageError } from "../../card-image-fallback";
 
 /**
@@ -50,6 +51,8 @@ export function PileChoicePopup({ duel, prompt, container, selected, busy, pendi
   const valid = !isUnselect && isSelectionValid(prompt, selected);
   const max = prompt.max ?? 1;
   const tapsRef = useRef<DoubleTapDetector | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef);
   tapsRef.current ??= createDoubleTapDetector();
 
   useEffect(() => {
@@ -76,7 +79,7 @@ export function PileChoicePopup({ duel, prompt, container, selected, busy, pendi
 
   return createPortal(
     <div className="game-popup ygo-pile-choice" role="presentation" onMouseMove={stopPropagationCallback} onClick={stopPropagationCallback}>
-      <div className="game-popup-dialog ygo-menu-view-main-deck ygo-pile-choice-dialog" role="dialog" aria-modal="true" aria-label={promptTitle(prompt, nameOf)}>
+      <div ref={dialogRef} tabIndex={-1} className="game-popup-dialog ygo-menu-view-main-deck ygo-pile-choice-dialog" role="dialog" aria-modal="true" aria-label={promptTitle(prompt, nameOf)}>
         <div className="game-popup-header">
           <div className="game-popup-header-title">{promptTitle(prompt, nameOf)}</div>
           <div>

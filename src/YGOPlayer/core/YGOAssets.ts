@@ -4,7 +4,7 @@ import { PoolObjects } from "./PoolObjects";
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
 import type { Card } from "ygo-core";
 import { fullCardImageUrl, smallCardImageUrl } from "./card-images";
-import { boardTileUrl, isKnownCard, type CardLike } from "../ui/card-image-fallback";
+import { boardTileUrl, isKnownCard, type CardLike } from "../domain/card-tile";
 
 /** What the board needs of a card to draw it: its picture, and its data for the tile when that fails. */
 type DrawnCard = Pick<Card, "images"> & CardLike;

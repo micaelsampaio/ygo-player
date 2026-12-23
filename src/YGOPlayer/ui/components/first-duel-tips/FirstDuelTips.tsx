@@ -13,6 +13,7 @@ import {
   shouldOfferFirstDuelTips,
   tipBody,
 } from "./first-duel-tips-storage";
+import { nextPuzzleView, readPuzzleView } from "../../puzzle/puzzle-state";
 import { isTouchPrimary } from "../../../scripts/touch";
 import "./style.css";
 
@@ -41,10 +42,21 @@ function useDecisionOpen(duel: YGODuel): boolean {
   return open;
 }
 
+/** True once a challenge is Solved or Failed: its result has the board, there is no move left to learn. */
+function usePuzzleDecided(duel: YGODuel): boolean {
+  const [view, setView] = useState(() => readPuzzleView((duel.ygo?.options as { puzzle?: unknown } | undefined)?.puzzle));
+  useEffect(() => {
+    const onState = (data: unknown) => setView((current) => nextPuzzleView(current, data));
+    duel.events.on("puzzle-state", onState);
+    return () => duel.events.off("puzzle-state", onState);
+  }, [duel]);
+  return !!view && view.status !== "playing";
+}
+
 /** Short dismissible walkthrough for this kind of duel, for first-timers only (the banner's rule,
  * readFirstTimerForTips), until the viewer closes it once; while the "Your turn" hint banner is up,
  * it waits until the banner is gone. It never lies over a choice: it steps aside while the engine
- * asks something or a menu or a selection is open (`boardTaken`). */
+ * asks something or a menu or a selection is open (`boardTaken`), and for a challenge's result. */
 export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boardTaken?: boolean }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
@@ -58,13 +70,14 @@ export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boa
   const [step, setStep] = useState(0);
   const hintShowing = useTurnHintShowing(duel);
   const decisionOpen = useDecisionOpen(duel);
+  const puzzleDecided = usePuzzleDecided(duel);
 
   const close = useCallback(() => {
     dismissFirstDuelTips(kind);
     setOpen(false);
   }, [kind]);
 
-  if (!open || hintShowing || decisionOpen || boardTaken) return null;
+  if (!open || hintShowing || decisionOpen || boardTaken || puzzleDecided) return null;
 
   const tip = tips[step];
   const isLast = step === tips.length - 1;
