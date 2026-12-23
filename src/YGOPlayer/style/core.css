@@ -1397,6 +1397,29 @@
     font-size: 12px;
 }
 
+/* The menu's first row: which card this is, and its text. */
+.ygo-player-core .ygo-card-menu .ygo-card-item.ygo-card-item-read {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ygo-player-core .ygo-card-menu .ygo-card-item-read-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.ygo-player-core .ygo-card-menu .ygo-card-item-read-action {
+    flex: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .ygo-player-core .ygo-card-menu .ygo-card-menu-empty {
     grid-column: 1 / -1;
     font-size: 12px;

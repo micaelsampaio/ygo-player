@@ -5,11 +5,13 @@ import { stopPropagationCallback } from "../../scripts/utils";
 import { isMasterDuelStyle } from "../assist-card-actions";
 import { AssistCardActions } from "./AssistCardActions";
 import { useDuelPerspective } from "../duel-perspective";
+import { mayReadCard, openCardDetail } from "../../domain/readable-card";
 import { useMenuBoxRef, type MenuBoxRef } from "./use-anchored-menu";
 
 /**
  * `assist` (a card menu for the local player's own card): in Master Duel style duels the
  * engine's legal moves for the card come first and the free-play moves fold behind a toggle.
+ * Above them, the card's name and "Read": its text, when this viewer may see the card.
  */
 export interface CardMenuProps {
     /** Gets the menu box, for the caller's positioning (useRef<HTMLDivElement>() or useRef(null)). */
@@ -41,6 +43,12 @@ export function CardMenu({ menuRef, children, indicator, playerIndex, cols, x, y
         onMouseUp={stopPropagationCallback}
     >
         <div className="ygo-card-menu-items" role="presentation" onClick={stopPropagationCallback}>
+            {assist && mayReadCard(assist.duel, assist.card, assist.zone) && (
+                <button type="button" className="ygo-card-item ygo-card-item-read" onClick={() => openCardDetail(assist.duel, assist.card)}>
+                    <span className="ygo-card-item-read-name">{assist.card.name}</span>
+                    <span className="ygo-card-item-read-action">Read</span>
+                </button>
+            )}
             {engineMoves ? <>
                 <AssistCardActions duel={assist.duel} card={assist.card} zone={assist.zone} />
                 <button

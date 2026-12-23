@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mayReadCard } from "../domain/readable-card";
 import type { YGODuel } from "../core/YGODuel";
 import { YGOEntity } from "../core/YGOEntity";
 import type { YGOUiElement } from "../types";
@@ -170,10 +171,15 @@ export class CardZone extends YGOEntity implements YGOUiElement {
     }
   }
 
+  readableCard(): Card | null {
+    const card = this.getCardReference();
+    return this.canViewCard() && mayReadCard(this.duel, card, this.zone) ? card : null;
+  }
+
   onMouseDown?(event: MouseEvent): void {
     if (this.onClickCb || !this.getCardReference()) return;
     this.startMouseClickTime = Date.now();
-    this.duel.events.dispatch("on-card-mouse-down", { card: this.getCardReference(), event });
+    this.duel.events.dispatch("on-card-mouse-down", { card: this.readableCard(), event });
   }
 
   onMouseUp?(event: MouseEvent): void {

@@ -3,6 +3,7 @@ import type { YGODuel } from "../../../core/YGODuel";
 import type { YGOCardPointerEvent } from "../../../core/YGODuelUIEvents";
 import { Card } from "ygo-core";
 import { clamp } from "three/src/math/MathUtils";
+import { canOpenCardDetail } from "../../../domain/readable-card";
 import "./style.css";
 
 export function CardLongPressEffect({ duel }: { duel: YGODuel }) {
@@ -61,7 +62,9 @@ export function CardLongPressEffect({ duel }: { duel: YGODuel }) {
     }
 
     useEffect(() => {
-        duel.events.on("on-card-mouse-down", ({ event, card }: YGOCardPointerEvent) => {
+        const onDown = ({ event, card }: YGOCardPointerEvent) => {
+            // A hidden card (or none): nothing to read, so no ring either.
+            if (!canOpenCardDetail(card)) return;
             if (event.type === "mousedown") {
                 if (event.button > 1 || event.button < 0) return;
             }
@@ -74,15 +77,20 @@ export function CardLongPressEffect({ duel }: { duel: YGODuel }) {
             const y = event.clientY - rect.top;
 
             setMousePosition({ left: `${x}px`, top: `${y}px` });
-        })
+        };
 
-        duel.events.on("on-card-mouse-up", () => {
+        const onUp = () => {
             clearTimeout(timer.current);
             setIsActive(false);
             selectedCard.current = null;
-        })
+        };
+
+        duel.events.on("on-card-mouse-down", onDown);
+        duel.events.on("on-card-mouse-up", onUp);
 
         return () => {
+            duel.events.off("on-card-mouse-down", onDown);
+            duel.events.off("on-card-mouse-up", onUp);
             clearTimeout(timer.current);
         }
     }, [duel]);

@@ -39,6 +39,8 @@ export interface YGOUiElement {
    * menu key / Shift+F10 while it is under the pointer. Its left click opens the pile instead.
    */
   onMouseContextMenu?(event: MouseEvent): void;
+  /** The card on it that this viewer may read (touch hold, R), or null: nothing there, or a hidden one. */
+  readableCard?(): Card | null;
   onMouseDown?(event: MouseEvent): void;
   onMouseUp?(event: MouseEvent): void;
   onMouseEnter?(event: MouseEvent): void;

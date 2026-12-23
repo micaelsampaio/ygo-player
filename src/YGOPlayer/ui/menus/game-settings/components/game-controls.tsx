@@ -9,6 +9,7 @@ const shortcuts = [
   { keys: ["Arrow Right"], action: "Redo (next duel event)" },
   { keys: ["Space"], action: "Play / Pause · Assisted Mode: Continue / Don't respond, Yes to a yes/no question, or the only option" },
   { keys: ["Esc"], action: "Cancel what you're doing · with nothing open, Settings" },
+  { keys: ["R"], action: "Read the card under the pointer" },
   { keys: ["D"], action: "Toggle duel log" },
   { keys: ["C"], action: "Toggle replay controls" },
   { keys: ["Shift", "P"], action: "Keyboard shortcuts" },

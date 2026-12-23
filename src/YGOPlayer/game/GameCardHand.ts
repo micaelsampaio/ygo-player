@@ -14,6 +14,7 @@ import {
   getCardColorMaterial,
   getCardGeometry,
 } from "./materials/card-mesh-resources";
+import { mayReadCard } from "../domain/readable-card";
 import { HAND_RAISED_ORDER, HAND_RAISED_Z, handStackOrder } from "./hand-stack";
 
 export class GameCardHand extends YGOEntity implements YGOUiElement {
@@ -176,10 +177,14 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.gameObject.position.copy(this.position);
   }
 
+  readableCard(): Card | null {
+    return this.isVisible && mayReadCard(this.duel, this.card, this.handZone()) ? this.card : null;
+  }
+
   onMouseDown?(event: MouseEvent): void {
     if (!this.isVisible) return;
     this.startMouseClickTime = Date.now();
-    this.duel.events.dispatch("on-card-mouse-down", { card: this.card, event });
+    this.duel.events.dispatch("on-card-mouse-down", { card: this.readableCard(), event });
   }
 
   onMouseUp?(event: MouseEvent): void {
