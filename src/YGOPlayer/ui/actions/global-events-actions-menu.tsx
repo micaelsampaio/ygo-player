@@ -6,6 +6,7 @@ import { CardMenu } from "../components/CardMenu";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ActionUiMenu } from "../../actions/ActionUiMenu";
 import { YGOGameUtils } from "ygo-core";
+import { playsBothSides } from "../../domain/plays-both-sides";
 
 export function GlobalEventsActionsMenu({
   duel,
@@ -19,7 +20,7 @@ export function GlobalEventsActionsMenu({
   const field = duel.ygo.state.fields[player];
   const [pendingConfirm, setPendingConfirm] = useState<"destroy-all" | "admit-defeat" | "random-hand" | "random-handrip" | null>(null);
   // Alone you test hands; against someone these cost you your hand (or a card), so they ask first.
-  const solo = !!duel.ygo.options.controlOpponentCards;
+  const solo = playsBothSides(duel);
   const cancelConfirm = useCallback(() => setPendingConfirm(null), []);
 
   const destroyAllCards = useCallback(() => {

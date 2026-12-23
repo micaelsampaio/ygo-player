@@ -12,12 +12,14 @@ let root: Root;
 beforeEach(() => { dom = installMiniDom(); });
 afterEach(() => { act(() => root?.unmount()); dom.restore(); });
 
-function mount(options: Record<string, unknown>) {
+function mount({ solo }: { solo: boolean }) {
   const gameActions = { swapPlayerHand: vi.fn(), sendToGy: vi.fn() };
   const field = { hand: [{ id: 1 }], monsterZone: [null] };
   const duel = {
     serverActions: { getActivePlayer: () => 0 },
-    ygo: { options, getField: () => field, state: { fields: [field] } },
+    fields: [{ settings: { controlCards: true } }, { settings: { controlCards: solo } }],
+    // The server says so for every room.
+    ygo: { options: { controlOpponentCards: true }, getField: () => field, state: { fields: [field] } },
     gameActions,
   };
   root = createRoot(dom.container as never);
@@ -34,7 +36,7 @@ function mount(options: Record<string, unknown>) {
 
 describe("GlobalEventsActionsMenu: a new hand or a random discard", () => {
   it("against someone asks first, and Cancel does nothing", () => {
-    const { gameActions, press } = mount({});
+    const { gameActions, press } = mount({ solo: false });
     press("New Random Hand");
     expect(gameActions.swapPlayerHand).not.toHaveBeenCalled();
     press("New hand");
@@ -49,7 +51,7 @@ describe("GlobalEventsActionsMenu: a new hand or a random discard", () => {
   });
 
   it("in solo play (both hands are yours) it happens at once", () => {
-    const { gameActions, press } = mount({ controlOpponentCards: true });
+    const { gameActions, press } = mount({ solo: true });
     press("New Random Hand");
     press("Random Handrip");
     expect(gameActions.swapPlayerHand).toHaveBeenCalledTimes(1);

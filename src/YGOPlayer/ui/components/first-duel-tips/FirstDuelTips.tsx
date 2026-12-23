@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import { isEngineRoom } from "../../../domain/chain-mode";
+import { playsBothSides } from "../../../domain/plays-both-sides";
 import { LOCAL_DECISION_EVENT } from "../../local-deciding";
 import {
   FIRST_DUEL_TIPS,
@@ -47,7 +48,7 @@ function useDecisionOpen(duel: YGODuel): boolean {
 export function FirstDuelTips({ duel, boardTaken = false }: { duel: YGODuel; boardTaken?: boolean }) {
   const [kind] = useState(() => duelTipsKind({
     engineRoom: isEngineRoom(duel.ygo.options),
-    controlsBothSides: !!duel.ygo.options.controlOpponentCards,
+    controlsBothSides: playsBothSides(duel),
   }));
   const tips = FIRST_DUEL_TIPS[kind];
   const [open, setOpen] = useState(() => shouldOfferFirstDuelTips({
