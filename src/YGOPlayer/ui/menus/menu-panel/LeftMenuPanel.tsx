@@ -78,7 +78,7 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
     </div>}
 
 
-    <div className={`ygo-left-menu-panel ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`}>
+    <div className={`ygo-left-menu-panel ${isMobileLayout && openMenu === LEFT_MENUS.SELECTED_CARD ? "ygo-left-menu-aside-open" : ""} ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`}>
       <button
         className="ygo-left-menu-collapse"
         onClick={toggleCollapsed}
