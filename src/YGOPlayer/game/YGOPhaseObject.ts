@@ -3,9 +3,10 @@ import type { YGODuel } from "../core/YGODuel";
 import { YGOEntity } from '../core/YGOEntity';
 import type { YGOMouseEvents } from '../core/components/YGOMouseEvents';
 import type { YGOUiElement } from '../types';
-import { YGOClientType, YGODuelPhase } from 'ygo-core';
+import type { YGODuelPhase } from 'ygo-core';
 import { ActionUiMenu } from '../actions/ActionUiMenu';
 import { phaseLabel, phaseObjectTooltip, turnOwnerLabel } from '../domain/turn-status';
+import { isSeatedPlayer } from '../ui/use-duel-turn-state';
 
 export class YGOPhaseObject extends YGOEntity implements YGOUiElement {
   public isUiElement: boolean = true;
@@ -16,6 +17,8 @@ export class YGOPhaseObject extends YGOEntity implements YGOUiElement {
   public action: ActionUiMenu;
   private tooltip = "";
   private hovered = false;
+  /** What is drawn now, so a refresh with nothing new draws nothing. */
+  private drawn = "";
 
   constructor(private duel: YGODuel) {
     super();
@@ -62,18 +65,24 @@ export class YGOPhaseObject extends YGOEntity implements YGOUiElement {
 
     this.gameObject.scale.set(1, 1, 1);
 
-    this.updateTexture(1, 0, YGODuelPhase.Draw);
+    this.refresh();
 
     this.action = new ActionUiMenu(duel, { eventType: "duel-phase-menu", eventData: { duel: this.duel, transform: this.gameObject } });
 
-    this.duel.ygo.events.on("set-duel-turn", ({ turn, turnPlayer }) => {
-      this.updateTexture(turn, turnPlayer, YGODuelPhase.Draw);
-    })
+    this.duel.ygo.events.on("set-duel-turn", () => this.refresh());
+    this.duel.ygo.events.on("set-duel-phase", () => this.refresh());
+    // A board rebuilt after a reload, a jump on the timeline, a switched side: no turn event then.
+    this.duel.events.on("render-ui", () => this.refresh());
+  }
 
-    this.duel.ygo.events.on("set-duel-phase", ({ phase, turnPlayer }) => {
-      const turn = this.duel.ygo.state.turn;
-      this.updateTexture(turn, turnPlayer, phase);
-    })
+  /** Draws the duel's own turn and phase (the state the plates and the banner read), never a guess. */
+  private refresh() {
+    const { turn, turnPlayer, phase } = this.duel.ygo.state;
+    const { playerIndex, playerPOV } = this.duel.perspective;
+    const key = [turn, turnPlayer, phase, playerIndex, playerPOV, this.duel.client?.type].join("|");
+    if (key === this.drawn) return;
+    this.drawn = key;
+    this.updateTexture(turn, turnPlayer, phase);
   }
 
   onMouseClick(): void {
@@ -124,7 +133,7 @@ export class YGOPhaseObject extends YGOEntity implements YGOUiElement {
 
     // Whose turn, in words — the blue/red gradient alone isn't enough for
     // colour-blind or first-time players. Spectators get the player's name.
-    const isPlayerClient = this.duel.client?.type === YGOClientType.PLAYER;
+    const isPlayerClient = isSeatedPlayer(this.duel);
     const owner = isPlayerClient
       ? turnOwnerLabel({ isPlayerClient, isLocalTurn: this.duel.perspective.isPlayer(turnPlayer) })
       : this.duel.ygo.getField(turnPlayer)?.player?.name ?? "";

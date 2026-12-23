@@ -10,6 +10,7 @@ export class YGOTurnPlayer extends YGOEntity implements YGOUiElement {
     private fieldTurnHover: THREE.Mesh;
     private fieldTurnHoverMaterial: THREE.MeshBasicMaterial;
     private turnMaterial: THREE.MeshBasicMaterial;
+    private shown: { turnPriority: number; pov: number } | undefined;
 
     constructor(private duel: YGODuel) {
         super();
@@ -54,12 +55,19 @@ export class YGOTurnPlayer extends YGOEntity implements YGOUiElement {
         this.duel.core.scene.add(this.gameObject);
 
         this.gameObject.scale.set(0.7, 0.7, 0.7);
-        this.duel.ygo.events.on("set-duel-turn-priority", ({ turnPriority }) => {
-            this.setActivePlayer(turnPriority)
-        });
-        this.duel.ygo.events.on("set-duel-turn", ({ turnPriority }) => {
-            this.setActivePlayer(turnPriority)
-        });
+        this.refresh();
+        this.duel.ygo.events.on("set-duel-turn-priority", () => this.refresh());
+        // A board rebuilt after a reload or a jump on the timeline: no priority event then.
+        this.duel.events.on("render-ui", () => this.refresh());
+    }
+
+    /** Shows who has priority in the duel's own state. */
+    private refresh(): void {
+        const { turnPriority } = this.duel.ygo.state;
+        const pov = this.duel.perspective.playerPOV;
+        if (turnPriority === this.shown?.turnPriority && pov === this.shown?.pov) return;
+        this.shown = { turnPriority, pov };
+        this.setActivePlayer(turnPriority);
     }
 
     setActivePlayer(turnPriority: number): void {
