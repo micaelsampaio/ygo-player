@@ -17,7 +17,7 @@ export const PROMPT_KEYWORDS: readonly string[] = [
   "Start Step", "Battle Step", "Damage Step", "Damage Calculation", "End Step",
   "End of Main Phase", "Start of Battle Phase", "End of Battle Phase",
   "Normal Summon", "Tribute Summon", "Special Summon", "Fusion Summon", "Synchro Summon", "Xyz Summon",
-  "Link Summon", "Flip Summon", "Tribute",
+  "Link Summon", "Flip Summon", "Pendulum Summon", "Pendulum Zone", "Tribute",
 ];
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -118,7 +118,9 @@ export function groupByLocation<T>(
  * the chain ('The effect of "X" is activated. Chain another card or
  * effect?'), else the section title ("End of Main Phase: activate a card?").
  */
-export function chainQuestion({ title, chainLength, respondingTo }: { title: string; chainLength?: number; respondingTo?: string }): string {
+export function chainQuestion({ title, chainLength, respondingTo, scale }: { title: string; chainLength?: number; respondingTo?: string; scale?: boolean }): string {
+  // A scale is only placed: its effect isn't the thing to answer.
+  if (chainLength && respondingTo && scale) return `"${respondingTo}" is placed in the Pendulum Zone. Chain a card or effect?`;
   if (chainLength && respondingTo) return `The effect of "${respondingTo}" is activated. Chain another card or effect?`;
   return title;
 }

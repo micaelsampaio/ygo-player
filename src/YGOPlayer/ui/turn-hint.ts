@@ -48,6 +48,9 @@ export interface TurnHintInput {
 export const DONT_RESPOND = "Don't respond";
 export const END_TURN = "End Turn";
 
+/** What a response window lets you do, for a player still shown the hints: said in the question itself. */
+export const CHAIN_HINT = `You can answer with a card, or tap ${DONT_RESPOND} to let it continue.`;
+
 /** The banner's copy for this moment, or null where it has nothing to say. */
 export function turnHintFor(i: TurnHintInput): TurnHint | null {
   if (i.hasPrompt) return null;
@@ -55,7 +58,7 @@ export function turnHintFor(i: TurnHintInput): TurnHint | null {
     if (i.pending !== "chain" || !i.canPass) return null;
     const who = i.botDuel ? "The bot" : "Your opponent";
     const lead = i.playedName ? `${who} played ${i.playedName}.` : `${who} is waiting on you.`;
-    return { kind: "chain", text: `${lead} You can answer with a card, or tap ${DONT_RESPOND} to let it continue.`, actionLabel: DONT_RESPOND, action: "pass" };
+    return { kind: "chain", text: `${lead} ${CHAIN_HINT}`, actionLabel: DONT_RESPOND, action: "pass" };
   }
   const drawOrStandby = i.phase === YGODuelPhase.Draw || i.phase === YGODuelPhase.Standby;
   // Your Draw / Standby Phase with a card you could activate: the engine holds an open window
