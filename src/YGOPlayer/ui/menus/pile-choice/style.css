@@ -115,3 +115,6 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
+
+/* The window itself holds the focus when it opens: no ring around the whole of it. */
+.ygo-player-core .game-popup-dialog:focus { outline: none; }

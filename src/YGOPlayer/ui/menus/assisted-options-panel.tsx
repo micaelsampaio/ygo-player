@@ -33,7 +33,9 @@ import { canPreview, coachHintsOf, coachPickOf, isShareTag, SHARE_SOURCE, coachR
 import { useCoach } from "./coach-panel";
 import { idleNudgeText, useIdleFor } from "../idle-nudge";
 import { failsAtTurnEnd } from "../puzzle/puzzle-state";
-import { autoAdvanceRow, publicChainTopName, turnHintFor } from "../turn-hint";
+import { autoAdvanceRow, CHAIN_HINT, publicChainTopName, turnHintFor } from "../turn-hint";
+import { activatedEffectText } from "../../domain/activated-effect";
+import { isScaleDesc } from "../../domain/pendulum";
 import { readNewToBotDuels, useTurnHint } from "./use-turn-hint";
 import { TurnHintBanner } from "./turn-hint-banner";
 import { endTurn } from "../../domain/phase-navigation";
@@ -82,11 +84,13 @@ const NOTICE_VISIBLE_MS = 6000;
  * as a fallback either way. Renders nothing if the room didn't enable
  * assisted mode.
  */
-export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false }: {
+export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken = false, logOpen = false }: {
   duel: YGODuel;
   isMobileLayout?: boolean;
   /** A card's menu, a selection or a dialog is open (YGOUiController): the hint banner steps aside. */
   boardTaken?: boolean;
+  /** The duel log is open: the panel folds, so the log has its column. */
+  logOpen?: boolean;
 }) {
   const [result, setResult] = useState<AssistQueryResult>({ available: false });
   /** Counts the engine's answers: two windows in a row can look the same (two open ones). */
@@ -409,7 +413,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // The engine's check of each response (also in a window answering their summon: no chain yet).
   const coachResponses = coachKey !== null ? coachResponsesOf(result) : null;
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel));
+  const placement = usePanelPlacement(panelRef, isMobileLayout, isMasterDuelStyle(duel), { foldWhile: logOpen });
 
   // "Thinking…" on our plate (local-deciding.ts): a real engine question shown to us right now.
   const decisionOpen = localDecisionOpen({
@@ -633,6 +637,12 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const chainDialogSubtitle = chainDialog
     ? [chainableText(chainDialog.rows), chainableText(chainDialog.rows) ? yourChainLinkText(chainLength) : null].filter(Boolean).join(" · ")
     : "";
+  // One question, one box (DU-06): while a dialog asks it, the panel and the hint banner are not
+  // shown as well. The panel comes back for what only it says (a notice, an error, a move in flight).
+  const questionInDialog = !!chainDialog || (!!prompt && promptAsDialog && prompt !== answeredPrompt);
+  const panelHidden = questionInDialog && !notice && !feedback.error && !feedback.working;
+  // The effect on top of the chain, to read in the dialog. It is on the chain, so it is public.
+  const answering = chainDialog && respondingTo && chainRespond ? answeringCard(duel, chainRespond.chain, respondingTo) : null;
 
   return (
     <>
@@ -640,12 +650,13 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       <ChainPromptDialog
         duel={duel}
         title={chainDialog.title}
-        subtitle={chainDialogSubtitle}
+        // A player still shown the hints reads what to do, not the link numbers.
+        subtitle={turnHint.shown?.kind === "chain" ? CHAIN_HINT : chainDialogSubtitle}
         rows={chainDialog.rows}
         chainLength={chainLength}
         respondingTo={respondingTo}
+        answering={answering}
         openWindow={chainWindow.open}
-        withTurnHint={!!turnHint.shown}
         autoPassSeconds={newToBotDuels ? AUTO_PASS_SECONDS : undefined}
         decisionId={resultSeq}
         countdownMemory={countdownMemoryRef}
@@ -664,9 +675,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         } : undefined}
       />
     )}
-    {/* Never over a card's menu or a dialog: it steps aside while one is open. */}
-    {turnHint.shown && !boardTaken && (
-      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={() => { turnHint.dismiss(); setNotice(HINTS_OFF_TEXT); }} underDialog={promptAsDialog && chainWindow.dialog} />
+    {/* Never over a card's menu or a dialog: it steps aside while one is open. A response window has
+        its own box with its own button (the dialog, or the open panel): no second one here. */}
+    {turnHint.shown && turnHint.shown.kind !== "chain" && !boardTaken && (
+      <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={() => { turnHint.dismiss(); setNotice(HINTS_OFF_TEXT); }} />
     )}
     {prompt && promptAsDialog && prompt !== answeredPrompt && (
       // A zone choice is answered on the board (the zones glow): one slim line at the top with
@@ -685,10 +697,15 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         />
       </MdPromptDialog>
     )}
+    {/* Always there, so a screen reader reads each question as it comes up, wherever the focus is. */}
+    <div role="status" className="ygo-visually-hidden">{prompt !== answeredPrompt ? question : null}</div>
+    {panelHidden && waitingText && <div role="status" aria-live="assertive" className="ygo-visually-hidden">{waitingText}</div>}
     <div
       ref={panelRef}
       className="ygo-card-menu ygo-assisted-options-panel"
+      hidden={panelHidden}
       style={{
+        ...(panelHidden ? { display: "none" } : {}),
         ...placement.style,
         width: isMobileLayout && collapsed ? "auto" : 230,
         maxWidth: "calc(100% - 24px)",
@@ -757,7 +774,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           {nudgeText}
         </div>
       )}
-      {waitingText && (
+      {waitingText && !questionInDialog && (
         <div
           role="status"
           aria-live="assertive"
@@ -810,14 +827,6 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           coachPick={coachPromptPick}
         />
       )}
-      {/* Always there, so a screen reader reads each question as it comes up, wherever the focus is. */}
-      <div role="status" className="ygo-visually-hidden">{prompt !== answeredPrompt ? question : null}</div>
-      {prompt && promptAsDialog && (
-        <div style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>{placeTitle ? `${placeTitle}.` : "Answer the question on the board."}</div>
-      )}
-      {chainDialog && (
-        <div role="status" style={{ fontSize: 12, opacity: 0.8, lineHeight: 1.35 }}>Answer the question on the board.</div>
-      )}
       {!collapsed && !chainDialog && coachKey !== null && (canPreview(result) || suggestHere) && sections.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {suggestHere && <CoachSuggestButton duel={duel} coach={coach} turn={turnState.turn} />}
@@ -856,6 +865,18 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     </div>
     </>
   );
+}
+
+/** The card on top of the chain with the text of the effect it activated (the log says which), to read before answering it. */
+function answeringCard(duel: YGODuel, chain: ReadonlyArray<{ code: number; desc?: string }> | undefined, name: string) {
+  const top = chain?.[chain.length - 1];
+  const card = top?.code ? duel.ygo?.state?.getCardData(top.code) : undefined;
+  if (!top || !card) return null;
+  const logs = (duel.ygo?.duelLog?.logs ?? []) as ReadonlyArray<{ type?: string; id?: number; zone?: string; originZone?: string }>;
+  const activation = [...logs].reverse().find((l) => l.type === "Activate" && l.id === top.code);
+  const scale = isScaleDesc(top.desc);
+  const text = activatedEffectText(card, { zone: activation?.zone, originZone: activation?.originZone, effect: scale ? undefined : { desc: top.desc } });
+  return text ? { name, text, scale } : null;
 }
 
 /** The coach's tags under an option ("players chose this 62%", "them −1850 LP", "opens Garunix"). */

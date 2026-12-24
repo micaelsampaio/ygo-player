@@ -1,6 +1,7 @@
 // if origin && zoen
 // new Move card
 // on complete -> start
+import { placesScale } from "../../domain/pendulum";
 import * as THREE from "three";
 import type { DuelEventHandlerProps } from "../types";
 import { YGODuelEvents, YGOGameUtils } from "ygo-core";
@@ -133,6 +134,7 @@ export class ActivateCardHandler extends YGOCommandHandler {
       frameType: cardReference?.frameType,
       player: event.player,
       chainLink: event.chainLink,
+      ...(placesScale(event, cardReference) && (event.chainLink ?? 1) === 1 ? { scale: true } : {}),
       // Only the effect it used (by where it was activated), not the whole card (item 54).
       desc: activatedEffectText(cardReference, event),
       // A click on the banner opens the card's detail, that effect underlined (item 59).

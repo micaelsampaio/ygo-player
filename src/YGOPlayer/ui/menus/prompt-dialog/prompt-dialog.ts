@@ -4,6 +4,7 @@
  * cards grouped by where they are (Field, Hand, GY…), and the chain window's
  * question. No React / three imports, so it stays unit-testable on its own.
  */
+import { PENDULUM_SUMMON } from "../../../domain/pendulum";
 import { LOC_DECK, LOC_EXTRA, LOC_GRAVE, LOC_HAND, LOC_MZONE, LOC_REMOVED, LOC_SZONE } from "../../assist-prompt";
 
 export interface TextSegment {
@@ -17,7 +18,7 @@ export const PROMPT_KEYWORDS: readonly string[] = [
   "Start Step", "Battle Step", "Damage Step", "Damage Calculation", "End Step",
   "End of Main Phase", "Start of Battle Phase", "End of Battle Phase",
   "Normal Summon", "Tribute Summon", "Special Summon", "Fusion Summon", "Synchro Summon", "Xyz Summon",
-  "Link Summon", "Flip Summon", "Tribute",
+  "Link Summon", "Flip Summon", "Pendulum Summon", "Pendulum Zone", "Tribute",
 ];
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -118,7 +119,9 @@ export function groupByLocation<T>(
  * the chain ('The effect of "X" is activated. Chain another card or
  * effect?'), else the section title ("End of Main Phase: activate a card?").
  */
-export function chainQuestion({ title, chainLength, respondingTo }: { title: string; chainLength?: number; respondingTo?: string }): string {
+export function chainQuestion({ title, chainLength, respondingTo, scale }: { title: string; chainLength?: number; respondingTo?: string; scale?: boolean }): string {
+  // A scale is only placed: its effect isn't the thing to answer.
+  if (chainLength && respondingTo && scale) return `"${respondingTo}" is placed in the Pendulum Zone. Chain a card or effect?`;
   if (chainLength && respondingTo) return `The effect of "${respondingTo}" is activated. Chain another card or effect?`;
   return title;
 }
@@ -138,7 +141,7 @@ const QUIET_LOGS = new Set(["Change Card Position", "Note", "Chat"]);
  * change has its own question, "End of Main Phase: activate a card?").
  */
 export function openWindowContext(
-  logs: ReadonlyArray<{ type?: string; id?: number; chainLink?: number }>,
+  logs: ReadonlyArray<{ type?: string; id?: number; chainLink?: number; reason?: string }>,
   nameOf: (id: number) => string | undefined,
 ): { text: string; name: string } | null {
   let i = logs.length - 1;
@@ -156,7 +159,7 @@ export function openWindowContext(
     }
     return null;
   }
-  const summoned = last.type ? SUMMONED[last.type] : undefined;
+  const summoned = last.reason === PENDULUM_SUMMON ? "was Pendulum Summoned" : last.type ? SUMMONED[last.type] : undefined;
   if (summoned && last.id !== undefined) {
     const name = nameOf(last.id);
     return name ? { text: `"${name}" ${summoned}`, name } : null;

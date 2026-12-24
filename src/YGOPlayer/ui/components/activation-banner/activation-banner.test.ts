@@ -22,6 +22,11 @@ describe("activationBanner", () => {
       .toBe("Opponent activated an effect");
   });
 
+  it("a Pendulum Monster placed as a scale is no effect: no chain link, no effect text (DU-12)", () => {
+    expect(activationBanner({ cardId: 4, name: "Flash Knight", frameType: "normal_pendulum", player: 1, chainLink: 1, desc: "Once per turn: draw.", scale: true }, on))
+      .toEqual({ kind: "effect", label: "Opponent placed a Pendulum Scale", name: "Flash Knight" });
+  });
+
   it("none for the viewer's own side, with the setting off, or while recovering", () => {
     const event = { cardId: 1, name: "Mirror Force", frameType: "trap", player: 0 };
     expect(activationBanner(event, { ...on, isOpponent: false })).toBeNull();

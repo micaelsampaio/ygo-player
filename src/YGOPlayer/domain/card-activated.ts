@@ -12,6 +12,8 @@ export interface CardActivatedEvent {
   /** The player who activated it. */
   player: number;
   chainLink?: number;
+  /** It only placed a Pendulum Monster as a scale: no effect was used. */
+  scale?: boolean;
   /** The text of the effect it activated (domain/activated-effect.ts; the whole card text when that can't be told), shown under its name. */
   desc?: string;
   /** The card (a visible one: a hidden card is never sent): the banner opens its card detail on a click (item 59). */

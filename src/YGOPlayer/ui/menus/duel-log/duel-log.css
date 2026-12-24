@@ -1,10 +1,10 @@
 .ygo-player-core .ygo-duel-log-container {
     position: absolute;
     right: 0px;
-    /* Desktop: between the two player HUDs (opponent flush at the top, you at bottom 100px, each
-       86px tall) so names and LP stay visible. The phone layout keeps the header/footer margins. */
-    top: 98px;
-    bottom: 198px;
+    /* Between the two life point plates and below the options panel, measured while it is open
+       (log-place.ts). These are where it stands before the first measure. */
+    top: 120px;
+    bottom: 220px;
     width: 250px;
     color: #FFF;
     background-color: var(--ygo-overlay-background-color);
@@ -20,7 +20,8 @@
     display: none;
     position: sticky;
     top: 0;
-    z-index: 1;
+    /* Over the turn (2) and the chain badges (1) that scroll under it. */
+    z-index: 3;
     align-items: center;
     justify-content: space-between;
     padding: 4px 4px 4px 12px;
@@ -53,11 +54,13 @@
     .ygo-duel-log-row {
 
         &.ygo-player-0 {
-            background: linear-gradient(90deg, hsla(240, 100%, 50%, 0.5) 0%, hsla(240, 100%, 22%, 0.5) 10%, hsla(0, 0%, 0%, 0.5) 40%, hsla(0, 0%, 0%, 0.5) 100%);
+            background: linear-gradient(90deg, rgba(59, 111, 212, 0.28) 0%, rgba(0, 0, 0, 0.4) 45%);
+            box-shadow: inset 3px 0 0 #4f7fdc;
         }
 
         &.ygo-player-1 {
-            background: linear-gradient(90deg, rgba(255, 0, 0, 0.5) 0%, rgba(112, 0, 0, 0.5) 10%, hsla(0, 0%, 0%, 0.5) 40%, hsla(0, 0%, 0%, 0.5) 100%);
+            background: linear-gradient(90deg, rgba(204, 74, 66, 0.28) 0%, rgba(0, 0, 0, 0.4) 45%);
+            box-shadow: inset 3px 0 0 #d1564e;
         }
     }
 
@@ -76,11 +79,11 @@
         }
 
         &.ygo-player-0 {
-            background-color: blue;
+            background-color: #34549a;
         }
 
         &.ygo-player-1 {
-            background-color: red;
+            background-color: #9c3b36;
         }
     }
 
@@ -147,6 +150,22 @@
     }
 }
 
+/* Whose move it was, in the plates' softer blue and red (the arrow fills its whole shape). */
+.ygo-player-core .ygo-duel-log-container .ygo-icon-game-zone-arrow.ygo-player-0 { background-color: #7fa6ee; }
+.ygo-player-core .ygo-duel-log-container .ygo-icon-game-zone-arrow.ygo-player-1 { background-color: #ea8a83; }
+
+/* The turn being read stays named at the top while its moves scroll under it. */
+.ygo-player-core .ygo-duel-log-container .ygo-duel-log-turn {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #1b2233;
+
+    &.ygo-player-1 { background: #331d1f; }
+
+    .ygo-duel-log-content { padding: 7px 10px; }
+}
+
 .ygo-player-core .ygo-duel-log-container .ygo-logs>* {
     border-bottom: 1px solid var(--ygo-border-color);
 }
@@ -196,6 +215,11 @@
     .ygo-player-core .ygo-duel-log-container {
         top: var(--ygo-header-margin);
         bottom: var(--ygo-footer-margin);
+    }
+
+    /* Under the log's own header. */
+    .ygo-player-core .ygo-duel-log-container .ygo-duel-log-turn {
+        top: 45px;
     }
 
     .ygo-player-core .ygo-duel-log-container .ygo-duel-log-header {

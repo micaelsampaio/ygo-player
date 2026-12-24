@@ -9,17 +9,15 @@ const keepFocusOff = (e: { preventDefault(): void }) => e.preventDefault();
  * The "Your turn" hint: one line pinned above the hand, outside the Assisted panel (it shows
  * whether the panel is collapsed or not), with the move it names as its button.
  */
-export function TurnHintBanner({ hint, busy, onAction, onDismiss, underDialog = false }: {
+export function TurnHintBanner({ hint, busy, onAction, onDismiss }: {
   hint: TurnHint;
-  /** The chain dialog is up above it (phones: the banner sits at the bottom then). */
-  underDialog?: boolean;
   busy: boolean;
   onAction: () => void;
   onDismiss: () => void;
 }) {
   return (
     <div
-      className={underDialog ? "ygo-turn-hint is-under-dialog" : "ygo-turn-hint"}
+      className="ygo-turn-hint"
       role="status"
       aria-live="polite"
       data-testid="turn-hint-banner"

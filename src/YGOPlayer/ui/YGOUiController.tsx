@@ -228,7 +228,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         {/* <RotateYourPhoneModal isPortrait={isPortrait} isMobile={isMobile} /> */}
         <RenderUiRefresh duel={duel}>{() => <LeftMenuPanel duel={duel} isMobileLayout={isMobileLayout} showMenus={showFloatingMenus} />}</RenderUiRefresh>
         <ChainLinkBadges duel={duel} />
-        <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} boardTaken={taken} />}</RenderUiRefresh>
+        <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} boardTaken={taken} logOpen={menus.some((m) => m.visible !== false && m.type === "duel-log")} />}</RenderUiRefresh>
         <RenderUiRefresh duel={duel}>{() => <CoachPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>
         <HandDragOverlay duel={duel} />
         <RenderUiRefresh duel={duel}>{() => <DrawButton duel={duel} boardTaken={taken} />}</RenderUiRefresh>

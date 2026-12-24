@@ -28,6 +28,7 @@ import { dropPlaceAnswer, dropPositionAnswer } from "../../domain/hand-drag";
 import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
 import { CardThumbGroups, DECLINES, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
+import { steadyOrder } from "../../domain/prompt-purpose";
 import { applyImageFallback, cardImageFallbacks } from "../card-image-fallback";
 
 /**
@@ -481,7 +482,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     const imageOf = (code: number) => (code === 0 ? duel.cardBackUrl() : duel.ygo?.state?.getCardData(code)?.images?.small_url);
     // A card whose image fails (a token has none): the token image / tile, else the card back.
     const fallbacksOf = (code: number) => cardImageFallbacks(duel, code === 0 ? null : duel.ygo?.state?.getCardData(code));
-    const subjectCode = prompt.code || decodeDescription(prompt.description)?.code;
+    const subjectCode = prompt.code || prompt.purpose?.code || decodeDescription(prompt.description)?.code;
     const terms = [
       ...PROMPT_KEYWORDS,
       prompt.kind === "place" && duel.assistController.cardToPlace ? nameOf(duel.assistController.cardToPlace) : undefined,
@@ -548,10 +549,10 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         break;
       }
       case "unselectCard":
-        dialogBody = <CardThumbGroups disabled={busy} groups={thumbGroups(candidates.map((c, i) => ({
+        dialogBody = <CardThumbGroups disabled={busy} groups={thumbGroups(steadyOrder(candidates, prompt.player).map(({ card: c, index: i }) => ({
           ref: c,
           view: {
-            key: `${i}:${c.code}:${c.loc}:${c.seq}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), imageFallbacks: fallbacksOf(c.code),
+            key: `${c.ctrl}:${c.loc}:${c.seq}:${c.code}`, code: c.code, name: cardName(c.code, c), imageUrl: imageOf(c.code), imageFallbacks: fallbacksOf(c.code),
             coachTag: c.selected ? undefined : pickTag(coachPick, [i]),
             selected: !!c.selected, check: c.selected ? "✓" : undefined, busy: pendingKey === `pick:${i}`,
             onClick: () => respond(`pick:${i}`, { index: i }), onHover: hoverFor(c),
@@ -690,9 +691,9 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     }
     case "unselectCard":
       body = <>
-        {candidates.map((c, i) => (
+        {steadyOrder(candidates, prompt.player).map(({ card: c, index: i }) => (
           <ChoiceButton
-            key={`${i}:${c.code}:${c.loc}:${c.seq}`}
+            key={`${c.ctrl}:${c.loc}:${c.seq}:${c.code}`}
             label={cardName(c.code, c)}
             where={candidateWhere(c, prompt.player)}
             selected={!!c.selected}

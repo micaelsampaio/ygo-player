@@ -7,7 +7,7 @@ interface ChainWindow {
 
 /**
  * Master Duel style: whether a chain window of yours is the dialog over the board, and whether it
- * is an open one (nothing to respond to: "Activate a card now?" / Continue).
+ * is an open one (nothing to respond to: "Activate a card now?").
  *
  * A response is always the dialog: a link on the chain, a forced window, or the engine saying
  * your cards answer the event. An open game state stays in the panel so it never interrupts you —

@@ -168,4 +168,38 @@ describe("YGOAssets card textures", () => {
     await expect(loaded).rejects.toThrow("404");
     expect(loader.load).toHaveBeenCalledTimes(1);
   });
+
+  describe("a picture that does not load (DU-55)", () => {
+    const known = { ...card, id: 42, name: "Time Wizard", type: "Effect Monster", frameType: "effect", atk: 500, def: 400 };
+    const svgOf = (url: string) => decodeURIComponent(url.split(",")[1]);
+
+    it("draws the card's name and frame into the same Texture, and asks for the picture again next time", async () => {
+      const { assets, loader } = makeAssets();
+      assets.smallCardImages = true;
+      const texture = assets.getCardTexture(known);
+      const loaded = assets.loadCardTexture(known);
+      loader.pending[0].onError(new Error("404"));
+      loader.pending[1].onError(new Error("404"));
+      expect(svgOf(loader.pending[2].url)).toContain("Time Wizard");
+      const drawn = loader.pending[2].texture;
+      drawn.image = { width: 268 } as unknown as HTMLImageElement;
+      loader.pending[2].onLoad(drawn);
+
+      await expect(loaded).resolves.toBe(texture);
+      expect(texture.image).toBe(drawn.image);
+      expect(assets.imagesLoaded()).toBe(true);
+      assets.getCardTexture(known);
+      expect(loader.pending[3].url).toBe("https://cdn/images/cards_small/42.jpg");
+    });
+
+    it("a hidden card never gets a name, not even once it is revealed in place", () => {
+      const { assets, loader } = makeAssets();
+      const back = { url: "", small_url: "https://cdn/images/card_back.png" };
+      const hidden = { images: back, id: 0, name: "Unknown Card", frameType: "unknown" };
+      assets.getCardTexture(hidden);
+      Object.assign(hidden, { id: 42, name: "Time Wizard", frameType: "effect", images: card.images });
+      loader.pending[0].onError(new Error("404"));
+      expect(loader.load.mock.calls.map(([url]) => url)).toEqual(["https://cdn/images/card_back.png"]);
+    });
+  });
 });

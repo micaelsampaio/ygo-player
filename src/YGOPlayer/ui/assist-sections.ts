@@ -9,6 +9,7 @@ import { phaseLabel } from "./duel-status";
 import { passLabel, respondSectionTitle } from "./assist-respond";
 import { extraDeckSummonKind, groupSpecialSummons } from "./menus/special-summon-groups";
 import { CardRefData, PromptData, locationLabel, LOC_MZONE as LOC_M, LOC_SZONE as LOC_S } from "./assist-prompt";
+import { isPendulumSummonOption, PENDULUM_SUMMON } from "../domain/pendulum";
 import type { AssistQueryResult, BattleOptions } from "../domain/assist-query";
 
 export type { IdleOptions, BattleOptions, AssistQueryResult } from "../domain/assist-query";
@@ -30,6 +31,8 @@ export interface OptionRow {
   code?: number;
   /** Where the card is ("Hand", "Field", "GY", …) — shown for Activate, where it's genuinely ambiguous. */
   where?: string;
+  /** A Special Summon with a name of its own ("Pendulum Summon"). */
+  summon?: string;
   /** How many copies collapse into this row. Activate rows carry the exact
    * engine ref of one copy (the server activates that copy), so they only
    * collapse copies in the same location, and never field copies. */
@@ -129,11 +132,19 @@ const RESPONDABLE_EVENTS: Record<string, string> = {
  * attack ("the Normal Summon of Blazing Cartesia"); null when the engine says nothing happened. */
 export function respondEventText(duel: YGODuel, responding: boolean | undefined): string | null {
   if (!responding) return null;
-  const last = duel.ygo?.duelLog?.logs?.at(-1) as { type?: string; id?: number } | undefined;
-  const what = last?.type ? RESPONDABLE_EVENTS[last.type] : undefined;
+  const last = duel.ygo?.duelLog?.logs?.at(-1) as { type?: string; id?: number; reason?: string } | undefined;
+  const what = last?.reason === PENDULUM_SUMMON ? "the Pendulum Summon of" : last?.type ? RESPONDABLE_EVENTS[last.type] : undefined;
   if (!what || last?.id === undefined) return null;
   const name = duel.ygo.state.getCardData(last.id)?.name;
   return name ? `${what} ${name}` : null;
+}
+
+const isPendulumRef = (duel: YGODuel, ref: CardRefData) => isPendulumSummonOption(ref, duel.ygo.state.getCardData(ref.code));
+
+/** One row, whichever scale it is asked from: "Choose monsters", the answer the engine offered. */
+function pendulumRows(duel: YGODuel, refs: CardRefData[]): OptionRow[] {
+  return cardRows(duel, refs, "Special Summon", "id", false, undefined, { exact: true })
+    .map((row) => ({ ...row, label: "Choose monsters", summon: PENDULUM_SUMMON, highlight: true }));
 }
 
 export function sectionsFor(duel: YGODuel, result: AssistQueryResult): Section[] {
@@ -159,8 +170,10 @@ export function sectionsFor(duel: YGODuel, result: AssistQueryResult): Section[]
     return [
       { title: "Activate", rows: activate.filter((r) => r.tone !== "quick") },
       { title: "Quick effects", rows: activate.filter((r) => r.tone === "quick") },
+      // The engine offers the Pendulum Summon on the left scale: it goes by its own name, not as that card's Special Summon.
+      { title: PENDULUM_SUMMON, rows: pendulumRows(duel, options.spSummon.filter((r) => isPendulumRef(duel, r))) },
       // By origin (Extra Deck first), each row that exact copy; Extra Deck rows name their summon.
-      ...groupSpecialSummons(options.spSummon).map((g) => ({
+      ...groupSpecialSummons(options.spSummon.filter((r) => !isPendulumRef(duel, r))).map((g) => ({
         title: `Special Summon · ${g.label}`,
         rows: cardRows(duel, g.refs, "Special Summon", "id", false, undefined, {
           exact: true,

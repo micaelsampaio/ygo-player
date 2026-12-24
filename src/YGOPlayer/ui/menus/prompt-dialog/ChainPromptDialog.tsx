@@ -3,20 +3,23 @@
  * Chain another card or effect?', the cards that can be chained as
  * thumbnails grouped by location, and Don't respond (the default: also Space or a right-click on
  * the board) / Effect Activation. Players new to bot duels get a 10 s countdown that then answers
- * Don't respond (auto-pass-countdown.ts). A card is picked first (it glows), then activated;
- * clicking the picked card again, or double-clicking one, activates it at once.
- * With a single card to chain it starts picked: Effect Activation is one click.
+ * Don't respond (auto-pass-countdown.ts). Tapping a card picks it (it glows) and shows its text;
+ * only Effect Activation activates it (with a mouse, a double-click too). With a single card to
+ * chain it starts picked: Effect Activation is one click.
  */
 import { useEffect, useRef, useState } from "react";
 import { escapeOwnedElsewhere } from "../../components/escape-to-cancel";
 import type { YGODuel } from "../../../core/YGODuel";
 import type { OptionRow } from "../../assist-sections";
 import { isShareTag, SHARE_SOURCE } from "../../../domain/coach";
+import { CardTexts, type ReadableCard } from "./CardTexts";
 import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } from "./prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
 import { cardImageFallbacks } from "../../card-image-fallback";
 import { countdownAnnouncement, countdownText, useAutoPassCountdown, type CountdownMemory } from "./auto-pass-countdown";
 import { countdownInteractionIgnored, useDetailThinking } from "../../detail-thinking";
+import { isTouchPrimary } from "../../../scripts/touch";
+import { effectDisplayText } from "../../../domain/activated-effect";
 
 /** One window's identity for its countdown: the decision it is, its question and its cards (not the row objects, re-made each render). */
 export function chainWindowKey(decisionId: number | undefined, title: string, rows: ReadonlyArray<{ key: string }>): string {
@@ -34,7 +37,7 @@ export interface ChainDialogCoach {
   answering: boolean;
 }
 
-export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, withTurnHint, autoPassSeconds, decisionId, countdownMemory }: {
+export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, respondingTo, answering, openWindow, busy, pendingKey, choose, onHover, coach, isTrigger, autoPassSeconds, decisionId, countdownMemory }: {
   duel: YGODuel;
   title: string;
   subtitle?: string | null;
@@ -43,6 +46,8 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   rows: OptionRow[];
   chainLength?: number;
   respondingTo?: string;
+  /** The effect a card would answer, to read here (public: its activation is on the chain). `scale`: it is only placed as a Pendulum Scale. */
+  answering?: (ReadableCard & { scale?: boolean }) | null;
   busy: boolean;
   pendingKey: string | null;
   choose: (row: OptionRow) => void;
@@ -50,8 +55,6 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   coach?: ChainDialogCoach;
   /** An optional trigger ("If …: You can"): shown apart, since triggers go on the chain first. */
   isTrigger?: (row: OptionRow) => boolean;
-  /** The "Your turn" hint is up under it: the dialog sits higher (menus/turn-hint-banner.css). */
-  withTurnHint?: boolean;
   /** Players new to bot duels: Don't respond is answered after this many seconds untouched. */
   autoPassSeconds?: number;
   /** The engine's decision this window is (the panel's count of new decisions): the countdown
@@ -74,7 +77,12 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     : null;
   const question = plainActivate
     ? (context ? `${context.text}. Activate a card?` : "Activate a card now?")
-    : chainQuestion({ title, chainLength, respondingTo });
+    : chainQuestion({ title, chainLength, respondingTo, scale: answering?.scale });
+
+  // The text under the cards: what you'd answer first, then the card you tap.
+  const [reading, setReading] = useState<"theirs" | "mine">("theirs");
+  const pickedText = picked?.code !== undefined ? duel.ygo?.state?.getCardData(picked.code)?.desc : undefined;
+  const mine: ReadableCard | null = picked && pickedText ? { name: picked.label, text: effectDisplayText(pickedText) } : null;
 
   const thumbs: ThumbView[] = cards.filter((r) => r.code !== undefined).map((row) => ({
     key: row.key,
@@ -85,8 +93,9 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     selected: row.key === picked?.key,
     busy: pendingKey === row.key,
     badge: row.count > 1 ? `×${row.count}` : undefined,
-    onClick: () => (row.key === picked?.key ? choose(row) : setPickedKey(row.key)),
-    onDoubleClick: () => choose(row),
+    // Never the activation: a tap on the card that starts picked played it (DU-06).
+    onClick: () => { setPickedKey(row.key); setReading("mine"); },
+    onDoubleClick: isTouchPrimary() ? undefined : () => choose(row),
     onHover: (on) => onHover(on ? row : null),
   }));
   // A right-click on the board answers Cancel too (as it backs out of a held play).
@@ -131,7 +140,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   const quickThumbs = split ? thumbs.filter((t) => !triggerThumbs.includes(t)) : [];
 
   return (
-    <MdPromptDialog label={question} className={withTurnHint ? "ygo-assist-chain-dialog has-turn-hint" : "ygo-assist-chain-dialog"} resetKey={resetKey}>
+    <MdPromptDialog label={question} className="ygo-assist-chain-dialog" resetKey={resetKey}>
       <PromptQuestion text={question} sub={subtitle} terms={[respondingTo ? `"${respondingTo}"` : null, context ? `"${context.name}"` : null, ...PROMPT_KEYWORDS, ...cards.map((r) => r.label)]} />
       {split ? (
         <div className="ygo-md-chain-kinds">
@@ -146,6 +155,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
           <div className="ygo-md-chain-kind-note">Triggers go on the chain first: chain a Quick Effect now and the triggers may not be offered again.</div>
         </div>
       ) : groups.length > 0 && <CardThumbGroups groups={groups} disabled={busy} />}
+      <CardTexts theirs={answering ?? null} mine={mine} reading={reading} onRead={setReading} />
       {coach && <CoachDialogTips coach={coach} rows={cards} respondingTo={respondingTo} />}
       {others.length > 0 && (
         <div className="ygo-md-prompt-options">
@@ -158,12 +168,11 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
       )}
       {countdown && autoPassSeconds && (
         <>
-          {counting && (
-            <div className="ygo-md-autopass" aria-hidden="true">
-              <span>{countdownText(countdown.remaining)}</span>
-              <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s`, ...(thinking ? { animationPlayState: "paused" } : {}) }} />
-            </div>
-          )}
+          {/* Stopped, it keeps its space: the press that stops it would else move the card away from under the finger. */}
+          <div className="ygo-md-autopass" aria-hidden="true" style={counting ? undefined : { visibility: "hidden" }}>
+            <span>{countdownText(countdown.remaining)}</span>
+            <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s`, ...(thinking ? { animationPlayState: "paused" } : {}) }} />
+          </div>
           <span className="ygo-visually-hidden" role="status" aria-live="polite">{countdownAnnouncement(countdown, autoPassSeconds)}</span>
         </>
       )}
@@ -182,19 +191,51 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
   );
 }
 
-/** The coach's read of each card you can chain here (replay stats, the engine's denial count). */
+/** A coach line for one card: "Ash Blossom: stops their search: 1 card from their Deck to their hand". */
+interface CoachTip { key: string; name: string; tags: string[] }
+
+/**
+ * The one coach sentence to read first, for a window with a countdown: the shortest that says what
+ * a card does here (a consequence), else the note on the card being answered, else the replay
+ * share. Null when there is nothing to say.
+ */
+export function coachHeadline(tips: readonly CoachTip[], keyNote: string | null): { name: string | null; text: string } | null {
+  const shortest = (list: { name: string; text: string }[]) =>
+    [...list].sort((a, b) => a.name.length + a.text.length - b.name.length - b.text.length)[0] ?? null;
+  const useful = tips.flatMap((t) => t.tags.filter((tag) => !isShareTag(tag)).slice(0, 1).map((text) => ({ name: t.name, text })));
+  if (useful.length) return shortest(useful);
+  if (keyNote) return { name: null, text: keyNote };
+  return shortest(tips.flatMap((t) => t.tags.slice(0, 1).map((text) => ({ name: t.name, text }))));
+}
+
+/**
+ * The coach's read of each card you can chain here (replay stats, the engine's denial count): one
+ * short sentence, the rest folded behind "More" (opening it is a tap, so it stops the countdown).
+ */
 export function CoachDialogTips({ coach, rows, respondingTo }: { coach: ChainDialogCoach; rows: OptionRow[]; respondingTo?: string }) {
-  const tips = rows.map((row) => ({ row, tags: coach.tagsFor(row) })).filter((t) => t.tags.length > 0);
+  const [open, setOpen] = useState(false);
+  const tips: CoachTip[] = rows.map((row) => ({ key: row.key, name: row.label, tags: coach.tagsFor(row) })).filter((t) => t.tags.length > 0);
   if (!tips.length && !coach.keyNote && !coach.answering) return null;
+  const headline = coachHeadline(tips, coach.keyNote);
+  const lines = tips.reduce((n, t) => n + t.tags.length, 0) + (coach.keyNote ? 1 : 0);
+  const shares = tips.some(({ tags }) => tags.some(isShareTag));
   return (
     <div className="ygo-md-coach-tips" role="note" aria-label="Coach">
       <div className="ygo-md-coach-tips-title">Coach</div>
-      {coach.keyNote && <div>{coach.keyNote}</div>}
-      {tips.map(({ row, tags }) => (
-        <div key={row.key}><strong>{row.label}</strong>: {tags.join(" · ")}</div>
-      ))}
-      {tips.some(({ tags }) => tags.some(isShareTag)) && <div className="ygo-md-coach-tips-source">{SHARE_SOURCE}</div>}
-      {!tips.length && !coach.keyNote && (
+      {!open && headline && <div>{headline.name && <><strong>{headline.name}</strong>: </>}{headline.text}</div>}
+      {open && (
+        <>
+          {coach.keyNote && <div>{coach.keyNote}</div>}
+          {tips.map((t) => <div key={t.key}><strong>{t.name}</strong>: {t.tags.join(" · ")}</div>)}
+          {shares && <div className="ygo-md-coach-tips-source">{SHARE_SOURCE}</div>}
+        </>
+      )}
+      {(lines > 1 || shares) && (
+        <button type="button" className="ygo-md-coach-tips-more" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+          {open ? "Less" : "More"}
+        </button>
+      )}
+      {!headline && (
         <div className="ygo-md-coach-tips-empty">No replay stats{respondingTo ? ` for answering ${respondingTo}` : ""} yet.</div>
       )}
     </div>

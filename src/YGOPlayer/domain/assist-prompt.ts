@@ -7,6 +7,8 @@
  * stays unit-testable on its own.
  */
 
+import { purposeTitle, type PromptPurpose } from "./prompt-purpose";
+
 export interface CardRefData {
   code: number;
   ctrl: number;
@@ -42,6 +44,8 @@ export interface PromptData {
   positions?: number;
   flag?: number;
   count?: number;
+  /** What the choice is for (domain/prompt-purpose.ts); older servers don't send it. */
+  purpose?: PromptPurpose;
 }
 
 export type NameOf = (code: number) => string | undefined;
@@ -137,6 +141,8 @@ function nameFromDescription(desc: string | undefined, nameOf: NameOf): string |
 export function promptTitle(prompt: PromptData, nameOf: NameOf, cardToPlace?: number | null): string {
   const min = prompt.min ?? 1;
   const max = prompt.max ?? min;
+  const purpose = prompt.kind === "card" || prompt.kind === "unselectCard" || prompt.kind === "tribute" ? purposeTitle(prompt, nameOf) : null;
+  if (purpose) return purpose;
   switch (prompt.kind) {
     case "card":
     case "unselectCard":
@@ -171,6 +177,10 @@ export function promptSubtitle(prompt: PromptData, nameOf: NameOf): string | nul
   if (prompt.kind === "tribute") {
     const min = prompt.min ?? 1;
     return min > 1 ? `${min} Tributes needed` : null;
+  }
+  if (prompt.kind === "unselectCard") {
+    const picked = (prompt.candidates ?? []).filter((c) => c.selected).length;
+    return picked ? `${picked} picked` : null;
   }
   return null;
 }

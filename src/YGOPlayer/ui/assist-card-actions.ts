@@ -7,6 +7,7 @@
 import type { YGODuel } from "../core/YGODuel";
 import type { AssistQueryResult } from "../domain/assist-query";
 import { zoneToLocation } from "../domain/assist-routing";
+import { otherScaleSeq, PENDULUM_SUMMON } from "../domain/pendulum";
 import { LOC_MZONE, LOC_SZONE } from "./assist-prompt";
 import { OptionData, OptionRow, sectionsFor } from "./assist-sections";
 
@@ -33,10 +34,15 @@ const LABELS: Record<string, string> = {
 const ORDER = ["Normal Summon", "Special Summon", "Activate", "Set Monster", "Set ST", "Change Card Position", "Attack"];
 
 /** Whether `row` is about the card with `code` in `zone` (a ygo zone: "H-2", "M-3", "GY", "ED"…). */
-export function rowMatchesCard(row: Pick<OptionRow, "code" | "data">, code: number, zone: string | null | undefined): boolean {
-  if (row.code !== code) return false;
+export function rowMatchesCard(row: Pick<OptionRow, "code" | "data" | "summon">, code: number, zone: string | null | undefined): boolean {
   const where = zoneToLocation(zone);
   if (!where) return false;
+  // The Pendulum Summon is both scales' move; the engine lists it on one of them.
+  if (row.summon === PENDULUM_SUMMON) {
+    const seq = typeof row.data?.seq === "number" ? row.data.seq : -1;
+    return (where.loc & LOC_SZONE) !== 0 && (where.seq === seq ? row.code === code : where.seq === otherScaleSeq(seq));
+  }
+  if (row.code !== code) return false;
   const loc = typeof row.data?.loc === "number" ? row.data.loc : null;
   // Normal Summon / Set rows carry only the code: they are hand cards.
   if (loc === null) return (where.loc & 0x02) !== 0;
@@ -62,7 +68,8 @@ export function cardActionRows(duel: YGODuel, result: AssistQueryResult | null, 
     const base = LABELS[row.commandType] ?? row.commandType;
     // A Special Summon from the Extra Deck names its kind ("Link Summon"), an Activate in a
     // chain window says it chains.
-    const label = row.commandType === "Special Summon" && row.where ? `${row.where} Summon`
+    const label = row.summon ? row.summon
+      : row.commandType === "Special Summon" && row.where ? `${row.where} Summon`
       : row.commandType === "Activate" && result.pending === "chain" ? "Chain: Activate"
         : base;
     if (seen.has(row.key)) continue;
@@ -87,7 +94,7 @@ export const WAITING_ENGINE_TEXT = "Waiting for the engine…";
 export const OPPONENT_TURN_TEXT = "It's your opponent's turn: nothing to do with this card now.";
 export const CANT_ATTACK_TEXT = "It can't attack now: it already attacked this turn, or isn't in Attack Position.";
 export const PROMPT_OPEN_TEXT = "Finish the open choice first, then this card's moves come back.";
-export const CHAIN_OPEN_TEXT = "A chain window is open: respond or Continue in the panel first, then you can attack.";
+export const CHAIN_OPEN_TEXT = "A chain window is open: answer it first, then you can attack.";
 
 /**
  * Why a card menu has no engine moves, so an empty menu never reads as "this card can't" when the

@@ -35,4 +35,14 @@ describe("FirstDuelTips step aside for a choice", () => {
     render(false);
     expect(text()).toContain("Tip 1 of 3");
   });
+
+  it("and for good once a challenge is Solved or Failed", () => {
+    const puzzle = { roomId: "r1", puzzleId: "p1", name: "Flash", goal: { type: "win" }, goalText: "Win this turn", status: "playing", attempt: 1 };
+    const challenge = { ...duel, ygo: { options: { ...duel.ygo.options, puzzle } } };
+    root = createRoot(dom.container as never);
+    act(() => root.render(<FirstDuelTips duel={challenge as never} />));
+    expect(text()).toContain("Tip 1 of 3");
+    act(() => events.dispatch("puzzle-state", { ...puzzle, status: "solved" } as never));
+    expect(text()).toBe("");
+  });
 });

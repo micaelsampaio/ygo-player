@@ -49,6 +49,9 @@ export function activationLabel(kind: ActivationKind): string {
   return "Opponent activated an effect";
 }
 
+/** A Pendulum Monster placed as a scale: no effect was used, so none is shown. */
+const SCALE_LABEL = "Opponent placed a Pendulum Scale";
+
 /** A card the viewer can't see (hidden-info duels send id 0) or without data: never named. */
 export function isHiddenActivation(event: Pick<CardActivatedEvent, "cardId" | "name">): boolean {
   return !event.cardId || event.cardId === HIDDEN_CARD_ID || !event.name?.trim();
@@ -64,6 +67,7 @@ export function activationBanner(
   { isOpponent, enabled, recovering }: { isOpponent: boolean; enabled: boolean; recovering: boolean },
 ): ActivationBannerContent | null {
   if (!enabled || recovering || !isOpponent || isHiddenActivation(event)) return null;
+  if (event.scale) return { kind: "effect", label: SCALE_LABEL, name: event.name!.trim(), card: event.card };
   const kind = activationKind(event.frameType);
   return {
     kind,

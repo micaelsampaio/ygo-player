@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CardData } from "ygo-core";
 import type { YGODuel } from "../../../core/YGODuel";
 import { stopPropagationCallback } from "../../../scripts/utils";
@@ -11,6 +11,7 @@ import {
   readDeckContents,
 } from "./deck-search";
 import "./style.css";
+import { useDialogFocus } from "../../components/use-dialog-focus";
 import { onCardImageError } from "../../card-image-fallback";
 import { DeckDrawButton } from "../../components/draw-button/DrawButton";
 
@@ -28,6 +29,9 @@ export function DeckSearchPopup({ duel, visible = true }: { duel: YGODuel; visib
   const [selected, setSelected] = useState<number | null>(null);
   const [reveal, setReveal] = useState(true);
   const [filter, setFilter] = useState({ search: "", monster: false, spell: false, trap: false });
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, visible);
 
   const close = () => duel.events.dispatch("close-ui-menu", { group: "game-popup" });
 
@@ -89,6 +93,8 @@ export function DeckSearchPopup({ duel, visible = true }: { duel: YGODuel; visib
       onClick={(e) => { stopPropagationCallback(e); close(); }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="game-popup-dialog ygo-menu-view-main-deck ygo-main-deck-popup ygo-deck-search"
         role="dialog"
         aria-label="Search your deck"

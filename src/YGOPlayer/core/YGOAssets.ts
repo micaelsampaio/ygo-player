@@ -4,6 +4,10 @@ import { PoolObjects } from "./PoolObjects";
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
 import type { Card } from "ygo-core";
 import { fullCardImageUrl, smallCardImageUrl } from "./card-images";
+import { boardTileUrl, isKnownCard, type CardLike } from "../domain/card-tile";
+
+/** What the board needs of a card to draw it: its picture, and its data for the tile when that fails. */
+type DrawnCard = Pick<Card, "images"> & CardLike;
 
 interface TextureWaiter {
     resolve: (texture: THREE.Texture) => void;
@@ -92,26 +96,43 @@ export class YGOAssets {
         return this.textures.get(url) ?? this.requestTexture(url);
     }
 
+    /**
+     * What each card picture shows when it does not load, by url. A url names one card, so whoever
+     * asks for it (the field, the hand, the Graveyard counter) gets the same tile. Copied when asked
+     * for: a placeholder becomes the real card in place, and the card back must never get its name.
+     */
+    private tiles: Map<string, CardLike> = new Map();
+
     /** The url the board draws `card` from: its small variant when smallCardImages is on. */
     cardImageUrl(card: Pick<Card, "images">): string {
         const url = card.images.small_url;
         return this.smallCardImages ? smallCardImageUrl(url) : url;
     }
 
-    /** The board texture of `card` (see cardImageUrl). */
-    getCardTexture(card: Pick<Card, "images">): THREE.Texture {
-        return this.getTexture(this.cardImageUrl(card));
+    /** The board texture of `card` (see cardImageUrl): its picture, or its name and frame when that does not load. */
+    getCardTexture(card: DrawnCard): THREE.Texture {
+        return this.getTexture(this.tiledUrl(card));
     }
 
     /** getCardTexture, resolved once loaded. */
-    loadCardTexture(card: Pick<Card, "images">): Promise<THREE.Texture> {
-        return this.loadTexture(this.cardImageUrl(card));
+    loadCardTexture(card: DrawnCard): Promise<THREE.Texture> {
+        return this.loadTexture(this.tiledUrl(card));
+    }
+
+    private tiledUrl(card: DrawnCard): string {
+        const url = this.cardImageUrl(card);
+        if (!this.tiles.has(url) && isKnownCard(card)) {
+            const { id, name, type, typeline, frameType, atk, def, linkval } = card;
+            this.tiles.set(url, { id, name, type, typeline, frameType, atk, def, linkval });
+        }
+        return url;
     }
 
     /**
      * Start loading `url` and cache the Texture right away, so every request made while
      * it is still loading shares the same Texture (and GPU upload) instead of creating
-     * its own. A small card variant that fails loads the full image into the same Texture.
+     * its own. A small card variant that fails loads the full image into the same Texture,
+     * and a card picture that fails altogether its tile (name and frame).
      * A failed load is dropped from the cache so a later request can retry.
      */
     private requestTexture(url: string): THREE.Texture {
@@ -132,14 +153,28 @@ export class YGOAssets {
             }
             waiters.forEach(waiter => waiter.reject(error));
         };
+        const into = (data: THREE.Texture) => {
+            texture.image = data.image;
+            texture.needsUpdate = true;
+        };
+        // The next request asks for the picture again; what is on the board now keeps the tile.
+        const drawTile = (error: unknown) => {
+            const card = this.tiles.get(url);
+            const tile = boardTileUrl(card);
+            if (!tile) return fail(error);
+            loader.load(tile, (drawn) => {
+                into(drawn);
+                this.textures.delete(url);
+                done(texture);
+            }, undefined, () => fail(error));
+        };
         const texture = loader.load(url, done, undefined, (error) => {
             const fallbackUrl = fullCardImageUrl(url);
-            if (!fallbackUrl) return fail(error);
+            if (!fallbackUrl) return drawTile(error);
             loader.load(fallbackUrl, (full) => {
-                texture.image = full.image;
-                texture.needsUpdate = true;
+                into(full);
                 done(texture);
-            }, undefined, fail);
+            }, undefined, drawTile);
         });
         if (!failed) this.textures.set(url, texture);
         return texture;
