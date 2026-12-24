@@ -3,6 +3,7 @@ import { YGOComponent } from "../YGOComponent";
 import type { YGODuel } from "../YGODuel";
 import { YGOUiElement } from '../../types';
 import { EventBus } from '../../scripts/event-bus';
+import { bindTouchContextMenu } from './touch-context-menu';
 import { openCardDetail } from '../../domain/readable-card';
 
 /** A registered element, as seen from its game object (set by registerElement). */
@@ -83,6 +84,7 @@ export class YGOMouseEvents extends YGOComponent {
     private swallowClick = false;
     private contextMenuOpenedAt = -Infinity;
     private releaseGuard: AbortController | null = null;
+    private unbindTouchContextMenu?: () => void;
     private onKeyDown = (event: KeyboardEvent) => this.event_OnKeyDown(event);
     public mousePositionOnScreen: THREE.Vector2 = new THREE.Vector2(0, 0);
     public events: EventBus<YGOMouseEventsEvents>;
@@ -114,7 +116,10 @@ export class YGOMouseEvents extends YGOComponent {
         this.eventsReference.onPointerCancel = (e: { nativeEvent: PointerEvent }) => { this.cancelLongPress(); this.dragHandler?.onPointerCancel(e.nativeEvent); };
         // A pile zone's menu: right click (only on the zones that have one), long-press, menu key.
         this.eventsReference.onContextMenu = (e: { nativeEvent: MouseEvent }) => this.event_OnContextMenu(e.nativeEvent);
-        if (typeof document !== "undefined") document.addEventListener("keydown", this.onKeyDown);
+        if (typeof document !== "undefined") {
+            document.addEventListener("keydown", this.onKeyDown);
+            this.unbindTouchContextMenu = bindTouchContextMenu(document);
+        }
     }
 
     /** The pile zone under the pointer that has a menu (Deck, Extra Deck), if any. */
@@ -147,6 +152,9 @@ export class YGOMouseEvents extends YGOComponent {
         this.cancelLongPress();
         this.swallowClick = false;
         if (event.pointerType !== "touch") return;
+        // A sheet, the log or a window lies over the board here: the hold is on that.
+        const canvas = this.duel.core.renderer?.domElement;
+        if (canvas && event.target !== canvas) return;
         const element = this.elementAt(event);
         if (!element?.onMouseContextMenu && !element?.readableCard?.()) return;
         const { clientX, clientY } = event;
@@ -249,6 +257,7 @@ export class YGOMouseEvents extends YGOComponent {
     public onDestroy(): void {
         this.cancelLongPress();
         this.releaseGuard?.abort();
+        this.unbindTouchContextMenu?.();
         if (typeof document !== "undefined") document.removeEventListener("keydown", this.onKeyDown);
     }
 

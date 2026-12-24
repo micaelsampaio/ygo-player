@@ -43,12 +43,7 @@ export function CardMenu({ menuRef, children, indicator, playerIndex, cols, x, y
         onMouseUp={stopPropagationCallback}
     >
         <div className="ygo-card-menu-items" role="presentation" onClick={stopPropagationCallback}>
-            {assist && mayReadCard(assist.duel, assist.card, assist.zone) && (
-                <button type="button" className="ygo-card-item ygo-card-item-read" onClick={() => openCardDetail(assist.duel, assist.card)}>
-                    <span className="ygo-card-item-read-name">{assist.card.name}</span>
-                    <span className="ygo-card-item-read-action">Read</span>
-                </button>
-            )}
+            {assist && <ReadCardRow {...assist} />}
             {engineMoves ? <>
                 <AssistCardActions duel={assist.duel} card={assist.card} zone={assist.zone} />
                 <button
@@ -65,6 +60,17 @@ export function CardMenu({ menuRef, children, indicator, playerIndex, cols, x, y
         </div>
     </div>
 
+}
+
+/** A card menu's first row: the card's name and "Read"; nothing when this viewer may not see the card. */
+export function ReadCardRow({ duel, card, zone }: { duel: YGODuel; card: Card; zone: string }) {
+    if (!mayReadCard(duel, card, zone)) return null;
+    return (
+        <button type="button" className="ygo-card-item ygo-card-item-read" onClick={() => openCardDetail(duel, card)}>
+            <span className="ygo-card-item-read-name">{card.name}</span>
+            <span className="ygo-card-item-read-action">Read</span>
+        </button>
+    );
 }
 
 // Remembered for the session: once you open "More", menus keep it open.

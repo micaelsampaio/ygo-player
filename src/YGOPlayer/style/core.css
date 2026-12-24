@@ -1418,6 +1418,16 @@
     font-size: 12px;
 }
 
+/* A card is held to read it: no picture menu, no text selection (iPhone). */
+.ygo-player-core canvas,
+.ygo-player-core .float-right-menu img,
+.ygo-player-core .ygo-menu-view-main-deck-cards img,
+.ygo-player-core .ygo-duel-log-content img {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
 /* The menu's first row: which card this is, and its text. */
 .ygo-player-core .ygo-card-menu .ygo-card-item.ygo-card-item-read {
     grid-column: 1 / -1;
