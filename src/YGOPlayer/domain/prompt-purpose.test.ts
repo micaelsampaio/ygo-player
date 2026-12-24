@@ -33,6 +33,17 @@ describe("what a card choice is for (DU-11)", () => {
     expect(title({ for: "discard", code: 999 })).toBe("Choose 1 card to discard");
   });
 
+  it("a pick-by-pick choice says its number when it takes more than one: exactly, up to, a range", () => {
+    const byPick = (min: number, max: number, of: string, code = 1) => title({ for: of, code }, { kind: "unselectCard", min, max });
+    expect(byPick(3, 3, "tribute")).toBe("Raigeki Break: choose 3 cards to Tribute");
+    expect(byPick(2, 2, "target")).toBe("Raigeki Break: choose 2 targets");
+    expect(byPick(0, 2, "banish")).toBe("Raigeki Break: choose up to 2 cards to banish");
+    expect(byPick(1, 3, "specialSummon")).toBe("Raigeki Break: choose 1–3 cards to Special Summon");
+    expect(byPick(2, 2, "choose")).toBe("Raigeki Break: choose 2 cards");
+    // One pick can be a step of a longer choice: "1 card" could be wrong.
+    expect(byPick(1, 1, "tribute")).toBe("Raigeki Break: choose cards to Tribute");
+  });
+
   it("a pick-by-pick choice counts the picks and keeps its cards where they are", () => {
     const squire = { code: 61, ctrl: 0, loc: 2, seq: 0, pos: 0 };
     const crusader = { code: 24, ctrl: 0, loc: 2, seq: 1, pos: 0 };

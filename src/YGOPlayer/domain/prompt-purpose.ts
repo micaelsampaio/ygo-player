@@ -24,11 +24,12 @@ const MATERIAL: Record<string, string> = {
   fusionMaterial: "Fusion Material", synchroMaterial: "Synchro Material", xyzMaterial: "Xyz Material", linkMaterial: "Link Material",
 };
 
-/** "1 card", "2 cards", "1–3 cards"; a choice made pick by pick has no number of its own. */
+/** "1 card", "2 cards", "1–3 cards". A single pick of a choice made pick by pick may be one step of
+ * a longer one, so it has no number; above 1 the engine says how many the whole choice takes. */
 function counted(prompt: PromptData, one: string, many: string): string {
-  if (prompt.kind === "unselectCard") return many;
   const min = prompt.min ?? 1;
   const max = prompt.max ?? min;
+  if (prompt.kind === "unselectCard" && min <= 1 && max <= 1) return many;
   if (min !== max) return min === 0 ? `up to ${max} ${max === 1 ? one : many}` : `${min}–${max} ${many}`;
   return `${min} ${min === 1 ? one : many}`;
 }
