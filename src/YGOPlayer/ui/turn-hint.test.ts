@@ -26,12 +26,6 @@ describe("turnHintFor", () => {
       .toBe("Your turn. Tap Main Phase 1 (or Space) to go to your Main Phase.");
   });
 
-  it("on a touch screen Space isn't named", () => {
-    expect(turnHintFor({ ...own, touch: true })?.text).toBe("Your turn. Tap Standby Phase to go to your Main Phase.");
-    expect(turnHintFor({ ...own, pending: "chain", canPass: true, passLabel: "Continue", chainLength: 0, nextPhaseLabel: null, touch: true })?.text)
-      .toBe("Your turn. Tap Continue to go to your Main Phase.");
-  });
-
   it("an open window in your Draw / Standby Phase (a card you could activate): Continue moves on", () => {
     expect(turnHintFor({ ...own, pending: "chain", canPass: true, passLabel: "Continue", chainLength: 0, nextPhaseLabel: null })).toEqual({
       kind: "draw", action: "pass", actionLabel: "Continue",

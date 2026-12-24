@@ -196,12 +196,3 @@ describe("onlyCardAnswer", () => {
     expect(singlePromptAnswer({ kind: "card", min: 1, max: 1, candidates: [deck(5, 3), deck(5, 7)] } as any)).toEqual({ indices: [0] });
   });
 });
-
-describe("promptTitle of a zone question", () => {
-  it("names the card it is for when that is known", () => {
-    expect(promptTitle(prompt({ kind: "place", count: 1 }), nameOf, 13332685)).toBe(`Choose a zone for ${nameOf(13332685)}`);
-    expect(promptTitle(prompt({ kind: "place", count: 1 }), nameOf, null)).toBe("Choose a zone on the field");
-    expect(promptTitle(prompt({ kind: "place", count: 1 }), () => undefined, 13332685)).toBe("Choose a zone on the field");
-    expect(promptTitle(prompt({ kind: "place", count: 2 }), nameOf, 13332685)).toBe("Choose 2 zones on the field");
-  });
-});

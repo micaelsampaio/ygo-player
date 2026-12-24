@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { YGOClientType, YGODuelEvents } from "ygo-core";
-import { findAll, installMiniDom, type MiniElement } from "../player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf, type MiniElement } from "../player-hud/mini-dom.test-helper";
 import { DeckDrawButton, DrawButton } from "./DrawButton";
 
 let dom: ReturnType<typeof installMiniDom>;
@@ -21,8 +21,8 @@ function manualDuel(options: object = {}) {
   };
   return { duel: duel as never, drawFromDeck, logs };
 }
-const buttons = () => findAll(dom.container as never, (el: MiniElement) => el.textContent.trim() === "Draw" && Object.keys(el).some((k) => k.startsWith("__reactProps") && (el as any)[k].onClick));
-const props = () => { const b = buttons()[0] as any; return b[Object.keys(b).find((k) => k.startsWith("__reactProps"))!]; };
+const buttons = () => findAll(dom.container as never, (el: MiniElement) => el.textContent.trim() === "Draw" && propsOf(el).onClick);
+const props = () => propsOf(buttons()[0]);
 
 describe("DrawButton", () => {
   it("draws one card however often it is pressed, and goes once the draw is on the board", () => {

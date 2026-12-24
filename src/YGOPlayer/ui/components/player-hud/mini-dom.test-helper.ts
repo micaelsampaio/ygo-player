@@ -116,3 +116,9 @@ export function findAll(root: MiniNode, match: (el: MiniElement) => boolean): Mi
   walk(root);
   return out;
 }
+
+/** The props React gave this element: its handlers, to call as React would. */
+export function propsOf(el: MiniElement): Record<string, any> {
+  const key = Object.keys(el).find((k) => k.startsWith("__reactProps"));
+  return key ? (el as unknown as Record<string, Record<string, any>>)[key] : {};
+}
