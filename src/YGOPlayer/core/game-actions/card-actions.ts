@@ -245,7 +245,7 @@ export class CardActions extends SummonActions {
         if (YGOGameUtils.isFieldSpell(card)) zonesToMove.push("F");
         return getCardZones(this.duel, [0, 1], zonesToMove).filter((c) => c.zone !== originZone);
       },
-      (zone, player) => new YGOCommands.MoveCardCommand({ player, id: card.id, originZone, zone }),
+      (zone, player) => new YGOCommands.MoveCardCommand({ player, id: card.id, originZone, zone, ...(YGOGameUtils.isToken(card) && { tokenStays: true }) }),
       { title: zoneTitle(this.duel, card, originZone) }
     );
   }
