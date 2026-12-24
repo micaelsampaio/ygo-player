@@ -35,5 +35,5 @@ export function panelDuel({ answer, send = () => undefined, options = {} }: { an
     serverActions: { room: { id: () => "r1", send: (event: string, data: unknown) => { send(event, data); return true; } } },
     ygo: { options: { assistedMode: true, ...options }, events: new EventBus(), duelLog: { logs: [] }, state: { turn: 3, turnPlayer: 0, turnPriority: 0, phase: "Main Phase 1", chain: [{ link: 1, id: 99 }], fields: [field, field], getCardData: () => undefined }, getField: () => field },
   };
-  return { duel, events, assistController };
+  return { duel, events, assist, assistController };
 }

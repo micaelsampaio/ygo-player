@@ -130,7 +130,11 @@ export class YGOAssistController {
     // A lost ack: give up (the options on screen stay; the next refresh asks again).
     let timer: ReturnType<typeof setTimeout> | undefined;
     const lost = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => { release(); reject({ error: ASSIST_NO_ANSWER }); }, ASSIST_LOST_MS);
+      timer = setTimeout(() => {
+        release();
+        this.answeredRequest = -1;
+        reject({ error: ASSIST_NO_ANSWER });
+      }, ASSIST_LOST_MS);
     });
     return Promise.race([answer, lost]).finally(() => clearTimeout(timer));
   }

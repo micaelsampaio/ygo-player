@@ -1,0 +1,26 @@
+import { useLayoutEffect, useRef } from "react";
+
+/** A tap this soon after a question came up was not an answer to it: nobody reads and answers that fast. */
+export const UNREAD_MS = 350;
+/** A page in the background draws no frames: its question counts as drawn after this long. */
+const NOT_DRAWN_MS = 1000;
+
+/**
+ * Whether the tap being handled now came before the player could have read the question on screen:
+ * the second tap of a double tap on the one before, or a tap meant for the board. Such a tap answers
+ * nothing. Counted from the frame that showed the question to the tap itself, not to when the page
+ * got round to it: a slow phone does both late.
+ */
+export function useUnread(question: unknown, onScreen: boolean): () => boolean {
+  const drawnAt = useRef(-Infinity);
+  useLayoutEffect(() => {
+    drawnAt.current = onScreen ? Infinity : -Infinity;
+    if (!onScreen) return;
+    const drawn = () => { drawnAt.current = Math.min(drawnAt.current, performance.now()); };
+    // The next frame draws it; the one after says it was drawn.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(drawn); });
+    const timer = setTimeout(drawn, NOT_DRAWN_MS);
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [question, onScreen]);
+  return () => (window.event?.timeStamp ?? performance.now()) - drawnAt.current < UNREAD_MS;
+}
