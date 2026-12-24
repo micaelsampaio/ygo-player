@@ -9,6 +9,7 @@
  * a card in one pile are one choice (groupCandidates), as in the panel.
  */
 import type { DoubleTapDetector } from "../../../domain/double-tap";
+import { steadyOrder } from "../../../domain/prompt-purpose";
 import { CandidateGroup, groupCandidates, LOC_DECK, LOC_EXTRA, LOC_GRAVE, LOC_HAND, LOC_MZONE, LOC_REMOVED, LOC_SZONE, PromptData } from "../../assist-prompt";
 
 export type PileKind = "deck" | "gy" | "banished" | "extra" | "hand" | "field";
@@ -45,6 +46,7 @@ export function usesPilePicker(prompt: PromptData | null | undefined): boolean {
 /** The candidates split into one tab per pile (Deck first), each pile's copies grouped. */
 export function pileTabs(prompt: PromptData): PileTab[] {
   const candidates = prompt.candidates ?? [];
+  const place = new Map(steadyOrder(candidates, prompt.player).map(({ index }, i) => [index, i]));
   const byKey = new Map<string, PileTab>();
   for (const group of groupCandidates(candidates)) {
     const first = candidates[group.indices[0]];
@@ -58,6 +60,8 @@ export function pileTabs(prompt: PromptData): PileTab[] {
     }
     tab.choices.push({ group, code: first.code });
   }
+  // Picked one by one, the engine's list changes with every pick: the grid's order doesn't.
+  if (prompt.kind === "unselectCard") for (const tab of byKey.values()) tab.choices.sort((a, b) => place.get(a.group.indices[0])! - place.get(b.group.indices[0])!);
   return [...byKey.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || PILE_ORDER.indexOf(a.pile) - PILE_ORDER.indexOf(b.pile));
 }
 
