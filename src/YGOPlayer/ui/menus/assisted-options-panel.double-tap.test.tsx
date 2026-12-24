@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { findAll, installMiniDom, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "./assisted-options-panel";
 import { idle, panelDuel, zone } from "./assisted-options-panel.test-helper";
 
@@ -24,8 +24,7 @@ const button = (label: string) => findAll(dom.container as never, (el) => el.tag
 const tap = async (label: string) => {
   const el = button(label);
   if (!el || el.hasAttribute("disabled")) return;
-  const props = (el as never as Record<string, { onClick(e: unknown): void }>)[Object.keys(el).find((k) => k.startsWith("__reactProps"))!];
-  await act(async () => { props.onClick({ detail: 1, stopPropagation() {} }); });
+  await act(async () => { propsOf(el).onClick({ detail: 1, stopPropagation() {} }); });
 };
 
 /** The panel with `question` on screen; the server's answers to later queries come when `reply` is called, oldest first. */

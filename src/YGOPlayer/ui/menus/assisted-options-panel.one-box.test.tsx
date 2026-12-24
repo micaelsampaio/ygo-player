@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { findAll, installMiniDom, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "./assisted-options-panel";
 import { panelDuel } from "./assisted-options-panel.test-helper";
 
@@ -43,8 +43,7 @@ const all = (match: (el: MiniElement) => boolean) => findAll(dom.container as ne
 const buttons = (re: RegExp) => all((el) => el.tagName === "button" && re.test(el.textContent));
 const boxes = () => all((el) => /ygo-md-prompt |ygo-turn-hint$|ygo-assisted-options-panel/.test(`${el.className} `.trimEnd()) || el.getAttribute("role") === "dialog");
 const click = async (el: MiniElement) => {
-  const props = (el as never as Record<string, Record<string, (e: unknown) => void>>)[Object.keys(el).find((k) => k.startsWith("__reactProps"))!];
-  await act(async () => { props.onClick({ detail: 1, stopPropagation() {} }); });
+  await act(async () => { propsOf(el).onClick({ detail: 1, stopPropagation() {} }); });
 };
 
 describe("a response window", () => {

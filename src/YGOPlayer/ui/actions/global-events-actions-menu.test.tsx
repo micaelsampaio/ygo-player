@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { findAll, installMiniDom, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
 
 vi.mock("../components/use-anchored-menu", () => ({ useAnchoredMenu: () => undefined, useMenuBoxRef: () => () => undefined }));
 
@@ -26,10 +26,9 @@ function mount({ solo }: { solo: boolean }) {
   act(() => root.render(<GlobalEventsActionsMenu duel={duel as never} transform={{} as never} />));
   /** Presses the button with this text, as React would. */
   const press = (label: string) => {
-    const button = findAll(dom.container as never, (el: MiniElement) => el.textContent.trim() === label && Object.keys(el).some((k) => k.startsWith("__reactProps") && (el as any)[k].onClick)).pop();
+    const button = findAll(dom.container as never, (el: MiniElement) => el.textContent.trim() === label && propsOf(el).onClick).pop();
     if (!button) throw new Error(`no button "${label}"`);
-    const props = (button as any)[Object.keys(button).find((k) => k.startsWith("__reactProps"))!];
-    act(() => props.onClick({ stopPropagation() {} }));
+    act(() => propsOf(button).onClick({ stopPropagation() {} }));
   };
   return { gameActions, press };
 }

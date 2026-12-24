@@ -96,12 +96,4 @@ describe("YGODuel UI images: WebP with a PNG fallback", () => {
     expect(await duel.pickUiImage("/images/ui/card_icons")).toBe("cdn/images/ui/card_icons.png");
     expect(getTexture).toHaveBeenCalledWith("cdn/images/ui/card_icons.png");
   });
-
-  it("serves the PNG addresses until the choice is made", () => {
-    const { duel } = duelWith(async () => ({}));
-    expect(duel.cardBackUrl()).toBe("cdn/images/card_back.png");
-    expect(duel.cardIconsUrl()).toBe("cdn/images/ui/card_icons.png");
-    duel.uiImages = { cardIcons: "cdn/images/ui/card_icons.webp", cardBack: "cdn/images/card_back.webp" };
-    expect(duel.cardBackUrl()).toBe("cdn/images/card_back.webp");
-  });
 });

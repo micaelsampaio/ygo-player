@@ -17,7 +17,7 @@ import { Chat } from "./menus/menu-panel/components/chat";
 import { SelectedCardHighlightedMenu } from "./menus/select-card-highligh-menu";
 import { pileCardPressHandlers } from "./menus/pile-viewer";
 import { XyzMonsterMaterialsMenu } from "./menus/xyz-monster-materials";
-import { findAll, installMiniDom } from "./components/player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf } from "./components/player-hud/mini-dom.test-helper";
 import { bindUiControllerEvents } from "./YGOUiController";
 
 /** A finger held on a card only reads it: not through a sheet, not as a right click, not while scrolling. */
@@ -102,25 +102,22 @@ describe("a hold on a card in a pile list", () => {
 });
 
 describe("while a zone or card is being asked for", () => {
-  it("the big card opens and closes over the question; any other menu still ends it", () => {
+  it.each([
+    ["zone", () => {
+      vi.spyOn(ActionCardSelection.prototype as any, "createCardSelections").mockImplementation(() => {});
+      return new ActionCardSelection({ duel: { gameController: { getComponent: () => undefined } } as any });
+    }],
+    ["attack target", () => new ActionAttackSelection({} as any)],
+  ])("the big card opens and closes over the %s question; any other menu still ends it", (_name, question) => {
     const events = new EventBus<YGODuelUIEvents>();
     const clearAction = vi.fn();
-    bindUiControllerEvents({ events, actionManager: { clearAction, action: { name: "x", asking: true } } } as any, { setAction: vi.fn(), setMenus: vi.fn(), setGameConfig: vi.fn() });
+    bindUiControllerEvents({ events, actionManager: { clearAction, action: question() } } as any, { setAction: vi.fn(), setMenus: vi.fn(), setGameConfig: vi.fn() });
     events.dispatch("set-ui-menu", { group: "card-highlight", type: "selected-card-highlight" });
     events.dispatch("toggle-ui-menu", { group: "card-highlight", type: "selected-card-highlight" });
     events.dispatch("close-ui-menu", { group: "card-highlight" });
     expect(clearAction).not.toHaveBeenCalled();
     events.dispatch("set-ui-menu", { group: "game-overlay", type: "graveyard" });
     expect(clearAction).toHaveBeenCalledTimes(1);
-  });
-
-  it("the zone selection says that it asks", () => {
-    vi.spyOn(ActionCardSelection.prototype as any, "createCardSelections").mockImplementation(() => {});
-    expect(new ActionCardSelection({ duel: { gameController: { getComponent: () => undefined } } as any }).asking).toBe(true);
-  });
-
-  it("the attack target selection says so too: reading the target cancelled the attack", () => {
-    expect(new ActionAttackSelection({} as any).asking).toBe(true);
   });
 
   it("a right click beside the big card closes it as the card's own menu, and a press in a dialog keeps its default", () => {
@@ -131,8 +128,8 @@ describe("while a zone or card is being asked for", () => {
       const dispatch = vi.fn();
       const full = { ...card, desc: "Text", atk: 1, def: 1, level: 4, attribute: "DARK", race: "Warrior" } as unknown as Card;
       act(() => root.render(<SelectedCardHighlightedMenu duel={{ events: { dispatch } } as any} card={full} visible />));
-      const backdrop = findAll(dom.container as never, (el) => el.className.includes("ygo-player-dialog-container"))[0] as any;
-      const props = backdrop[Object.keys(backdrop).find((k) => k.startsWith("__reactProps"))!];
+      const backdrop = findAll(dom.container as never, (el) => el.className.includes("ygo-player-dialog-container"))[0];
+      const props = propsOf(backdrop);
       vi.stubGlobal("HTMLInputElement", class {});
       const press = { target: backdrop, currentTarget: backdrop, stopPropagation: vi.fn(), preventDefault: vi.fn() };
       props.onMouseDown(press);

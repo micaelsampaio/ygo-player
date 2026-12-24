@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { findAll, installMiniDom, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
+import { findAll, installMiniDom, propsOf, type MiniElement } from "../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "./assisted-options-panel";
 import { idle, panelDuel, zone } from "./assisted-options-panel.test-helper";
 import { DECLINES, MdPromptDialog } from "./prompt-dialog/PromptDialog";
@@ -41,13 +41,12 @@ const dialog = () => all((el) => el.getAttribute("role") === "dialog")[0];
 async function press(label: string, by: "keyboard" | "mouse", next: unknown) {
   const el = button(label);
   const event = { detail: by === "keyboard" ? 0 : 1, stopPropagation() {} };
-  const props = (node: MiniElement) => (node as never as Record<string, Record<string, (e: unknown) => void>>)[Object.keys(node).find((k) => k.startsWith("__reactProps"))!];
   const box = dialog();
   answer = next;
   body().focus(); // the pressed button is disabled while its move is sent
   await act(async () => {
-    if (box && findAll(box as never, (n) => n === el).length) props(box).onClickCapture?.(event);
-    props(el).onClick(event);
+    if (box && findAll(box as never, (n) => n === el).length) propsOf(box).onClickCapture?.(event);
+    propsOf(el!).onClick(event);
   });
   await advance(3000);
 }

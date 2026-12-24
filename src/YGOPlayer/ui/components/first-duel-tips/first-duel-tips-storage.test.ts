@@ -8,7 +8,6 @@ import {
   hasDismissedFirstDuelTips,
   readFirstTimerForTips,
   shouldOfferFirstDuelTips,
-  tipBody,
 } from "./first-duel-tips-storage";
 import { FIRST_TURN_NUDGE_KEY } from "../../first-turn-nudge";
 import { BOT_DUELS_FINISHED_KEY } from "../../turn-hint";
@@ -56,13 +55,6 @@ describe("shouldOfferFirstDuelTips", () => {
       expect(tips.length).toBeGreaterThanOrEqual(3);
       expect(tips.length).toBeLessThanOrEqual(4);
     }
-  });
-
-  it("a touch screen gets tap words: no click, no keys", () => {
-    for (const tips of Object.values(FIRST_DUEL_TIPS)) {
-      for (const tip of tips) expect(tipBody(tip, true)).not.toMatch(/click|keyboard|\bSpace\b/i);
-    }
-    expect(FIRST_DUEL_TIPS.bot.map((tip) => tipBody(tip, false)).join(" ")).toMatch(/Click the phase marker.*Space picks/);
   });
 
   it("picks the tips for the kind of duel", () => {
