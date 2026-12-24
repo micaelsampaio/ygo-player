@@ -168,12 +168,11 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
       )}
       {countdown && autoPassSeconds && (
         <>
-          {counting && (
-            <div className="ygo-md-autopass" aria-hidden="true">
-              <span>{countdownText(countdown.remaining)}</span>
-              <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s`, ...(thinking ? { animationPlayState: "paused" } : {}) }} />
-            </div>
-          )}
+          {/* Stopped, it keeps its space: the press that stops it would else move the card away from under the finger. */}
+          <div className="ygo-md-autopass" aria-hidden="true" style={counting ? undefined : { visibility: "hidden" }}>
+            <span>{countdownText(countdown.remaining)}</span>
+            <span className="ygo-md-autopass-bar" style={{ animationDuration: `${autoPassSeconds}s`, ...(thinking ? { animationPlayState: "paused" } : {}) }} />
+          </div>
           <span className="ygo-visually-hidden" role="status" aria-live="polite">{countdownAnnouncement(countdown, autoPassSeconds)}</span>
         </>
       )}
