@@ -32,7 +32,7 @@ afterEach(() => { act(() => root?.unmount()); dom.restore(); vi.unstubAllGlobals
 
 function show(duel: ReturnType<typeof fakeDuel>, isMobileLayout = true) {
   root = createRoot(dom.container as never);
-  act(() => root.render(<LeftMenuPanel duel={duel as never} isMobileLayout={isMobileLayout} showMenus={false} />));
+  act(() => root.render(<LeftMenuPanel duel={duel as never} isMobileLayout={isMobileLayout} />));
 }
 const all = (match: (el: MiniElement) => boolean) => findAll(dom.container as never, match);
 const labels = () => all((el) => el.tagName === "button").map((el) => el.getAttribute("aria-label"));
