@@ -63,7 +63,8 @@ function Dialog({
             <div className={`ygo-player-dialog-container ${embedded ? "ygo-embedded" : ""} ${visible ? 'ygo-show' : ''}`}
                 role="presentation"
                 onContextMenu={onContextClick}
-                onClick={close}
+                onClick={closeModal}
+                onMouseDown={stopPropagationCallback}
                 onMouseMove={stopPropagationCallback}
             >
                 <div className={`ygo-player-dialog ${size ? `ygo-${size}` : ''} ${className || ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onClick={stopPropagationCallback}>

@@ -95,6 +95,8 @@ export class YGOActionManager extends YGOComponent {
 export interface YGOAction {
     name: string
     uncancellable?: boolean
+    /** It asks for a zone or a card: reading a card meanwhile leaves it standing. */
+    asking?: boolean
     onActionStart?: () => void
     onActionEnd?: () => void
     onActionResume?: () => void

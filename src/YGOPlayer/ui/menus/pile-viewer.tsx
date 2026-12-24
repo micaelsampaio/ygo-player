@@ -10,17 +10,31 @@ import { cancelPendingMenu, openMenuAfterTap, pulseElement, quickActionFor, regi
 /** The zone the card menu of each pile viewer reads (assist-card-actions.ts). */
 const PILE_ZONES: Record<string, string> = { "card-gy-menu": "GY", "card-banish-menu": "B", "card-extra-deck-menu": "ED" };
 
+/** Where the finger went down; past this it scrolls the list and the hold is over. */
+let touchStart = { x: 0, y: 0 };
+const SCROLL_SLOP_PX = 10;
+
 /**
  * The duel's card press events for a card in a pile list or a log row (long-press preview). A card
  * this viewer may not read is not handed on: null, so no ring and no text.
  */
 export function pileCardPressHandlers(duel: YGODuel, shown: Card, zone: string, place?: ReadableCardPlace) {
   const card = mayReadCard(duel, shown, zone, place) ? shown : null;
+  const release = (event: TouchEvent) => duel.events.dispatch("on-card-mouse-up", { card, event: cardPointerEvent(event) });
   return {
     onMouseDown: (event: MouseEvent) => duel.events.dispatch("on-card-mouse-down", { card, event: cardPointerEvent(event) }),
     onMouseUp: (event: MouseEvent) => duel.events.dispatch("on-card-mouse-up", { card, event: cardPointerEvent(event) }),
-    onTouchStart: (event: TouchEvent) => duel.events.dispatch("on-card-mouse-down", { card, event: cardPointerEvent(event) }),
-    onTouchEnd: (event: TouchEvent) => duel.events.dispatch("on-card-mouse-up", { card, event: cardPointerEvent(event) }),
+    onTouchStart: (event: TouchEvent) => {
+      const at = cardPointerEvent(event);
+      touchStart = { x: at.clientX, y: at.clientY };
+      duel.events.dispatch("on-card-mouse-down", { card, event: at });
+    },
+    onTouchMove: (event: TouchEvent) => {
+      const at = cardPointerEvent(event);
+      if (Math.hypot(at.clientX - touchStart.x, at.clientY - touchStart.y) > SCROLL_SLOP_PX) release(event);
+    },
+    onTouchEnd: release,
+    onTouchCancel: release,
   };
 }
 

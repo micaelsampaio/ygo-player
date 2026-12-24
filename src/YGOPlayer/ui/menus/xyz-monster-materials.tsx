@@ -3,6 +3,7 @@ import type { YGODuel } from "../../core/YGODuel";
 import { ActionUiMenu } from "../../actions/ActionUiMenu";
 import { Card, FieldZone } from "ygo-core";
 import { stopPropagationCallback } from "../../scripts/utils";
+import { pileCardPressHandlers } from "./pile-viewer";
 import { onCardImageError } from "../card-image-fallback";
 
 export function XyzMonsterMaterialsMenu({
@@ -47,6 +48,8 @@ export function XyzMonsterMaterialsMenu({
       {materials.map((material: Card) => (
         <div>
           <img
+            {...pileCardPressHandlers(duel, material, "ORU")}
+            alt={material.name}
             onClick={(e) => {
               action.eventData = {
                 duel,
