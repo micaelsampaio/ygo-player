@@ -35,29 +35,6 @@
     height: 32px;
 }
 
-@keyframes ygo-glow-fade {
-    0% {
-        box-shadow: 0 0 0px 0px rgba(255, 210, 0, 0);
-        outline-color: rgba(255, 210, 0, 0);
-    }
-
-    15% {
-        box-shadow: 0 0 12px 4px rgba(255, 210, 0, 0.85), 0 0 24px 8px rgba(255, 170, 0, 0.4);
-        outline-color: rgba(255, 210, 0, 0.9);
-    }
-
-    100% {
-        box-shadow: 0 0 0px 0px rgba(255, 210, 0, 0);
-        outline-color: rgba(255, 210, 0, 0);
-    }
-}
-
-.ygo-player-core .ygo-floating-button.ygo-btn-glow {
-    animation: ygo-glow-fade 1.2s ease-out forwards;
-    outline-width: 2px;
-    outline-style: solid;
-}
-
 .ygo-player-core .ygo-floating-button:hover {
     background-color: var(--ygo-float-button-bg-color-hover);
     border-color: var(--ygo-primary-color);
@@ -111,10 +88,6 @@
             height: 40px;
         }
 
-        #ygo-floating-button-close-mobile {
-            display: block;
-            order: 10;
-        }
     }
 
     /* TABLET  */
@@ -198,4 +171,104 @@
     line-height: 1.35;
     pointer-events: none;
     z-index: 120;
+}
+
+/* The phone's menu: a sheet in words along the bottom, over everything but a dialog. */
+.ygo-player-core .ygo-menu-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 130;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.ygo-player-core .ygo-menu-sheet {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 100dvh;
+    padding: 4px 12px max(12px, env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+    color: #fff;
+    background-color: var(--ygo-background-color);
+    border-radius: var(--ygo-border-radius-medium) var(--ygo-border-radius-medium) 0 0;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.ygo-player-core .ygo-menu-sheet-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+}
+
+.ygo-player-core .ygo-menu-sheet-close {
+    width: 44px;
+    height: 44px;
+}
+
+.ygo-player-core .ygo-menu-row {
+    box-sizing: border-box;
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: #444;
+    cursor: pointer;
+}
+
+.ygo-player-core .ygo-menu-row:focus-visible {
+    outline: 2px solid var(--ygo-primary-color);
+    outline-offset: -2px;
+}
+
+.ygo-player-core .ygo-menu-row:disabled {
+    color: #b5b5b5;
+    background: #2c2c2c;
+    cursor: default;
+}
+
+.ygo-player-core .ygo-menu-row-label {
+    font-weight: bold;
+}
+
+.ygo-player-core .ygo-menu-row-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ygo-player-core .ygo-menu-row-hint {
+    width: 100%;
+    font-size: 13px;
+    line-height: 1.35;
+    color: #d5d5d5;
+}
+
+.ygo-player-core .ygo-menu-row-danger {
+    background: #b71c1c;
 }

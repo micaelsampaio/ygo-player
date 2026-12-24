@@ -249,13 +249,3 @@
     }
 }
 
-/* Mobile aside: the aside scrolls, so let the panel grow with its text. */
-.ygo-player-core .ygo-aside-content .ygo-selected-card-menu.ygo-md-card-panel {
-    height: auto;
-    min-height: 100%;
-    overflow: visible;
-
-    .ygo-md-card-description {
-        overflow-y: visible;
-    }
-}

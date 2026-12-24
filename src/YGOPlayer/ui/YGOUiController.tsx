@@ -98,8 +98,8 @@ export function boardTaken(action: Pick<UiActionState, "type">, menus: ReadonlyA
  * For the page around the player: while a pile, a list or a dialog is open its own buttons over the
  * board step aside (`:has([data-ygo-menu-open])`), or one of them could lie on this menu's Close.
  */
-export function MenuOpenMark({ menus }: { menus: ReadonlyArray<Pick<UiMenuState, "type" | "visible">> }) {
-    return boardTaken(NO_ACTION, menus) ? <span hidden data-ygo-menu-open="" /> : null;
+export function MenuOpenMark({ menus, sheet = false }: { menus: ReadonlyArray<Pick<UiMenuState, "type" | "visible">>; sheet?: boolean }) {
+    return sheet || boardTaken(NO_ACTION, menus) ? <span hidden data-ygo-menu-open="" /> : null;
 }
 
 export interface UiControllerState {
@@ -184,7 +184,8 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
     const [gameConfig, setGameConfig] = useState<UiGameConfig>({ actions: true, startReplay: false, })
     const [action, setAction] = useState<UiActionState>(NO_ACTION)
     const [menus, setMenus] = useState<UiMenuState[]>([])
-    const [showFloatingMenus, setShowFloatingMenus] = useState(isMobileLayout ? false : true);
+    // The phone's menu sheet (a desktop has its rows as buttons).
+    const [menuOpen, setMenuOpen] = useState(false);
 
     const clearAction = () => {
         setAction(prev => {
@@ -201,23 +202,21 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         if (duel) {
             duel.core.setIsMobileLayout(isMobileLayout);
         }
-        if (!isMobileLayout) {
-            setShowFloatingMenus(true);
-        }
+        if (!isMobileLayout) setMenuOpen(false);
     }, [duel, isMobileLayout])
 
     const Action = componentFor(ACTIONS, action.type);
 
     if (!duel) return null;
-    const taken = boardTaken(action, menus);
+    const taken = menuOpen || boardTaken(action, menus);
 
     return <DuelPerspectiveContext.Provider value={duel.perspective}>
-        <MenuOpenMark menus={menus} />
+        <MenuOpenMark menus={menus} sheet={menuOpen} />
         <DuelLogMenu duel={duel} menus={menus} />
         <TimeLine duel={duel} />
         {/* Reads duel.fieldStats while rendering; it can appear after mount. */}
-        <RenderUiRefresh duel={duel}>{() => <BottomRightActions duel={duel} showMenus={showFloatingMenus} toggleMenus={() => setShowFloatingMenus(value => !value)} />}</RenderUiRefresh>
-        {/* Life points, names and the phase always show (R-40): the mobile toggle only hides the action buttons. */}
+        <RenderUiRefresh duel={duel}>{() => <BottomRightActions duel={duel} isMobileLayout={isMobileLayout} menuOpen={menuOpen} setMenuOpen={setMenuOpen} />}</RenderUiRefresh>
+        {/* Life points, names and the phase always show (R-40). */}
         <RenderUiRefresh duel={duel}>{() => <PlayerHUDs duel={duel} visible />}</RenderUiRefresh>
         <TurnBanner duel={duel} />
         <WaitingBanner duel={duel} />
@@ -235,7 +234,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <DecidingReporter duel={duel} />
         <CardLongPressEffect duel={duel} />
         {/* <RotateYourPhoneModal isPortrait={isPortrait} isMobile={isMobile} /> */}
-        <RenderUiRefresh duel={duel}>{() => <LeftMenuPanel duel={duel} isMobileLayout={isMobileLayout} showMenus={showFloatingMenus} />}</RenderUiRefresh>
+        <RenderUiRefresh duel={duel}>{() => <LeftMenuPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>
         <ChainLinkBadges duel={duel} />
         <RenderUiRefresh duel={duel}>{() => <AssistedOptionsPanel duel={duel} isMobileLayout={isMobileLayout} boardTaken={taken} logOpen={menus.some((m) => m.visible !== false && m.type === "duel-log")} />}</RenderUiRefresh>
         <RenderUiRefresh duel={duel}>{() => <CoachPanel duel={duel} isMobileLayout={isMobileLayout} />}</RenderUiRefresh>

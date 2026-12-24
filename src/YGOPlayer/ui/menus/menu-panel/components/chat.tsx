@@ -154,8 +154,11 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const isReplay = duel.config.gameMode === "REPLAY";
-  // The server takes chat lines from the two players only: who watches reads along.
+  // Who watches reads along, and writes only where no hand is hidden (the server refuses it too:
+  // a line from someone who watches could be a hint). Their lines come back marked.
   const watching = duel.client?.type !== YGOClientType.PLAYER;
+  const mayWrite = !watching || duel.ygo.options.hiddenInfo === false;
+  const ownName = watching ? `${duel.client?.username} (watching)` : duel.client.username;
 
   // Messages that came in while the chat was not on screen (a replay's chat is a record, never new).
   const others = chatMessages.filter((m) => !m.owner).length;
@@ -221,7 +224,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
     const toChatMessage = (data: { username: string; message: string }, key: string): ChatMessage => ({
       key,
       username: data.username,
-      owner: data.username === duel.client.username,
+      owner: data.username === ownName,
       at: Date.now(),
       message: lines(data.message),
       text: data.message,
@@ -263,7 +266,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
       duel.ygo.events.off("chat-message", handler);
       duel.events.off("system-chat-message", systemHandler);
     };
-  }, [duel, isReplay]);
+  }, [duel, isReplay, ownName]);
 
   useEffect(() => {
     if (shouldAutoScroll.current) {
@@ -363,7 +366,8 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
           <div ref={messagesEndRef} />
         </div>
 
-        {!isReplay && !watching && <form className="ygo-chat-input" onSubmit={submitMessage}>
+        {!isReplay && !mayWrite && <p className="ygo-chat-readonly">Only the players write here while hands are hidden.</p>}
+        {!isReplay && mayWrite && <form className="ygo-chat-input" onSubmit={submitMessage}>
           <YGOTextArea
             className="ygo-single-line"
             ref={textareaRef}

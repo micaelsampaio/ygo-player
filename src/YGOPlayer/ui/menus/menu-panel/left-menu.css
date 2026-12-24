@@ -239,6 +239,14 @@
       text-align: center;
     }
 
+    .ygo-chat-readonly {
+      margin: 0;
+      padding: 8px 10px;
+      font-size: var(--ygo-font-sm);
+      color: var(--ygo-form-input-placeholder-text-color);
+      text-align: center;
+    }
+
     .ygo-chat-input-footer {
       display: flex;
       align-items: center;
@@ -341,12 +349,6 @@
     }
   }
 }
-/* Phones: the open card text lies above the options panel, the hint, the tips and the prompts
-   (110-120). The panel is a layer of its own, so its aside can't climb over them by itself. */
-.ygo-player-core .ygo-left-menu-panel.ygo-left-menu-aside-open {
-  z-index: 130;
-}
-
 /* Duel Coach lines in the chat: only this player sees them. */
 .ygo-player-core .ygo-chat-message.ygo-chat-coach {
   background: rgba(37, 99, 235, 0.18);

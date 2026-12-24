@@ -32,7 +32,7 @@ afterEach(() => { act(() => root?.unmount()); dom.restore(); vi.unstubAllGlobals
 
 function show(duel: ReturnType<typeof fakeDuel>, isMobileLayout = true) {
   root = createRoot(dom.container as never);
-  act(() => root.render(<LeftMenuPanel duel={duel as never} isMobileLayout={isMobileLayout} showMenus={false} />));
+  act(() => root.render(<LeftMenuPanel duel={duel as never} isMobileLayout={isMobileLayout} />));
 }
 const all = (match: (el: MiniElement) => boolean) => findAll(dom.container as never, match);
 const labels = () => all((el) => el.tagName === "button").map((el) => el.getAttribute("aria-label"));
@@ -116,6 +116,16 @@ describe("the side panel for somebody who watches (DU-17)", () => {
       expect(dom.container.textContent).not.toContain("opponent");
     });
   }
+
+  it("they write only in a duel whose hands are open", () => {
+    const fields = (hiddenInfo?: boolean) => {
+      show(fakeDuel({ client: YGOClientType.SPECTATOR, options: { hiddenInfo } }), false);
+      const found = all((el) => el.tagName === "textarea").length;
+      act(() => root.unmount());
+      return found;
+    };
+    expect([fields(false), fields(true), fields()]).toEqual([1, 0, 0]);
+  });
 
   it("a player keeps them", () => {
     show(fakeDuel(), false);
