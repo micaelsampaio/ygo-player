@@ -88,13 +88,15 @@ export type { MiniElement };
 /** Installs `document` / `window` globals; returns the container to mount into and a restore function. */
 export function installMiniDom(): { container: MiniElement; restore: () => void } {
   const g = globalThis as Record<string, unknown>;
-  const saved = { document: g.document, window: g.window, HTMLIFrameElement: g.HTMLIFrameElement, IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT };
+  const saved = { document: g.document, window: g.window, HTMLIFrameElement: g.HTMLIFrameElement, requestAnimationFrame: g.requestAnimationFrame, cancelAnimationFrame: g.cancelAnimationFrame, IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT };
   const doc = new MiniDocument();
   const win = { document: doc, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {}, event: undefined };
   doc.defaultView = win;
   g.document = doc;
   g.window = win;
   g.HTMLIFrameElement = win.HTMLIFrameElement;
+  g.requestAnimationFrame = (cb: (at: number) => void) => setTimeout(() => cb(performance.now()), 16);
+  g.cancelAnimationFrame = (id: ReturnType<typeof setTimeout>) => clearTimeout(id);
   g.IS_REACT_ACT_ENVIRONMENT = true;
   const container = doc.createElement("div");
   doc.body.appendChild(container);

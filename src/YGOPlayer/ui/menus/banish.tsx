@@ -1,4 +1,4 @@
-import { challengeMark } from "../../domain/readable-card";
+import { seesBanishedCard } from "../../domain/readable-card";
 import type { YGODuel } from "../../core/YGODuel";
 import { Banish as GameBanish } from "../../../YGOPlayer/game/Banish";
 import { Card } from "ygo-core";
@@ -38,7 +38,7 @@ export function Banish({
         const isPlayerPOV = duel.perspective.isPlayerPOV(banish.player);
         return cards.map((card: Card) => {
           // A face-down banished card of the opponent's: its back, and no menu.
-          const isVisible = (!card.position?.includes("facedown") || isPlayerPOV) && challengeMark(duel, card, banish.player === 1 ? "B2" : "B", card.position) !== false;
+          const isVisible = seesBanishedCard(duel, card, banish.player);
           return (
             <div key={card.index}>
               <div

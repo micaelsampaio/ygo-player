@@ -21,6 +21,7 @@ import { staleOwnTurnOptions } from "./stale-own-turn";
 import { chainDialogFor } from "./chain-dialog-rule";
 import { HighlightTarget, promptTargets, rowHighlightTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
 import { useAskAgain } from "./use-ask-again";
+import { useUnread } from "./use-unread";
 import { usePanelPlacement } from "./use-panel-placement";
 import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
@@ -353,7 +354,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     : null;
   const idleNudge = useIdleFor(nudgeText !== null, `${turnState.turn}|${turnState.phase}|${result.available ? result.pending : "-"}|${optionCount}|${duel.ygo?.duelLog?.logs?.length ?? 0}`);
   // The first-turn nudge (first-turn-nudge.ts): a first-time player's "Your turn: do X", at once, until dismissed.
-  const busy = pendingKey !== null || held;
+  // Answered: the question on screen stays closed until the engine's next one is here (on the bot's
+  // turn that can take a minute), or a second tap would answer the next one unseen.
+  const busy = pendingKey !== null || held || controller.answered;
+  const unread = useUnread(resultSeq, isActive && !busy);
   const hintPhase = turnState.phase;
   const autoRow = enabled && isActive ? autoAdvanceRow({
     botDuel: botDuelRoom,
@@ -510,11 +514,11 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         refresh({ hold: true });
       });
   };
-  const choose = (row: OptionRow) => send(row.key, row.commandType, row.data);
-  autoActionRef.current = () => { if (autoRow && !busy) choose(autoRow); };
+  const choose = (row: OptionRow) => { if (!unread()) send(row.key, row.commandType, row.data); };
+  autoActionRef.current = () => { if (autoRow) send(autoRow.key, autoRow.commandType, autoRow.data); };
   const hintAction = () => {
     const hint = turnHint.shown;
-    if (!hint || busy) return;
+    if (!hint || busy || unread()) return;
     if (hint.action === "next-phase" && nextPhaseRowNow) choose(nextPhaseRowNow);
     else if (hint.action === "pass" && passRowNow) choose(passRowNow);
     else if (hint.action === "end-turn") { turnHint.commandSent(); void endTurn(duel); }
@@ -532,6 +536,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     const focused = document.activeElement;
     if (focused instanceof HTMLButtonElement || focused instanceof HTMLSelectElement) return false;
     if (busy) return false;
+    if (unread()) return true;
     if (prompt) {
       // "Activate …'s effect?" and the other yes/no questions: Space is Yes.
       if (prompt.kind === "yesNo" || prompt.kind === "effectYesNo") {
@@ -549,8 +554,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     choose(row);
     return true;
   };
-  const respondPrompt = (key: string, data: PromptResponse) => {
-    if (busy) return;
+  const respondPrompt = (key: string, data: PromptResponse, byDrop = false) => {
+    if (busy || (!byDrop && unread())) return;
     setAnsweredPrompt(prompt);
     send(`prompt:${key}`, "Respond Prompt", data);
   };

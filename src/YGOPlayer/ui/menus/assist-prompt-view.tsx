@@ -49,6 +49,9 @@ function useOffsetParentContainer<T extends HTMLElement>() {
   return [probeRef, container] as const;
 }
 
+/** Answers the prompt. `byDrop`: a card dropped from the hand answers it, not a tap on the question. */
+type PromptRespond = (key: string, data: PromptResponse, byDrop?: boolean) => void;
+
 /** A button in the "Your choice" section — same look as the option rows. */
 function ChoiceButton({ label, where, onClick, disabled, busy, selected, highlight, onHover }: {
   label: string;
@@ -123,7 +126,7 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
   prompt: PromptData;
   busy: boolean;
   pendingKey: string | null;
-  respond: (key: string, data: PromptResponse) => void;
+  respond: PromptRespond;
   inDialog?: boolean;
 }) {
   const [picked, setPicked] = useState<EnginePlace[]>([]);
@@ -132,9 +135,9 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
   // With nothing to click on the field, the list is the only way to answer.
   const [listOpen, setListOpen] = useState(onField.length === 0);
 
-  const pick = (place: EnginePlace) => {
+  const pick = (place: EnginePlace, byDrop = false) => {
     const result = pickZone(prompt, picked, place);
-    if (result.done) respond(`zone:${place.player}:${place.loc}:${place.seq}`, result.data);
+    if (result.done) respond(`zone:${place.player}:${place.loc}:${place.seq}`, result.data, byDrop);
     else setPicked(result.picked);
   };
   // A card just dropped on a zone from the hand: that zone is the answer (when the engine offers it).
@@ -145,7 +148,7 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
   useEffect(() => {
     if (!dropPlace || busy) return;
     duel.assistController.markDropPlaced();
-    pick(dropPlace);
+    pick(dropPlace, true);
     // dropPlaceKey is dropPlace's identity (rebuilt every render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropPlaceKey, busy]);
@@ -222,7 +225,7 @@ function PositionFieldChoice({ duel, prompt, busy, pendingKey, respond, fallback
   prompt: PromptData;
   busy: boolean;
   pendingKey: string | null;
-  respond: (key: string, data: PromptResponse) => void;
+  respond: PromptRespond;
   fallback: ReactNode;
   inDialog?: boolean;
 }) {
@@ -316,7 +319,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
   coachPick?: CoachPick | null;
   busy: boolean;
   pendingKey: string | null;
-  respond: (key: string, data: PromptResponse) => void;
+  respond: PromptRespond;
   onHover: (target: HighlightTarget | null) => void;
   /** Shown as the choice dialog over the board (Master Duel style): a pile choice is made in the
    * pile view only, so the dialog drops its own list and hides while the pile view is open. */
@@ -454,7 +457,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
   useEffect(() => {
     if (dropPosition === null || busy) return;
     duel.assistController.clearDropIntent();
-    respond(`position:${dropPosition}`, { position: dropPosition });
+    respond(`position:${dropPosition}`, { position: dropPosition }, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropPosition, busy]);
 

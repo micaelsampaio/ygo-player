@@ -32,6 +32,7 @@ async function open(answer: unknown, options: Record<string, unknown>) {
   root = createRoot(dom.container as never);
   act(() => root.render(<AssistedOptionsPanel duel={duel} />));
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(500); }); // the question is read
 }
 
 const isShown = (el: MiniElement): boolean => {

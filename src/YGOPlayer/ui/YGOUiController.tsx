@@ -227,7 +227,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <BoardDesyncBanner duel={duel} />
         {/* A saved replay that skipped moves it could not show says so (item 114). */}
         {duel.config.gameMode === "REPLAY" && <ReplaySkipNotice duel={duel} />}
-        <SlowDuelSuggestion duel={duel} />
+        <SlowDuelSuggestion duel={duel} boardTaken={taken} />
         <PerfHud duel={duel} />
         <BattleForecast duel={duel} />
         <PresenceReporter duel={duel} />

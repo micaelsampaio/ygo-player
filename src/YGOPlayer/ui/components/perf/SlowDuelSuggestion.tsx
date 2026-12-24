@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { YGODuel } from "../../../core/YGODuel";
 import { SLOW_CHECK_MS, SlowDuelAdvisor } from "../../../core/perf-monitor";
+import { RELAY_DECISION_EVENT } from "../../local-deciding";
 
 export const SLOW_DUEL_TEXT = "This duel is running slowly on this device. Try Visuals: Slim?";
+
+/** How long after a question the notice comes back: the second tap of a double tap on its answer must not land on it. */
+const BACK_AFTER_MS = 1500;
 
 export function SlowDuelSuggestionView({ onSwitch, onDismiss }: { onSwitch(): void; onDismiss(): void }) {
   return (
@@ -21,10 +25,22 @@ export function SlowDuelSuggestionView({ onSwitch, onDismiss }: { onSwitch(): vo
 /**
  * Suggests Visuals: Slim when this duel's frames stay slow (SlowDuelAdvisor): at most once a
  * duel, not after "Not now" in this session, never while Slim. Only the click changes the level.
+ * Never over a question's buttons or something the player opened (`boardTaken`).
  */
-export function SlowDuelSuggestion({ duel }: { duel: YGODuel }) {
+export function SlowDuelSuggestion({ duel, boardTaken = false }: { duel: YGODuel; boardTaken?: boolean }) {
   const advisor = useRef<SlowDuelAdvisor | null>(null);
   const [shown, setShown] = useState(false);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    let back: ReturnType<typeof setTimeout> | undefined;
+    const onDecision = ({ open }: { open: boolean }) => {
+      clearTimeout(back);
+      if (open) setAsking(true);
+      else back = setTimeout(() => setAsking(false), BACK_AFTER_MS);
+    };
+    duel.events.on(RELAY_DECISION_EVENT, onDecision);
+    return () => { clearTimeout(back); duel.events.off(RELAY_DECISION_EVENT, onDecision); };
+  }, [duel]);
   useEffect(() => {
     advisor.current = new SlowDuelAdvisor();
     const timer = setInterval(() => {
@@ -36,7 +52,7 @@ export function SlowDuelSuggestion({ duel }: { duel: YGODuel }) {
     }, SLOW_CHECK_MS);
     return () => clearInterval(timer);
   }, [duel]);
-  if (!shown) return null;
+  if (!shown || asking || boardTaken) return null;
   return <SlowDuelSuggestionView
     onSwitch={() => { duel.settings.setVisuals("slim"); setShown(false); }}
     onDismiss={() => { advisor.current?.snooze(); setShown(false); }}

@@ -1,8 +1,9 @@
-import { YGOCore, YGODuelEvents } from "ygo-core";
+import { YGOCore, YGODuelEvents, YGOGameUtils } from "ygo-core";
 import { YGODuel } from "../../../core/YGODuel";
 import { memo } from "react";
 import { DuelLogContainer, DuelLogRow } from "./duel-log-components";
 import { pileCardPressHandlers } from "../pile-viewer";
+import { challengeMark } from "../../../domain/readable-card";
 
 import { clickableProps } from "../../components/a11y";
 import { onCardImageError } from "../../card-image-fallback";
@@ -28,7 +29,7 @@ export const StartHandLogRow = memo(function ({
               const card = ygo.state.getCardData(cardData.id)!;
               if (!card) return null;
 
-              if (!showCards) return <div>
+              if (!showCards || challengeMark(duel, card, YGOGameUtils.createZone("H", log.player), undefined) === false) return <div>
                 <img
                   crossOrigin="anonymous"
                   src={duel.cardBackUrl()}
