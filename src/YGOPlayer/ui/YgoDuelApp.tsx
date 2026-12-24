@@ -7,7 +7,7 @@ import { YGOClient } from "ygo-core";
 import { animationsReduced, isSlimMode } from "../core/slim-mode";
 import { rootClassName } from "./root-class";
 
-/** The "Reduce animations" and "Slim mode" settings, kept in sync for the root classes (CSS animations stop; slim hides the timeline). */
+/** The "Reduce animations" and "Slim mode" settings, kept in sync for the root classes (CSS animations stop; slim hides a duel's timeline). */
 function useMotionSettings(duel: YGODuel | undefined): { reduce: boolean; slim: boolean } {
     const [state, setState] = useState({ reduce: false, slim: false });
     useEffect(() => {

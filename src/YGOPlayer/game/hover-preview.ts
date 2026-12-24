@@ -17,12 +17,12 @@ function canHover(): boolean {
  * whether the card is visible to this viewer; setSelectedCard still hides an opponent's face-down
  * card.
  */
-export function previewCardOnHover(duel: YGODuel, player: number, card: Card | null | undefined) {
+export function previewCardOnHover(duel: YGODuel, player: number, card: Card | null | undefined, zone?: string) {
   cancelCardPreview();
   if (!card || !canHover()) return;
   timer = setTimeout(() => {
     timer = null;
-    duel.gameActions.setSelectedCard({ player, card });
+    duel.gameActions.setSelectedCard({ player, card, zone });
   }, HOVER_DELAY_MS);
 }
 

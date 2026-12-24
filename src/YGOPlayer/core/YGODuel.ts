@@ -6,7 +6,7 @@ import { storedChainStops } from "../ui/menus/duel-preferences";
 import { globalUniforms, YGOPlayerCore } from "./YGOPlayerCore";
 import { FrameSampler } from "./perf-monitor";
 import { YGODuelState, YGOUiElement } from "../types";
-import { YGOCore, YGOReplayData, YGOServerGameStateData, YGOGameUtils, YGOClientType, YGOCommandScope, YGOCommands, YGOPlayerRemoteActions } from "ygo-core";
+import { YGOCore, YGOReplayData, YGOServerGameStateData, YGOGameUtils, YGOClientType, YGOCommandScope, YGOCommands, YGODuelEvents, YGOPlayerRemoteActions } from "ygo-core";
 import { YGOEntity } from "./YGOEntity";
 import { GameController } from "../game/GameController";
 import { EventBus } from "../scripts/event-bus";
@@ -52,6 +52,7 @@ import { YGOCoachController } from "./YGOCoachController";
 import { YGOPlayerLogger } from "./YGOPlayerLogger";
 import { handleBoardDesync } from "../domain/board-desync";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
+import type { YGOEndGameInfo } from "../domain/end-game";
 import type { YGOAssistActions } from "../types";
 import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
 
@@ -124,6 +125,16 @@ export class YGODuel {
   public manualAttacks = false;
   /** The "Your turn" hint banner is up (ui/menus/use-turn-hint.ts): the first-duel tips wait for it. */
   public turnHintShowing = false;
+  /** The board and the UI are up (startDuel). Until then the server's moves wait (YGOServerActions.early). */
+  public started = false;
+  /** The board is built (load); the UI comes next. */
+  public boardBuilt = false;
+  /** What the host said of the end (updateEndGame): the end-of-duel overlay reads it. */
+  public endGameInfo: YGOEndGameInfo = {};
+  /** Surrender was pressed on this client (duel-actions admitDefeat). */
+  public surrendered = false;
+  /** The host showed the result itself (showEndGame): a defeat that plays later does not open it again. */
+  public endShownByHost = false;
   private loadingTask: PromiseTask;
 
   constructor({
@@ -384,6 +395,7 @@ export class YGODuel {
 
       this.updateField();
 
+      this.boardBuilt = true;
       this.serverActions.server.setClientReady();
     } catch (error) {
       this.logger.error("YGODuel", "load failed:", error);
@@ -471,9 +483,46 @@ export class YGODuel {
     });
   }
 
-  // @deprecated
+  /**
+   * The board is built and the UI listens (YgoDuelApp): what the server sent meanwhile plays now.
+   * Before, a move that came while the cards were still downloading threw, and a defeat that
+   * played before the UI was up was never shown.
+   */
   public startDuel() {
+    if (this.started) return;
+    this.started = true;
+    this.serverActions.playEarly();
+    this.showEndIfAlreadyOver();
+  }
 
+  /** A room opened just as its duel ended: the defeat is in the state it was given, which plays without a screen. */
+  private showEndIfAlreadyOver() {
+    if (this.config.gameMode === "REPLAY" || !this.serverActions.room.id()) return;
+    const last = this.ygo.duelLog?.logs?.at(-1);
+    if (last?.type === YGODuelEvents.LogType.AdmitDefeat && typeof last.player === "number") this.showEndGame(last.player);
+  }
+
+  /** The duel is over: its result on screen. */
+  private endWith(loser: number | null) {
+    this.endDuel();
+    this.events.dispatch("set-ui-menu", { group: "game-overlay", type: "duel-endgame-overlay", data: { loser } });
+  }
+
+  /**
+   * The host knows the duel is over and this board has not shown it (a slow device still playing
+   * its queue, a defeat that never reached it): the result now. `null`: nobody won.
+   */
+  public showEndGame(loser: number | null) {
+    if (this.endShownByHost) return;
+    this.endShownByHost = true;
+    this.endWith(loser);
+    this.events.dispatch("game-defeat", { player: loser ?? -1 });
+  }
+
+  /** What the host knows of the end; an overlay that is up shows it at once. */
+  public updateEndGame(info: YGOEndGameInfo) {
+    this.endGameInfo = { ...this.endGameInfo, ...info };
+    this.events.dispatch("render-ui");
   }
 
   private boardDesynced = false;

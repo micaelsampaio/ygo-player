@@ -7,7 +7,7 @@ import { pileCardPressHandlers } from "../pile-viewer";
 import { memo } from "react";
 import { activatedEffectRanges, activatedEffectText } from "../../../domain/activated-effect";
 import { canOpenCardDetail, openActivatedCardDetail } from "../../open-card-detail";
-import type { ReadableCardPlace } from "../../../domain/readable-card";
+import { challengeMark, type ReadableCardPlace } from "../../../domain/readable-card";
 import { THINKING_PAUSE_ATTR } from "../../detail-thinking";
 import type { YGOPerspective } from "../../../core/YGOPerspective";
 import { useDuelPerspective } from "../../duel-perspective";
@@ -53,6 +53,9 @@ export const DefaultLogRow = memo(
     const originZoneClassName = getZoneData(perspective, orginZone)!;
     const zoneClassName = getZoneData(perspective, zone)!;
     const isFaceDown = SHOW_CARD_COMMANDS.has(log.type) ? false : HIDE_CARD_COMMANDS.has(log.type) ? true : log.position ? !log.position.includes("faceup") : false;
+    // A challenge's hidden card that was not turned up: neither its picture nor its name.
+    const place = logPlace(log, zone || orginZone);
+    const isHidden = isFaceDown || (!place.revealed && challengeMark(duel, card, zone || orginZone || "", place.position) === false);
     const defenseData = isDefenseData(zone || orginZone, log.position);
     // An activation row (a face-up card): a click on it opens the card's detail, the effect underlined.
     const openDetail = log.type === YGODuelEvents.LogType.Activate && !isFaceDown && canOpenCardDetail(card)
@@ -63,12 +66,12 @@ export const DefaultLogRow = memo(
       <DuelLogRow log={log}>
         <DuelLogContainer>
           <div className="ygo-duel-log-default-row">
-            <div className="ygo-text-sm ygo-mb-1 ygo-text-bold">{isFaceDown ? "" : card.name}</div>
+            <div className="ygo-text-sm ygo-mb-1 ygo-text-bold">{isHidden ? "" : card.name}</div>
             <div className="ygo-flex ygo-gap-2">
               <div className="ygo-duel-log-card">
                 {log.chainLink ? <span className={`ygo-duel-log-chain-badge ygo-player-${perspective.getPlayerCssIndex(log.player)}`} aria-hidden="true">{log.chainLink}</span> : null}
                 {
-                  isFaceDown ? <>
+                  isHidden ? <>
                     <img
                       crossOrigin="anonymous"
                       src={duel.cardBackUrl()}
@@ -76,8 +79,8 @@ export const DefaultLogRow = memo(
                     />
                   </> : <>
                     <img
-                      {...pileCardPressHandlers(duel, card, zone || orginZone || "", logPlace(log, zone || orginZone))}
-                      {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card }), card.name)}
+                      {...pileCardPressHandlers(duel, card, zone || orginZone || "", place)}
+                      {...clickableProps(() => duel.gameActions.setSelectedCard({ player: log.player, card, zone: zone || orginZone }), card.name)}
                       crossOrigin="anonymous"
                       src={duel.assets.cardImageUrl(card)}
                       onError={onCardImageError(duel, card)}
@@ -103,6 +106,7 @@ export const DefaultLogRow = memo(
                       viewer: perspective.playerIndex,
                       seesOpponentCards: !!duel.config?.options?.showCards || !!duel.config?.options?.revealOpponentCards,
                       nameOf: (id) => ygo.state.getCardData(id)?.name,
+                      isHidden: (target) => challengeMark(duel, target, target.zone ?? "", target.position) === false,
                     })).join(", ")}
                   </div>
                 ) : null}
@@ -168,12 +172,16 @@ function LogEffectText({ text, onOpen }: { text: string | undefined; onOpen?: ()
  */
 export function targetName(
   target: { id: number; zone?: string; position?: string },
-  { viewer, seesOpponentCards, nameOf }: { viewer: number | undefined; seesOpponentCards: boolean; nameOf: (id: number) => string | undefined },
+  { viewer, seesOpponentCards, nameOf, isHidden }: {
+    viewer: number | undefined; seesOpponentCards: boolean; nameOf: (id: number) => string | undefined;
+    /** A challenge keeps this card hidden, also where the opponent's cards show. */
+    isHidden?: (target: { id: number; zone?: string; position?: string }) => boolean;
+  },
 ): string {
   const onField = !!target.zone && /^(M|S|EMZ|F)/.test(target.zone);
   const owner = target.zone ? zoneOwner(target.zone) : undefined;
   const faceDown = !!target.position && !target.position.includes("faceup");
-  const hidden = target.id === 0 || (faceDown && !seesOpponentCards && owner !== undefined && owner !== viewer);
+  const hidden = target.id === 0 || !!isHidden?.(target) || (faceDown && !seesOpponentCards && owner !== undefined && owner !== viewer);
   if (hidden) return onField ? "a Set card" : "a card";
   return nameOf(target.id) ?? "a card";
 }

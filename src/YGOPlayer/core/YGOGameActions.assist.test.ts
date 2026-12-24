@@ -36,6 +36,7 @@ function setup(initial: any, answers: any[]) {
     },
     serverActions: { getActivePlayer: () => 0 },
     execCommand: vi.fn(),
+    fields: [{ settings: { showCards: true } }, { settings: { showCards: false } }],
     gameController: { getComponent: () => ({ startSelection: vi.fn(), startMultipleSelection: vi.fn() }) },
     ygo: { state: { fields: [{ extraDeck: [] }, { extraDeck: [] }], registerCardData: vi.fn() }, options: { assistedMode: true } },
   };

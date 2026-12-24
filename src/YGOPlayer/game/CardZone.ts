@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mayReadCard } from "../domain/readable-card";
+import { challengeMark, mayReadCard } from "../domain/readable-card";
 import type { YGODuel } from "../core/YGODuel";
 import { YGOEntity } from "../core/YGOEntity";
 import type { YGOUiElement } from "../types";
@@ -101,7 +101,8 @@ export class CardZone extends YGOEntity implements YGOUiElement {
     if (this.canViewCard()) {
       this.duel.gameActions.setSelectedCard({
         player: this.zoneData.player,
-        card: this.getCardReference()
+        card: this.getCardReference(),
+        zone: this.zone,
       })
     } else {
       this.duel.gameActions.setSelectedCard({
@@ -190,7 +191,7 @@ export class CardZone extends YGOEntity implements YGOUiElement {
   onMouseEnter(event: MouseEvent): void {
     this.mesh.material = this.hoverMaterial;
     const card = this.getCardReference();
-    if (card && this.canViewCard()) previewCardOnHover(this.duel, this.zoneData.player, card);
+    if (card && this.canViewCard()) previewCardOnHover(this.duel, this.zoneData.player, card, this.zone);
   }
 
   onMouseLeave(event: MouseEvent): void {
@@ -212,7 +213,7 @@ export class CardZone extends YGOEntity implements YGOUiElement {
 
     if (this.card) this.card.destroy();
 
-    this.card = new GameCard({ duel: this.duel, card });
+    this.card = new GameCard({ duel: this.duel, card, withholdFace: true });
 
     this.card.gameObject.scale.copy(this.scale);
 
@@ -305,6 +306,9 @@ export class CardZone extends YGOEntity implements YGOUiElement {
   }
 
   private canViewCard() {
+    const card = this.getCardReference();
+    const mark = card ? challengeMark(this.duel, card, this.zone, card.position) : undefined;
+    if (mark !== undefined) return mark;
     if (this.canInteract()) return true;
 
     return !this.isCardFaceDown();

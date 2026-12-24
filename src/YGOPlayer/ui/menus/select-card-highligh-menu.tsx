@@ -69,9 +69,7 @@ export function SelectedCardHighlightedMenu({
   const badge = cardBadge(card);
   const frame = cardFrameKind(card);
 
-  return <Modal.Dialog close={closeDialog} visible className="ygo-md-highlight-dialog" labelledBy={nameId} onContextMenu={() => {
-    duel.events.dispatch("close-ui-menu", { type: "selected-card-highlight" });
-  }}>
+  return <Modal.Dialog close={closeDialog} visible className="ygo-md-highlight-dialog" labelledBy={nameId} onContextMenu={closeDialog}>
     <div className={`ygo-md-surface ygo-md-highlight ygo-md-frame-${frame}`} {...(thinking ? { [THINKING_PAUSE_ATTR]: "" } : {})}>
       <span className="ygo-md-corners" aria-hidden="true" />
 

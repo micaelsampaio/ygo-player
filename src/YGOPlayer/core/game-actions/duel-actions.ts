@@ -130,6 +130,7 @@ export class DuelActions extends CardActions {
   public admitDefeat({ player }: {
     player: number
   }) {
+    this.duel.surrendered = true;
     this.duel.execCommand(new YGOCommands.AdmitDefeatCommand({
       player
     }))

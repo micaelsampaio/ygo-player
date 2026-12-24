@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Card } from "ygo-core";
+import { Card, YGOGameUtils } from "ygo-core";
 import type { YGODuel } from "../core/YGODuel";
 import { YGOEntity } from "../core/YGOEntity";
 import { GameCardHand } from "./GameCardHand";
@@ -7,6 +7,7 @@ import { CARD_HEIGHT_SIZE } from "../constants";
 import { GameHandZone } from "./GameHandZone";
 import { stopPulse } from "./object-pulse";
 import { handLayerZ } from "./hand-stack";
+import { challengeMark } from "../domain/readable-card";
 
 export class GameHand extends YGOEntity {
   private duel: YGODuel;
@@ -136,7 +137,8 @@ export class GameHand extends YGOEntity {
       // The face shows when the cards are visible to this client, not only when it controls them:
       // revealOpponentCards ("Show the bot's cards") shows the bot's hand without control, and with
       // controlCards here its faces were the hidden material (black).
-      handCard.setIsVisible(this.duel.fields[this.player].settings.showCards);
+      // A challenge's hidden card that went from the field to the hand stays a card back.
+      handCard.setIsVisible(this.duel.fields[this.player].settings.showCards && challengeMark(this.duel, handCard.card, YGOGameUtils.createZone("H", this.player), undefined) !== false);
     }
   }
 

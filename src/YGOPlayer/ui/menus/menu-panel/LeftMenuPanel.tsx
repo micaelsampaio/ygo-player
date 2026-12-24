@@ -25,6 +25,13 @@ function readCollapsed(): boolean {
   return safeGetItem(COLLAPSED_KEY) === "1";
 }
 
+/**
+ * A press on the panel, the chat or the round buttons is not one on the card under them. Only stopped:
+ * the default stays, or a press would not put the cursor in the chat's field, nor Send send.
+ */
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+const NOT_THE_BOARD = { role: "presentation", onClick: stop, onMouseDown: stop, onMouseUp: stop, onMouseMove: stop } as const;
+
 /** The Card Info section folded away (the chat then takes the panel), remembered in this browser. */
 const CARD_INFO_COLLAPSED_KEY = "ygo-card-info-collapsed";
 
@@ -77,7 +84,7 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
   }, [duel]);
 
   return <>
-    {isMobileLayout && <div className="ygo-left-menu-panel-mobile">
+    {isMobileLayout && <div className="ygo-left-menu-panel-mobile" {...NOT_THE_BOARD}>
       {/* Pass stays reachable while the other floating buttons are folded away. */}
       {plays && <PlayerRemoteActionsComponent duel={duel} compact />}
       {/* The chat too: a message from the other player or the Judge must be seen. */}
@@ -106,7 +113,7 @@ export function LeftMenuPanel({ duel, isMobileLayout, showMenus }: { duel: YGODu
     </div>}
 
 
-    <div className={`ygo-left-menu-panel ${isMobileLayout && openMenu === LEFT_MENUS.SELECTED_CARD ? "ygo-left-menu-aside-open" : ""} ${isMobileLayout && chatOpen ? (asked ? "ygo-left-menu-chat-under-prompt" : "ygo-left-menu-chat-open") : ""} ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`}>
+    <div className={`ygo-left-menu-panel ${isMobileLayout && openMenu === LEFT_MENUS.SELECTED_CARD ? "ygo-left-menu-aside-open" : ""} ${isMobileLayout && chatOpen ? (asked ? "ygo-left-menu-chat-under-prompt" : "ygo-left-menu-chat-open") : ""} ${collapsed ? "ygo-left-menu-collapsed" : ""} ${cardInfoCollapsed ? "ygo-card-info-collapsed" : ""}`} {...NOT_THE_BOARD}>
       <button
         className="ygo-left-menu-collapse"
         onClick={toggleCollapsed}

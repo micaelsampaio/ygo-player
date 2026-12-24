@@ -128,3 +128,50 @@ describe("GameCardHand: a card activated from the hand", () => {
     expect(frontOf(hand)).toBe("hidden.jpg");
   });
 });
+
+describe("GameCard: a challenge's face-down card", () => {
+  const look = (known: boolean | undefined, settings: { seeThrough: boolean; showCards: boolean }) => {
+    const duel = makeDuel();
+    duel.settings.getShowFaceDownCardsTransparent = () => settings.seeThrough;
+    Object.assign(duel.fields[1].settings, { showCards: settings.showCards });
+    const card = { ...placeholder(), id: 44095762, name: "Mirror Force", known, images: { small_url: "Mirror Force.jpg" } } as unknown as Card;
+    const gameCard = new GameCard({ duel, card, stats: false });
+    gameCard.updateCardStats({ zone: "S", player: 1, zoneIndex: 1 } as never);
+    // The see-through face is a mesh of its own; the card back is the card itself.
+    return gameCard.gameObject.visible ? "card back" : "see-through";
+  };
+
+  it("known: looks known to the solver, whatever the see-through setting", () => {
+    expect(look(true, { seeThrough: false, showCards: false })).toBe("see-through");
+    expect(look(true, { seeThrough: true, showCards: false })).toBe("see-through");
+  });
+
+  it("hidden: a card back, also in a replay that shows all cards", () => {
+    expect(look(false, { seeThrough: true, showCards: true })).toBe("card back");
+    expect(look(false, { seeThrough: true, showCards: false })).toBe("card back");
+  });
+
+  it("hidden: asks for its picture only once it is turned up", () => {
+    const duel = makeDuel();
+    const asked = () => vi.mocked(duel.assets.getTexture).mock.calls.map(([url]) => url);
+    const card = { ...placeholder(), id: 44095762, name: "Mirror Force", known: false, images: { small_url: "Mirror Force.jpg" } } as unknown as Card;
+    const gameCard = new GameCard({ duel, card, stats: false, withholdFace: true });
+    expect(asked()).not.toContain("Mirror Force.jpg");
+    card.position = "faceup";
+    expect(gameCard.syncFaces()).toBe(true);
+    expect(frontTextureName(gameCard.gameObject)).toBe("Mirror Force.jpg");
+    expect(gameCard.syncFaces()).toBe(false);
+  });
+
+  it("hidden: its picture is there when it goes to the Graveyard, still face-down", () => {
+    const card = { ...placeholder(), id: 44095762, name: "Mirror Force", known: false, images: { small_url: "Mirror Force.jpg" } } as unknown as Card;
+    const gameCard = new GameCard({ duel: makeDuel(), card, stats: false, withholdFace: true });
+    gameCard.syncFaces({ reveal: true });
+    expect(frontTextureName(gameCard.gameObject)).toBe("Mirror Force.jpg");
+  });
+
+  it("no mark: as before", () => {
+    expect(look(undefined, { seeThrough: true, showCards: true })).toBe("see-through");
+    expect(look(undefined, { seeThrough: true, showCards: false })).toBe("card back");
+  });
+});

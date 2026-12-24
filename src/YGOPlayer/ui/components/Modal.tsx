@@ -2,6 +2,8 @@ import React, { createContext, useContext } from 'react';
 import { stopPropagationCallback } from '../../scripts/utils';
 import { clickableProps } from './a11y';
 
+const stopPress = (e: React.SyntheticEvent) => e.stopPropagation();
+
 type ModalContextType = {
     visible: boolean;
     /** Closes the dialog; a click's event stops here first. */
@@ -64,7 +66,8 @@ function Dialog({
                 role="presentation"
                 onContextMenu={onContextClick}
                 onClick={closeModal}
-                onMouseDown={stopPropagationCallback}
+                // Not its default too: a press in a text field of the dialog must put the cursor there.
+                onMouseDown={stopPress}
                 onMouseMove={stopPropagationCallback}
             >
                 <div className={`ygo-player-dialog ${size ? `ygo-${size}` : ''} ${className || ''}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy} onClick={stopPropagationCallback}>

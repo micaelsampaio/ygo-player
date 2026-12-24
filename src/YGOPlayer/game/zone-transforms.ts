@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Card, FieldZone, FieldZoneData, YGOGameUtils } from "ygo-core";
 import type { YGODuel } from "../core/YGODuel";
+import { challengeMark } from "../domain/readable-card";
 import type { CardZone } from "./CardZone";
 
 /**
@@ -24,7 +25,9 @@ export function getCardRotationFromFieldZoneData(
   if (zoneData.zone === "GY") {
     // GY do nothig let go as default rotation
   } else if (zoneData.zone === "H") {
-    if (!field.settings.showCards && !duel.perspective.isPlayerPOV(zoneData.player)) {
+    const seen = field.settings.showCards || duel.perspective.isPlayerPOV(zoneData.player);
+    // A challenge's hidden card flies to the hand as a card back.
+    if (!seen || challengeMark(duel, card, YGOGameUtils.createZone("H", zoneData.player), undefined) === false) {
       rotation.set(0, THREE.MathUtils.degToRad(180), 0);
     }
     // do nothig let go as default rotation

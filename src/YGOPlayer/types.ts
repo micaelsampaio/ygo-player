@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { type YGOClient, type YGOSerializedCommand } from "ygo-core";
-import type { YGOEndGameAction, YGOEndGameActionLabels } from "./ui/duel-status";
+import type { YGOEndGameAction, YGOEndGameActionLabels, YGOEndGameInfo } from "./domain/end-game";
 import type { YGOPlayerErrorHandler } from "./core/YGOPlayerLogger";
 
-export type { YGOEndGameAction, YGOEndGameActionLabels };
+export type { YGOEndGameAction, YGOEndGameActionLabels, YGOEndGameInfo };
 import {
   Card,
   CardData,

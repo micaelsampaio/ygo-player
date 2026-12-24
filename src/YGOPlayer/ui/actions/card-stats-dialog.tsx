@@ -5,6 +5,7 @@ import { YGODuel } from "../../core/YGODuel";
 import { YGOSelect } from "../components/select";
 import { YGOInput } from "../components/Input";
 import { onCardImageError } from "../card-image-fallback";
+import { challengeMark, SET_CARD_NAME } from "../../domain/readable-card";
 
 const levelOptions = [
     { label: "1", value: "1" },
@@ -23,6 +24,8 @@ const levelOptions = [
 
 export function CardStatsDialog({ duel, card, player, originZone, clearAction }: { duel: YGODuel, card: Card, originZone: FieldZone, player: number, clearAction: () => void; }) {
 
+    // A challenge's hidden card, on a board where one person plays both sides.
+    const mark = challengeMark(duel, card, originZone, card.position);
     const [atk, setAtk] = useState("");
     const [def, setDef] = useState("");
     const [level, setLevel] = useState("");
@@ -76,11 +79,11 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
         </Modal.Header>
         <Modal.Body>
             <div className="ygo-text-lg">
-                {card.name}
+                {mark === false ? SET_CARD_NAME : card.name}
             </div>
             <div className="ygo-flex ygo-gap-4 ygo-mt-3 ygo-card-stats-dialog-menu">
                 <div>
-                    <img className="ygo-card" crossOrigin="anonymous" src={card.images.small_url} onError={onCardImageError(duel, card)} />
+                    <img className="ygo-card" crossOrigin="anonymous" src={mark === false ? duel.cardBackUrl() : card.images.small_url} onError={onCardImageError(duel, mark === false ? null : card)} />
                 </div>
                 <div>
                     <table className="ygo-data-table ygo-table-space-2">

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { YGOEntity } from "../core/YGOEntity";
 import type { YGODuel } from "../core/YGODuel";
 import { Card, FieldZoneData } from "ygo-core";
-import { YGOGameUtils } from "ygo-core";
+import { HIDDEN_CARD_ID, YGOGameUtils } from "ygo-core";
+import { challengeMark } from "../domain/readable-card";
 import { GameCardStats } from "./GameCardStats";
 import { CardMaterial, CardTransparentOverlay } from "./materials/game-card-material";
 import {
@@ -21,6 +22,7 @@ export class GameCard extends YGOEntity {
   private transparentCard: THREE.Mesh | undefined;
   private cardStats: GameCardStats | undefined;
   private hasStats: boolean;
+  private withholdFace: boolean | "always";
   private zoneData: FieldZoneData | undefined;
   /** Materials created by this card (front/back faces); the shared edge material is not included. */
   private ownedMaterials: THREE.Material[] = [];
@@ -37,17 +39,24 @@ export class GameCard extends YGOEntity {
     card,
     player,
     stats = true,
+    withholdFace = false,
   }: {
     duel: YGODuel
     card?: Card
     player?: number
     stats?: boolean
+    /**
+     * A card in its zone: no picture is asked for while a challenge keeps it hidden (facesFor).
+     * "always": a hidden card on its way to a hand, which has no position there.
+     */
+    withholdFace?: boolean | "always"
   }) {
     super();
 
     this.duel = duel;
     this.player = player;
     this.hasStats = stats;
+    this.withholdFace = withholdFace;
 
     // Placeholder faces until setCard runs; geometry and placeholders are shared by all cards.
     const materials = buildCardFaceMaterials(getCardColorMaterial(0xff00ff), getCardColorMaterial(0xff0000));
@@ -61,9 +70,12 @@ export class GameCard extends YGOEntity {
 
   setCard(card: Card) {
     this.cardReference = card;
-    this.facesId = card.id;
+    this.facesId = this.facesFor(card);
 
-    const frontTexture = this.duel.assets.getCardTexture(card);
+    // A challenge's hidden card gets no picture until it is turned up: its address is the card's id.
+    const frontTexture = this.facesId === HIDDEN_CARD_ID && card.id !== HIDDEN_CARD_ID
+      ? this.duel.assets.getTexture(this.duel.fields[card.originalOwner || this.player || 0].settings.backCardPath)
+      : this.duel.assets.getCardTexture(card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card.originalOwner || this.player || 0].settings.backCardPath);
     const frontMaterial = new CardMaterial({ map: frontTexture }); // Front with texture
     const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture }); // Back
@@ -78,14 +90,22 @@ export class GameCard extends YGOEntity {
     this.gameObject.name = "FIELD_CARD" + card.name;
   }
 
+  /** The id whose face is drawn: none for a face-down card a challenge keeps hidden. */
+  private facesFor(card: Card): number {
+    if (this.withholdFace === "always") return HIDDEN_CARD_ID;
+    return this.withholdFace && card.known === false && YGOGameUtils.isFaceDown(card) ? HIDDEN_CARD_ID : card.id;
+  }
+
   /**
    * Redraws the faces when the card became another one in place (an
    * opponent's face-down card revealed by its activation or flip): without
    * this it turns face-up still showing the placeholder. True if redrawn.
+   * `reveal`: it goes to the Graveyard, where everybody reads it, whatever its position says.
    */
-  syncFaces(): boolean {
+  syncFaces({ reveal = false } = {}): boolean {
+    if (reveal) this.withholdFace = false;
     const card = this.cardReference;
-    if (!card || card.id === this.facesId) return false;
+    if (!card || this.facesFor(card) === this.facesId) return false;
     this.setCard(card);
     return true;
   }
@@ -94,6 +114,7 @@ export class GameCard extends YGOEntity {
 
     this.zoneData = zoneData;
 
+    this.syncFaces();
     this.updateTransparentCard();
 
     if (!this.hasStats) return;
@@ -128,16 +149,27 @@ export class GameCard extends YGOEntity {
     this.cardStats.render();
   }
 
+  private challengeMark(): boolean | undefined {
+    const at = this.zoneData;
+    if (!at || !this.cardReference) return undefined;
+    return challengeMark(this.duel, this.cardReference, YGOGameUtils.createZone(at.zone, at.player, at.zoneIndex), this.cardReference.position);
+  }
+
+  /** The player's "see-through face-down cards" setting; a challenge's known card always looks known. */
+  private isSeeThrough(): boolean {
+    return this.duel.settings.getShowFaceDownCardsTransparent() || this.challengeMark() === true;
+  }
+
   private updateTransparentCard() {
 
-    if (!this.duel.settings.getShowFaceDownCardsTransparent()) return;
-
+    if (!this.isSeeThrough()) return;
 
     if (this.transparentCard) {
       return this.showTransparentCard();
     };
 
-    if (!this.cardReference || !YGOGameUtils.isFaceDown(this.cardReference)) {
+    // Asks for the card's picture: only for a viewer who may see it.
+    if (!this.cardReference || !YGOGameUtils.isFaceDown(this.cardReference) || !this.canViewCard()) {
       return;
     }
 
@@ -165,14 +197,14 @@ export class GameCard extends YGOEntity {
 
   public updateTransparentCardsState(status: boolean) {
     if (!status) {
-      this.hideTransparentCard();
+      this.showTransparentCard(); // hides it, unless this card is known to everyone
     } else {
       this.updateTransparentCard();
     }
   }
 
   private showTransparentCard() {
-    if (!this.duel.settings.getShowFaceDownCardsTransparent()) {
+    if (!this.isSeeThrough()) {
       this.hideTransparentCard();
       return;
     };
@@ -218,6 +250,8 @@ export class GameCard extends YGOEntity {
   private canViewCard() {
     if (!this.cardReference) return true;
     if (!YGOGameUtils.isFaceDown(this.cardReference)) return true;
+    const mark = this.challengeMark();
+    if (mark !== undefined) return mark;
     return this.zoneData && this.duel.fields[this.zoneData.player].settings.showCards;
   }
 

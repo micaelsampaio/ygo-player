@@ -5,7 +5,7 @@ import "./YGOPlayer/style/style.css";
 export * from "./YGOPlayer/web";
 export * from "./YGOPlayer/core/YGODuel";
 export * from "./YGOPlayer/core/field-themes";
-export type { CoachHost, CoachOppAnswers, CoachStats, YGOAssistActions, YGOEndGameAction, YGOEndGameActionLabels } from "./YGOPlayer/types";
+export type { CoachHost, CoachOppAnswers, CoachStats, YGOAssistActions, YGOEndGameAction, YGOEndGameActionLabels, YGOEndGameInfo } from "./YGOPlayer/types";
 export type { YGOPlayerErrorHandler, YGOPlayerErrorContext } from "./YGOPlayer/core/YGOPlayerLogger";
 
 // ygo-core is an external (webpack.config.js): hosts import it themselves. Only these two

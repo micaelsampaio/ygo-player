@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { YgoDuelApp } from "../ui/YgoDuelApp";
-import { YGOEndGameAction, YGOPlayerConnectToServerProps, YGOPlayerStartEditorProps, YGOPlayerStartReplayProps } from "../types";
+import { YGOEndGameAction, YGOEndGameInfo, YGOPlayerConnectToServerProps, YGOPlayerStartEditorProps, YGOPlayerStartReplayProps } from "../types";
 import { Command, YGOClientType, YGOReplayData } from "ygo-core";
 import { replayPropsToConfig, serverPropsToConfig } from "./component-config";
 import { YGOConfig } from "../core/YGOConfig";
@@ -59,6 +59,21 @@ export interface YGOPlayerComponent extends HTMLElement {
   /** The duel board's card images finished loading (YGOAssets.imagesLoaded); null before a duel started. */
   imagesLoaded(): boolean | null
 
+  /**
+   * What the host knows of the end and the board does not: a match's score, an opponent who never came
+   * back, a rematch asked for. Any time during a duel; it starts empty with every new one.
+   */
+  updateEndGame(info: YGOEndGameInfo): void
+
+  /**
+   * The duel is over by the server and this board has not shown it: its result now, with
+   * "game-defeat" as usual (`null`, player -1: nobody won). False when the board is not up yet.
+   */
+  showEndGame(loser: number | null): boolean
+
+  /** Moves are still playing on the board. */
+  boardBusy(): boolean
+
   destroy(): void
 }
 
@@ -72,6 +87,11 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
   // ever relevant for connectToServer — editor/replay have no judge/adapter
   // to query at all — and handed to `duel` once bind() actually has one.
   private assist?: YGOPlayerConnectToServerProps["assist"];
+
+  /** updateEndGame before there is a duel to give it to. */
+  private endGameInfo: YGOEndGameInfo = {};
+  /** `duel` is the one last asked for, not the one before it. */
+  private bound = false;
 
   constructor() {
     super();
@@ -100,6 +120,8 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
   private bind(duel: YGODuel) {
     this.duel = duel;
     duel.assist = this.assist;
+    duel.endGameInfo = this.endGameInfo;
+    this.bound = true;
 
     this.duel.ygo.events.on("command-created", (data) => {
       this.dispatch("command-created", data);
@@ -131,6 +153,8 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
 
   private start(config: YGOConfig) {
     if (!this.root) throw new Error("There is no root to render");
+    this.endGameInfo = {};
+    this.bound = false;
 
     this.root.render(
       createElement(YgoDuelApp, {
@@ -209,6 +233,21 @@ export class YGOPlayerComponentImpl extends HTMLElement implements YGOPlayerComp
 
   imagesLoaded(): boolean | null {
     return this.duel ? this.duel.assets.imagesLoaded() : null;
+  }
+
+  updateEndGame(info: YGOEndGameInfo): void {
+    this.endGameInfo = { ...this.endGameInfo, ...info };
+    if (this.bound) this.duel.updateEndGame(info);
+  }
+
+  showEndGame(loser: number | null): boolean {
+    if (!this.bound || !this.duel.started) return false;
+    this.duel.showEndGame(loser);
+    return true;
+  }
+
+  boardBusy(): boolean {
+    return !!this.bound && this.duel.commands.isBusy();
   }
 
   destroy() {

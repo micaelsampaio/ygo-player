@@ -1,3 +1,4 @@
+import { hiddenPromptCard } from "../../domain/readable-card";
 import { useEffect, useRef, useState } from "react";
 import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
 import { isNoAnswer } from "../../core/YGOAssistController";
@@ -619,7 +620,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const promptAsDialog = isMasterDuelStyle(duel);
   // As the question itself says it: a card you can't see has no name (assist-prompt-view.tsx).
   const seesOpponentCards = !!duel.ygo?.options?.viewOpponentCards || !!duel.config?.options?.revealOpponentCards;
-  const question = prompt ? promptTitle(promptAsSeen(prompt, seesOpponentCards), (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace) : null;
+  const question = prompt ? promptTitle(promptAsSeen(prompt, seesOpponentCards, hiddenPromptCard(duel)), (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace) : null;
   const placeTitle = prompt?.kind === "place" ? question : null;
   // …and so is a chance to respond to something: the cards you can chain (glowing gold: the engine only lists responses here) and
   // Don't respond. That is after something happened: a link on the chain, a forced chain, or

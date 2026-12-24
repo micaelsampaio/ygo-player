@@ -91,9 +91,9 @@ export function isCandidateVisible(ref: Pick<CardRefData, "ctrl" | "loc" | "pos"
  * when the server sent one. `seesOpponentCards`: the duel shows the opponent's cards anyway
  * (a collaborative room, "Show the bot's cards"). Answers stay by index, so nothing else changes.
  */
-export function promptAsSeen<P extends PromptData>(prompt: P, seesOpponentCards: boolean): P {
-  if (seesOpponentCards) return prompt;
-  const hide = <T extends CardRefData>(ref: T): T => (ref.code !== 0 && !isCandidateVisible(ref, prompt.player) ? { ...ref, code: 0 } : ref);
+export function promptAsSeen<P extends PromptData>(prompt: P, seesOpponentCards: boolean, isHidden: (ref: CardRefData) => boolean = () => false): P {
+  // isHidden: a challenge keeps this card hidden (hiddenPromptCard), also where the opponent's cards show.
+  const hide = <T extends CardRefData>(ref: T): T => (ref.code !== 0 && (isHidden(ref) || (!seesOpponentCards && !isCandidateVisible(ref, prompt.player))) ? { ...ref, code: 0 } : ref);
   const candidates = prompt.candidates?.map(hide);
   const changed = candidates?.some((c, i) => c !== prompt.candidates![i]);
   const card = prompt.card ? hide(prompt.card) : undefined;

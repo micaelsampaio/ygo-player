@@ -3,6 +3,9 @@ import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { YGOClientType, type Card } from "ygo-core";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { ActionAttackSelection } from "../actions/ActionAttackSelection";
 import { ActionCardSelection } from "../actions/ActionSelectCard";
 import { LONG_PRESS_MS, YGOMouseEvents } from "../core/components/YGOMouseEvents";
 import { YGOHandDrag } from "../core/components/YGOHandDrag";
@@ -11,8 +14,10 @@ import type { YGODuelUIEvents } from "../core/YGODuelUIEvents";
 import { EventBus } from "../scripts/event-bus";
 import { CardMaterialsMenu } from "./actions/card-materials-menu";
 import { Chat } from "./menus/menu-panel/components/chat";
+import { SelectedCardHighlightedMenu } from "./menus/select-card-highligh-menu";
 import { pileCardPressHandlers } from "./menus/pile-viewer";
 import { XyzMonsterMaterialsMenu } from "./menus/xyz-monster-materials";
+import { findAll, installMiniDom } from "./components/player-hud/mini-dom.test-helper";
 import { bindUiControllerEvents } from "./YGOUiController";
 
 /** A finger held on a card only reads it: not through a sheet, not as a right click, not while scrolling. */
@@ -112,6 +117,33 @@ describe("while a zone or card is being asked for", () => {
   it("the zone selection says that it asks", () => {
     vi.spyOn(ActionCardSelection.prototype as any, "createCardSelections").mockImplementation(() => {});
     expect(new ActionCardSelection({ duel: { gameController: { getComponent: () => undefined } } as any }).asking).toBe(true);
+  });
+
+  it("the attack target selection says so too: reading the target cancelled the attack", () => {
+    expect(new ActionAttackSelection({} as any).asking).toBe(true);
+  });
+
+  it("a right click beside the big card closes it as the card's own menu, and a press in a dialog keeps its default", () => {
+    vi.unstubAllGlobals();
+    const dom = installMiniDom();
+    const root = createRoot(dom.container as never);
+    try {
+      const dispatch = vi.fn();
+      const full = { ...card, desc: "Text", atk: 1, def: 1, level: 4, attribute: "DARK", race: "Warrior" } as unknown as Card;
+      act(() => root.render(<SelectedCardHighlightedMenu duel={{ events: { dispatch } } as any} card={full} visible />));
+      const backdrop = findAll(dom.container as never, (el) => el.className.includes("ygo-player-dialog-container"))[0] as any;
+      const props = backdrop[Object.keys(backdrop).find((k) => k.startsWith("__reactProps"))!];
+      vi.stubGlobal("HTMLInputElement", class {});
+      const press = { target: backdrop, currentTarget: backdrop, stopPropagation: vi.fn(), preventDefault: vi.fn() };
+      props.onMouseDown(press);
+      expect(press.stopPropagation).toHaveBeenCalled();
+      expect(press.preventDefault).not.toHaveBeenCalled();
+      props.onContextMenu(press);
+      expect(dispatch).toHaveBeenCalledWith("close-ui-menu", { group: "card-highlight" });
+    } finally {
+      act(() => root.unmount());
+      dom.restore();
+    }
   });
 
   it("a resting finger does not lift the hand card, a pull still does", () => {

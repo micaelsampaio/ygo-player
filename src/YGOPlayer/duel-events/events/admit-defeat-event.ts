@@ -16,6 +16,11 @@ export class AdmitDefeatEventHandler extends YGOCommandHandler {
   }
 
   public start(): void {
+    // On screen and told already (YGODuel.showEndGame).
+    if (this.props.duel.endShownByHost) {
+      this.timeoutId = setTimeout(() => this.props.onCompleted(), 0);
+      return;
+    }
 
     this.props.duel.events.dispatch("set-ui-menu", {
       group: "game-overlay",

@@ -130,6 +130,8 @@ export class AttackEventHandler extends YGOCommandHandler {
       const attackedZoneData = YGOGameUtils.getZoneData(attackedZone!);
       const attackedCardZone = getGameZone(duel, attackedZoneData)!;
       const attackedCard = attackedCardZone.getGameCard();
+      // A face-down monster is turned up by the attack.
+      attackedCard?.syncFaces?.();
       const targetAttackedPosition = attackedCard.gameObject.position.clone();
 
       if (attackedPosition?.includes("facedown")) {

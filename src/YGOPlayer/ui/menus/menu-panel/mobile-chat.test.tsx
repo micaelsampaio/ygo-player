@@ -123,3 +123,25 @@ describe("the side panel for somebody who watches (DU-17)", () => {
     expect(dom.container.textContent).toContain("Say hi to your opponent");
   });
 });
+
+describe("the phone chat over the board", () => {
+  it("keeps its presses to itself: a tap opened the menu of the card under it, and Send did not send", () => {
+    const duel = fakeDuel();
+    show(duel);
+    press(chatButton());
+    const holds = (el: MiniElement | null, name: string) => {
+      const event = { stopPropagation: vi.fn(), preventDefault: vi.fn() };
+      for (let at = el as any; at; at = at.parentNode) {
+        const key = Object.keys(at).find((k) => k.startsWith("__reactProps"));
+        if (at !== el && key) at[key][name]?.(event);
+        if (event.stopPropagation.mock.calls.length) break;
+      }
+      return { stopped: event.stopPropagation.mock.calls.length > 0, prevented: event.preventDefault.mock.calls.length > 0 };
+    };
+    const field = all((el) => el.tagName === "textarea")[0];
+    const send = all((el) => el.tagName === "button" && el.getAttribute("type") === "submit")[0];
+    for (const el of [field, send, chatButton()]) {
+      for (const name of ["onClick", "onMouseDown", "onMouseUp", "onMouseMove"]) expect(holds(el, name)).toEqual({ stopped: true, prevented: false });
+    }
+  });
+});

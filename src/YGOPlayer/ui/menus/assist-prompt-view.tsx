@@ -2,6 +2,7 @@
  * Assisted Mode's "Your choice" section: the effect prompt the engine is
  * holding for the human, answered from the panel or on the field.
  */
+import { hiddenPromptCard } from "../../domain/readable-card";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pickTag, type CoachPick } from "../../domain/coach";
 import { createPortal } from "react-dom";
@@ -324,7 +325,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
   // A card the player can't see (the opponent's Set card, hand, Deck) is shown as a card back,
   // even if the server named it: only a duel that shows the opponent's cards names them.
   const seesOpponentCards = !!duel.ygo?.options?.viewOpponentCards || !!duel.config?.options?.revealOpponentCards;
-  const prompt = useMemo(() => promptAsSeen(sentPrompt, seesOpponentCards), [sentPrompt, seesOpponentCards]);
+  const prompt = useMemo(() => promptAsSeen(sentPrompt, seesOpponentCards, hiddenPromptCard(duel)), [duel, sentPrompt, seesOpponentCards]);
   const [selected, setSelected] = useState<number[]>([]);
   // A choice from a pile (Deck, GY, banished, Extra Deck) opens in a pile
   // view by itself; closing it only minimizes it (the button below reopens it).

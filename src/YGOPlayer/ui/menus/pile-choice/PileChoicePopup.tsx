@@ -67,7 +67,7 @@ export function PileChoicePopup({ duel, prompt, container, selected, busy, pendi
 
   const showInfo = (code: number) => {
     const card = code === 0 ? undefined : dataOf(code);
-    if (card) duel.gameActions.setSelectedCard({ player: owner, card });
+    if (card) duel.gameActions.setSelectedCard({ player: owner, card, zone: owner === 1 ? "GY2" : "GY" });
   };
 
   const pickedIn = (group: CandidateGroup) => isUnselect

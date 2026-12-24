@@ -94,6 +94,14 @@ export function boardTaken(action: Pick<UiActionState, "type">, menus: ReadonlyA
     return !!action.type || menus.some((m) => m.visible !== false && m.type !== "duel-log");
 }
 
+/**
+ * For the page around the player: while a pile, a list or a dialog is open its own buttons over the
+ * board step aside (`:has([data-ygo-menu-open])`), or one of them could lie on this menu's Close.
+ */
+export function MenuOpenMark({ menus }: { menus: ReadonlyArray<Pick<UiMenuState, "type" | "visible">> }) {
+    return boardTaken(NO_ACTION, menus) ? <span hidden data-ygo-menu-open="" /> : null;
+}
+
 export interface UiControllerState {
     setAction: Dispatch<SetStateAction<UiActionState>>;
     setMenus: Dispatch<SetStateAction<UiMenuState[]>>;
@@ -204,6 +212,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
     const taken = boardTaken(action, menus);
 
     return <DuelPerspectiveContext.Provider value={duel.perspective}>
+        <MenuOpenMark menus={menus} />
         <DuelLogMenu duel={duel} menus={menus} />
         <TimeLine duel={duel} />
         {/* Reads duel.fieldStats while rendering; it can appear after mount. */}
