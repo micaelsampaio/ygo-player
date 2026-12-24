@@ -20,7 +20,8 @@
     display: none;
     position: sticky;
     top: 0;
-    z-index: 1;
+    /* Over the turn (2) and the chain badges (1) that scroll under it. */
+    z-index: 3;
     align-items: center;
     justify-content: space-between;
     padding: 4px 4px 4px 12px;
