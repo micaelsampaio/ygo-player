@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { YGOCommandScope, type Command } from "ygo-core";
 import { EventBus } from "../../scripts/event-bus";
 import type { YGODuelUIEvents } from "../../core/YGODuelUIEvents";
 import type { YGODuel } from "../../core/YGODuel";
+import { findAll, installMiniDom } from "../components/player-hud/mini-dom.test-helper";
 import { TimeLine } from "./timeline";
 import { currentStep, isLiveDuel, stepText, subscribeTimeline, timelineProgress, timelineSnapshot, timelineSteps, turnStep } from "./timeline/timeline-state";
 
@@ -167,5 +170,28 @@ describe("the replay's slider", () => {
     expect(css).toMatch(/pointer: coarse\)[^@]*\.timeline \{\s*height: 44px/);
     expect(css).toMatch(/\.timeline\.timeline-replay \{\s*display: block/);
     expect(css).toContain(".ygo-slim .timeline:not(.timeline-replay)");
+  });
+});
+
+describe("Page Up and Page Down on the slider", () => {
+  it.each([["PageUp", 5], ["PageDown", 2]])("%s goes to the start of the turn on that side", (key, commandId) => {
+    vi.useFakeTimers();
+    const dom = installMiniDom();
+    const root = createRoot(dom.container as never);
+    try {
+      const { duel, list } = fakeDuel(6, 3, {}, "REPLAY");
+      for (const at of [1, 4]) list[at] = command(at + 1, "Duel Turn");
+      act(() => root.render(<TimeLine duel={duel} />));
+      const input = findAll(dom.container as never, (el) => el.tagName === "input")[0] as unknown as Record<string, { onKeyDown: (e: unknown) => void }>;
+      const props = input[Object.keys(input).find((k) => k.startsWith("__reactProps"))!];
+      act(() => props.onKeyDown({ key, stopPropagation: () => {}, preventDefault: () => {} }));
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(duel.serverActions.controls.goToCommand).toHaveBeenCalledTimes(1);
+      expect(duel.serverActions.controls.goToCommand).toHaveBeenCalledWith(expect.objectContaining({ commandId }));
+    } finally {
+      act(() => root.unmount());
+      dom.restore();
+      vi.useRealTimers();
+    }
   });
 });

@@ -51,6 +51,8 @@ export function endReason({ loser, names, lifePoints, localPlayer, rulesCanEnd, 
   const name = names[loser] || "The other player";
   if (down(0) && down(1)) return "Both players' life points reached 0.";
   if (down(loser)) return mine ? "Your life points reached 0." : `${name}'s life points reached 0.`;
+  // Watching a bot duel: a surrender and an end by the rules reach a watcher as the same defeat.
+  if (rulesCanEnd && localPlayer === undefined) return null;
   if (rulesCanEnd && !surrendered) {
     if (deckLeft === 0) return mine ? "You had no card left to draw." : `${name} had no card left to draw.`;
     return "The rules ended the duel.";
