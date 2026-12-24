@@ -1,3 +1,4 @@
+import { challengeMark } from "../../domain/readable-card";
 import { useEffect, useState } from "react";
 import type { YGODuel } from "../../core/YGODuel";
 import { Card, YGOGameUtils } from "ygo-core";
@@ -34,23 +35,26 @@ export function ExtraDeck({
       {(openCardMenu) => duel.ygo.state.fields[player].extraDeck.map((card: Card, cardIndex: number) => {
         // Assisted Mode: the viewer's own cards the engine lets them Special Summon now.
         const offered = player === duel.perspective.playerIndex && summonable.has(card.id);
+        // A challenge's hidden monster that went back here is a card back in a replay too.
+        const hidden = challengeMark(duel, card, YGOGameUtils.createZone("ED", player), card.position) === false;
+        const name = hidden ? "Face-down card" : card.name;
         return (
           <div key={card.index}>
             <img
               {...pileCardPressHandlers(duel, card, "ED", { player })}
               onClick={(e) => openCardMenu(e, card)}
-              {...pileCardProps<HTMLImageElement>((e) => openCardMenu(e, card), card.name)}
-              alt={card.name}
+              {...pileCardProps<HTMLImageElement>((e) => openCardMenu(e, card), name)}
+              alt={name}
               onContextMenu={(e) => {
                 e.preventDefault();
                 const originZone = YGOGameUtils.createZone("ED", player, cardIndex + 1);
                 duel.gameActions.targetCard({ card, originZone });
               }}
               crossOrigin="anonymous"
-              src={duel.assets.cardImageUrl(card)}
-              onError={onCardImageError(duel, card)}
+              src={hidden ? duel.cardBackUrl() : duel.assets.cardImageUrl(card)}
+              onError={onCardImageError(duel, hidden ? null : card)}
               className={offered ? "ygo-card ygo-card-offered" : "ygo-card"}
-              title={offered ? `${card.name}: can be Special Summoned now` : undefined}
+              title={offered ? `${name}: can be Special Summoned now` : undefined}
             />
           </div>
         );

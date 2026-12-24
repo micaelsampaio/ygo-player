@@ -37,7 +37,7 @@ export class CardActions extends SummonActions {
       this.selectZoneThen(
         () => getCardZones(this.duel, [card.originalOwner], ["S"]),
         (zone, player) => new YGOCommands.SetCardCommand({ player, id: card.id, originZone, zone, reveal }),
-        { title: zoneTitle(card) }
+        { title: zoneTitle(this.duel, card, originZone) }
       );
     } else {
       this.execOnCard(YGOCommands.SetCardCommand, { card, originZone, zone, reveal });
@@ -66,7 +66,7 @@ export class CardActions extends SummonActions {
       this.selectZoneThen(
         () => getCardZones(this.duel, [card.originalOwner], ["S"]),
         (zone, player) => new YGOCommands.ActivateCardCommand({ player, id: card.id, originZone, zone, ...this.chainLinkData(newChain) }),
-        { title: zoneTitle(card) }
+        { title: zoneTitle(this.duel, card, originZone) }
       );
     } else {
       const chainLink = this.chainLinkData(newChain);
@@ -161,7 +161,7 @@ export class CardActions extends SummonActions {
     this.selectZoneThen(
       () => getCardZones(this.duel, [card.originalOwner], ["S"]),
       (zone, player) => new YGOCommands.ToSTCommand({ player, id: card.id, originZone, zone }),
-      { title: zoneTitle(card) }
+      { title: zoneTitle(this.duel, card, originZone) }
     );
   }
 
@@ -246,7 +246,7 @@ export class CardActions extends SummonActions {
         return getCardZones(this.duel, [0, 1], zonesToMove).filter((c) => c.zone !== originZone);
       },
       (zone, player) => new YGOCommands.MoveCardCommand({ player, id: card.id, originZone, zone }),
-      { title: zoneTitle(card) }
+      { title: zoneTitle(this.duel, card, originZone) }
     );
   }
 
@@ -293,7 +293,7 @@ export class CardActions extends SummonActions {
     this.selectZoneThen(
       () => getXyzMonstersZones(this.duel, [0, 1]).filter(c => c.getCardReference() !== card),
       (zone, player) => new YGOCommands.XYZAttachMaterialCommand({ player, id: card.id, originZone, zone }),
-      { skipIfNoZones: true, title: `Choose an Xyz Monster to attach ${cardLabel(card)} to` }
+      { skipIfNoZones: true, title: `Choose an Xyz Monster to attach ${cardLabel(this.duel, card, originZone)} to` }
     );
   }
 

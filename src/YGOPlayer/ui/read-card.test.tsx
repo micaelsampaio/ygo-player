@@ -11,6 +11,7 @@ import { CardZone } from "../game/CardZone";
 import { GameCardHand } from "../game/GameCardHand";
 import type { YGOUiElement } from "../types";
 import { CardMenu } from "./components/CardMenu";
+import { mayReadCard } from "../domain/readable-card";
 
 /** Reading a card from the card itself: a touch hold, R, and the menu's first row; never a hidden card. */
 
@@ -201,5 +202,53 @@ describe("a card menu's first row", () => {
       expect(html).not.toContain("Dark Magician");
       expect(html).toContain("Move");
     }
+  });
+});
+
+describe("a challenge's face-down cards", () => {
+  const theirs = (known: boolean | undefined, over: Partial<Card> = {}) => card({ owner: 1, originalOwner: 1, position: "facedown", known, ...over } as Partial<Card>);
+  /** A replay, or a room that shows and controls every card. */
+  const ALL: [Seen, Seen] = [{ showCards: true, controlCards: true }, { showCards: true, controlCards: true }];
+  const readBy = (seen: [Seen, Seen] | undefined, make: (duel: YGODuel) => YGOUiElement) => {
+    const { duel, opened, dispatch } = makeDuel(seen);
+    Object.assign(duel, { gameActions: { setSelectedCard: (data: unknown) => dispatch("set-selected-card", data) } });
+    const el = make(duel);
+    const t = pointerOn(duel, el);
+    t.hold();
+    t.hover();
+    t.key({});
+    el.onMouseEnter?.(new MouseEvent("pointermove") as never);
+    vi.advanceTimersByTime(2000);
+    return { opened: opened(), told: JSON.stringify(dispatch.mock.calls, (k, v) => (k === "duel" ? undefined : v)) };
+  };
+
+  it.each(["S2-1", "M2-3", "EMZ2-1", "F2"])("a known one on %s can be read by the solver", (zone) => {
+    expect(readBy(undefined, (d) => zoneCard(d, zone, theirs(true))).opened).toContain("Dark Magician");
+  });
+
+  it.each(["S2-1", "M2-3", "EMZ2-1", "F2"])("a hidden one on %s stays hidden where a replay shows all cards", (zone) => {
+    const { opened, told } = readBy(ALL, (d) => zoneCard(d, zone, theirs(false)));
+    expect(opened).toEqual([]);
+    expect(told).not.toContain("Dark Magician");
+  });
+
+  it("without a mark a replay shows it, and a duel does not, as before", () => {
+    expect(readBy(ALL, (d) => zoneCard(d, "S2-1", theirs(undefined))).opened).toContain("Dark Magician");
+    expect(readBy(undefined, (d) => zoneCard(d, "S2-1", theirs(undefined))).opened).toEqual([]);
+  });
+
+  it("once turned up, everybody reads it", () => {
+    expect(readBy(undefined, (d) => zoneCard(d, "S2-1", theirs(false, { position: "faceup" }))).opened).toContain("Dark Magician");
+  });
+
+  it("back in the hand, neither mark shows it to the solver", () => {
+    expect(mayReadCard(makeDuel().duel, theirs(true), "H2-1")).toBe(false);
+    expect(mayReadCard(makeDuel(ALL).duel, theirs(false), "H2-1")).toBe(false);
+    expect(mayReadCard(makeDuel(ALL).duel, theirs(false), "GY2-1")).toBe(true);
+  });
+
+  it("a known card banished face-down is as unknown as any", () => {
+    expect(mayReadCard(makeDuel().duel, theirs(true), "B2-1")).toBe(false);
+    expect(mayReadCard(makeDuel(ALL).duel, theirs(false), "B2-1")).toBe(false);
   });
 });
