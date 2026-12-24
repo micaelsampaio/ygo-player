@@ -3,7 +3,8 @@ import type { SetStateAction } from "react";
 import { EventBus } from "../scripts/event-bus";
 import type { YGODuelUIEvents } from "../core/YGODuelUIEvents";
 import type { YGODuel } from "../core/YGODuel";
-import { bindUiControllerEvents, boardTaken, nextMenus } from "./YGOUiController";
+import { renderToStaticMarkup } from "react-dom/server";
+import { bindUiControllerEvents, boardTaken, MenuOpenMark, nextMenus } from "./YGOUiController";
 import type { UiActionState, UiGameConfig, UiMenuState } from "./ui-types";
 
 const menu = (group: string, type: string, visible = true): UiMenuState => ({ group, type, visible });
@@ -57,6 +58,17 @@ describe("boardTaken (the hints and tips step aside)", () => {
     expect(boardTaken({ type: "" }, [menu("game-overlay", "settings-menu")])).toBe(true);
     expect(boardTaken({ type: "" }, [menu("game-overlay", "settings-menu", false)])).toBe(false);
     expect(boardTaken({ type: "" }, [menu("game-overlay", "duel-log")])).toBe(false);
+  });
+});
+
+describe("the mark for the page's own buttons (a watcher's Leave lay on a pile's Close)", () => {
+  const html = (...menus: UiMenuState[]) => renderToStaticMarkup(<MenuOpenMark menus={menus} />);
+
+  it("is there while a pile, a list or a dialog is open, not for the log or a closed menu", () => {
+    expect(html(menu("game-overlay", "gy"))).toContain("data-ygo-menu-open");
+    expect(html(menu("game-overlay", "duel-log"), menu("card-highlight", "selected-card-highlight"))).toContain("data-ygo-menu-open");
+    expect(html()).toBe("");
+    expect(html(menu("game-overlay", "duel-log"), menu("game-overlay", "gy", false))).toBe("");
   });
 });
 

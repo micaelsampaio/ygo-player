@@ -15,6 +15,7 @@ const AIM_SNAP = 4;
 
 enum STATE { SELECTION, PRE_ATTACK_MENU }
 export class ActionAttackSelection extends YGOComponent implements YGOAction {
+  public readonly asking = true;
   private state = STATE.SELECTION;
   private selectionZones: Map<string, { cardSelection: THREE.Mesh }>;
   private zones!: CardZone[];
