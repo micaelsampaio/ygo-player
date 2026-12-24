@@ -52,6 +52,8 @@ describe("assistUnavailableReason", () => {
 
   it("explains waiting on the opponent's response during your turn", () => {
     expect(assistUnavailableReason({ ...base, hasPriority: false })).toBe("Waiting for the opponent to respond…");
+    // Also while the priority is ours (a duel between two people).
+    expect(assistUnavailableReason({ ...base, opponentResponding: true })).toMatch(/^Waiting for/);
   });
 
   it("says the engine is still resolving on your own priority (no dead-end 'not your window')", () => {
