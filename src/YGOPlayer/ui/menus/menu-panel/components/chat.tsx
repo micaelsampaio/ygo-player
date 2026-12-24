@@ -154,6 +154,8 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const isReplay = duel.config.gameMode === "REPLAY";
+  // The server takes chat lines from the two players only: who watches reads along.
+  const watching = duel.client?.type !== YGOClientType.PLAYER;
 
   // Messages that came in while the chat was not on screen (a replay's chat is a record, never new).
   const others = chatMessages.filter((m) => !m.owner).length;
@@ -328,7 +330,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
       </div>}
       <div className={`ygo-chat-container ${folded ? "ygo-hidden" : ""}`}>
         <div className="ygo-chat-messages" ref={messagesContainerRef}>
-          {shown.length === 0 && <div className="ygo-chat-empty">{chatEmptyText({ isReplay, watching: duel.client?.type !== YGOClientType.PLAYER, botDuel: !!duel.ygo?.options?.botDuel, solo: !!(duel.ygo?.options as { solo?: unknown } | undefined)?.solo })}</div>}
+          {shown.length === 0 && <div className="ygo-chat-empty">{chatEmptyText({ isReplay, watching, botDuel: !!duel.ygo?.options?.botDuel, solo: !!(duel.ygo?.options as { solo?: unknown } | undefined)?.solo })}</div>}
           {shown.map((msg) => {
 
             if (msg.coach) {
@@ -361,7 +363,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
           <div ref={messagesEndRef} />
         </div>
 
-        {!isReplay && <form className="ygo-chat-input" onSubmit={submitMessage}>
+        {!isReplay && !watching && <form className="ygo-chat-input" onSubmit={submitMessage}>
           <YGOTextArea
             className="ygo-single-line"
             ref={textareaRef}
