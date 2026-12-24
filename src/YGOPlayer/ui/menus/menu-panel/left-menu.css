@@ -239,6 +239,14 @@
       text-align: center;
     }
 
+    .ygo-chat-readonly {
+      margin: 0;
+      padding: 8px 10px;
+      font-size: var(--ygo-font-sm);
+      color: var(--ygo-form-input-placeholder-text-color);
+      text-align: center;
+    }
+
     .ygo-chat-input-footer {
       display: flex;
       align-items: center;

@@ -117,6 +117,16 @@ describe("the side panel for somebody who watches (DU-17)", () => {
     });
   }
 
+  it("they write only in a duel whose hands are open", () => {
+    const fields = (hiddenInfo?: boolean) => {
+      show(fakeDuel({ client: YGOClientType.SPECTATOR, options: { hiddenInfo } }), false);
+      const found = all((el) => el.tagName === "textarea").length;
+      act(() => root.unmount());
+      return found;
+    };
+    expect([fields(false), fields(true), fields()]).toEqual([1, 0, 0]);
+  });
+
   it("a player keeps them", () => {
     show(fakeDuel(), false);
     expect(labels().filter((l) => /Pass|Thinking|Wait/.test(l ?? ""))).toHaveLength(3);
