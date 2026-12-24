@@ -119,4 +119,13 @@ describe("Assisted Mode attacks: only the engine's legal ones, nothing free-form
     expect(types).toContain("Attack Directly");
     expect(s.notices()).toEqual([]);
   });
+
+  it("the server took the mode off mid-duel (its engine broke down): attacks are made by hand from then on", async () => {
+    const s = setup({ available: false, off: true }, { opponent: [3] });
+    s.attack("M-1", "M2-3");
+    expect(s.duel.execCommand).not.toHaveBeenCalled();
+    await s.duel.assistController.query();
+    s.attack("M-1", "M2-3");
+    expect(s.duel.execCommand).toHaveBeenCalledTimes(1);
+  });
 });

@@ -41,10 +41,11 @@ export interface AssistControllerHost {
   assist?: { query(): Promise<unknown>; choose(action: AssistAction): Promise<unknown> };
   events: {
     dispatch(event: "assist-options", options: AssistQueryResult | null): void;
+    dispatch(event: "render-ui"): void;
     on(event: "assist-options", cb: AssistOptionsListener): void;
     off(event: "assist-options", cb: AssistOptionsListener): void;
   };
-  ygo?: { state?: { registerCardData?(cards: CardData[]): void; getCardData?(code: number): { type?: string } | null | undefined } };
+  ygo?: { options?: { assistedMode?: boolean }; state?: { registerCardData?(cards: CardData[]): void; getCardData?(code: number): { type?: string } | null | undefined } };
 }
 
 /**
@@ -122,6 +123,7 @@ export class YGOAssistController {
       const cards = (res as { cards?: CardData[] } | null)?.cards;
       if (Array.isArray(cards) && cards.length) this.host.ygo?.state?.registerCardData?.(cards);
       if (this.requestId === requestId) this.publish(res, requestId);
+      if (res && !res.available && res.off) this.leaveAssistedMode();
       return res;
     }, (error: unknown) => {
       if (this.requestId === requestId && !released) this.publish(null, requestId);
@@ -137,6 +139,14 @@ export class YGOAssistController {
       }, ASSIST_LOST_MS);
     });
     return Promise.race([answer, lost]).finally(() => clearTimeout(timer));
+  }
+
+  /** From here on every move is made by hand, attacks included, as in a duel that never had the mode. */
+  private leaveAssistedMode(): void {
+    const options = this.host.ygo?.options;
+    if (!options?.assistedMode) return;
+    options.assistedMode = false;
+    this.host.events.dispatch("render-ui");
   }
 
   /** query() for callers that only want `options` brought up to date (errors become null options). */
