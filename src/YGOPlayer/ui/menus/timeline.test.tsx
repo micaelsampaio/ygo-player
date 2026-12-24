@@ -59,6 +59,18 @@ describe("timeline steps", () => {
   });
 });
 
+describe("a face-down card in the slider's text", () => {
+  const text = (position: string, showCards: boolean) => stepText(
+    { fields: [{ settings: { showCards: true } }, { settings: { showCards } }], ygo: { options: { viewOpponentCards: true }, state: { getCardData: () => ({ id: 7, name: "Mirror Force", originalOwner: 1 }) } } } as unknown as YGODuel,
+    { index: 1, turn: 2, command: { ...command(2, "Set"), data: { id: 7, player: 1, zone: "S2-3", position } } as unknown as Command },
+  );
+  it("is named only to who may read it there", () => {
+    expect(text("facedown", false)).toBe("Turn 2: Set");
+    expect(text("facedown", true)).toBe("Turn 2: Set Mirror Force");
+    expect(text("faceup-attack", false)).toBe("Turn 2: Set Mirror Force");
+  });
+});
+
 describe("timeline subscription", () => {
   it("snapshot changes only with the current index or the command list", () => {
     const { duel, commands, list } = fakeDuel(4, 1);
