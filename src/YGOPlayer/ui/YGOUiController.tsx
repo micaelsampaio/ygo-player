@@ -31,6 +31,7 @@ import { DuelPerspectiveContext } from "./duel-perspective";
 import { PerfHud } from "./components/perf/PerfHud";
 import { SlowDuelSuggestion } from "./components/perf/SlowDuelSuggestion";
 import { BoardDesyncBanner } from "./components/board-desync/BoardDesyncBanner";
+import { AssistOffNotice } from "./components/replay-skip/ReplaySkipNotice";
 import { ReplaySkipNotice } from "./components/replay-skip/ReplaySkipNotice";
 
 export type { UiActionState, UiGameConfig, UiMenuState } from "./ui-types";
@@ -224,6 +225,7 @@ export function YGOUiController({ duel }: { duel: YGODuel }) {
         <DamageNumbers duel={duel} />
         <ActivationBanner duel={duel} />
         <BoardDesyncBanner duel={duel} />
+        <AssistOffNotice duel={duel} />
         {/* A saved replay that skipped moves it could not show says so (item 114). */}
         {duel.config.gameMode === "REPLAY" && <ReplaySkipNotice duel={duel} />}
         <SlowDuelSuggestion duel={duel} boardTaken={taken} />

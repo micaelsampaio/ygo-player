@@ -127,5 +127,8 @@ describe("Assisted Mode attacks: only the engine's legal ones, nothing free-form
     await s.duel.assistController.query();
     s.attack("M-1", "M2-3");
     expect(s.duel.execCommand).toHaveBeenCalledTimes(1);
+    // The player is told on the board, once: a second "off" answer does not announce it again.
+    await s.duel.assistController.query();
+    expect(s.duel.events.dispatch.mock.calls.filter((c: any[]) => c[0] === "assist-off")).toHaveLength(1);
   });
 });

@@ -42,6 +42,7 @@ export interface AssistControllerHost {
   events: {
     dispatch(event: "assist-options", options: AssistQueryResult | null): void;
     dispatch(event: "render-ui"): void;
+    dispatch(event: "assist-off"): void;
     on(event: "assist-options", cb: AssistOptionsListener): void;
     off(event: "assist-options", cb: AssistOptionsListener): void;
   };
@@ -147,6 +148,7 @@ export class YGOAssistController {
     if (!options?.assistedMode) return;
     options.assistedMode = false;
     this.host.events.dispatch("render-ui");
+    this.host.events.dispatch("assist-off");
   }
 
   /** query() for callers that only want `options` brought up to date (errors become null options). */

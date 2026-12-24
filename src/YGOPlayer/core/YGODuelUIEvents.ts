@@ -115,6 +115,8 @@ export interface YGODuelUIEvents {
     // Assisted Mode
     "assist-options": (options: AssistQueryResult | null) => void;
     "assist-refresh": (payload?: object) => void;
+    /** The server took Assisted Mode off for the rest of this game (its rules engine broke down): AssistOffNotice tells the player. */
+    "assist-off": () => void;
     "assist-notice": (payload?: { message?: string }) => void;
     /** The board lost track of the server's duel (domain/board-desync.ts): BoardDesyncBanner shows it. */
     "board-desync": (payload: { notice: import("../domain/board-desync").BoardDesyncNotice }) => void;
