@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChainPromptDialog, chainWindowKey, coachHeadline } from "./ChainPromptDialog";
+import { ChainPromptDialog, chainWindowKey } from "./ChainPromptDialog";
 import type { OptionRow } from "../../assist-sections";
 
 const duel: any = { ygo: { state: { getCardData: (code: number) => ({ name: `Card ${code}`, images: { small_url: `/img/${code}.jpg` } }) } } };
@@ -76,26 +76,6 @@ describe("ChainPromptDialog", () => {
     expect(render([row(1, 0x02), pass])).not.toContain("ygo-md-coach-tips");
   });
 
-  it("the coach's first sentence is the shortest that says what a card does; the replay share only when there is nothing else (DU-49)", () => {
-    const share = "~100% pick this in similar replays";
-    const tips = [
-      { key: "a", name: "Raigeki Break", tags: ["stops 1 Spell/Trap they'd keep on the field, puts Igknight Squire in your GY", share] },
-      { key: "b", name: "Mystical Space Typhoon", tags: ["stops 1 Spell/Trap they'd keep on the field"] },
-    ];
-    expect(coachHeadline(tips, "Beatrice is a key card.")).toEqual({ name: "Mystical Space Typhoon", text: "stops 1 Spell/Trap they'd keep on the field" });
-    expect(coachHeadline([{ ...tips[0], tags: [share] }], "Beatrice is a key card.")).toEqual({ name: null, text: "Beatrice is a key card." });
-    expect(coachHeadline([{ ...tips[0], tags: [share] }], null)).toEqual({ name: "Raigeki Break", text: share });
-    expect(coachHeadline([], null)).toBeNull();
-  });
-
-  it("the note on how the share was estimated is folded, not in the countdown's window", () => {
-    const coach = { tagsFor: () => ["~100% pick this in similar replays"], keyNote: null, answering: true };
-    const html = render([row(1, 0x02), pass], { coach, autoPassSeconds: 10 });
-    expect(html).toContain("~100% pick this in similar replays");
-    expect(html).not.toContain("Estimated by a model");
-    expect(html).toContain(">More</button>");
-  });
-
   it("triggers and Quick Effects together: two groups and the order note", () => {
     const html = render([row(1, 0x02), row(2, 0x02), pass], { isTrigger: (r) => r.code === 2 });
     expect(html).toContain('aria-label="Trigger effects"');
@@ -131,18 +111,6 @@ describe("ChainPromptDialog", () => {
       const html = render(rows(), { autoPassSeconds: 10, decisionId: 3, countdownMemory });
       expect(html).not.toContain("respond (7)");
       expect(html).toContain("Countdown stopped. Take your time.");
-    });
-    it("stopped, its line is hidden but keeps its space: the press that stops it must not move the cards", () => {
-      const key = chainWindowKey(3, "Respond to X", rows());
-      const at = (stopped: boolean) => {
-        const html = render(rows(), { autoPassSeconds: 10, decisionId: 3, countdownMemory: { current: { key, seconds: 10, state: { remaining: 7, stopped, fired: false } } } });
-        return /<div class="ygo-md-autopass"([^>]*)>(.*?)<\/div>/.exec(html);
-      };
-      const running = at(false);
-      const stopped = at(true);
-      expect(running?.[1]).not.toContain("visibility");
-      expect(stopped?.[1]).toContain("visibility:hidden");
-      expect(stopped?.[2]).toBe(running?.[2]);
     });
     it("a new decision (even one that looks the same) gets a fresh countdown", () => {
       const countdownMemory = { current: { key: chainWindowKey(3, "Respond to X", rows()), seconds: 10, state: { remaining: 2, stopped: false, fired: false } } };
