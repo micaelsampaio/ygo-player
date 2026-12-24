@@ -12,12 +12,13 @@ function fakeCanvas() {
   return { width: 0, height: 0, getContext: () => ctx };
 }
 
-function card(url: string): Card {
-  return { images: { small_url: url } } as unknown as Card;
+function card(url: string, over: object = {}): Card {
+  return { images: { small_url: url }, ...over } as unknown as Card;
 }
 
 function makeDuel() {
   const graveyard: Card[] = [];
+  const banished: Card[][] = [[], []];
   // Both players read the same mocked field, so each url is requested once per player.
   const pending = new Map<string, ((texture: THREE.Texture) => void)[]>();
   const loadTexture = vi.fn((url: string) => new Promise<THREE.Texture>(resolve => {
@@ -30,7 +31,7 @@ function makeDuel() {
   const zone = (x = 0) => ({ position: new THREE.Vector3(x, 0, 0), gameObject: { position: new THREE.Vector3() } });
   // The graveyard sits at x = 1 so its counter can be told apart from the banished one.
   const playerField = () => ({ graveyard: zone(1), banishedZone: zone(2), mainDeck: zone(), extraDeck: zone() });
-  const field = { hand: [], mainDeck: [], extraDeck: [], graveyard, banishedZone: [], stats: { normalSummons: 0, specialSummons: 0, fieldAtk: 0 } };
+  const field = (player: number) => ({ hand: [], mainDeck: [], extraDeck: [], graveyard, stats: { normalSummons: 0, specialSummons: 0, fieldAtk: 0 }, banishedZone: banished[player] });
   const duel = {
     core: { scene },
     config: { cdnUrl: "" },
@@ -38,10 +39,10 @@ function makeDuel() {
     assets: { getImage: () => ({}), loadTexture, loadCardTexture: (card: { images: { small_url: string } }) => loadTexture(card.images.small_url), cardImageUrl: (card: { images: { small_url: string } }) => card.images.small_url },
     perspective: { isPlayerPOV: (player: number) => player === 0 },
     fields: [playerField(), playerField()],
-    ygo: { getField: () => field },
+    ygo: { getField: field },
     logger: { swallowed: vi.fn() },
   };
-  return { duel: duel as unknown as YGODuel, graveyard, loadTexture, resolvers, scene };
+  return { duel: duel as unknown as YGODuel, graveyard, banished, loadTexture, resolvers, scene };
 }
 
 /** The graveyard counters' card planes (card-sized 1.5 x 2.25 planes in the group at x = 1). */
@@ -87,6 +88,19 @@ describe("YGOGameFieldStatsComponent card counters", () => {
       expect(material.map).toBe(texture);
       expect(material.opacity).toBe(1);
     }
+  });
+
+  it.each([
+    ["a challenge's hidden card", 1, { position: "facedown", known: false }, false],
+    ["the opponent's face-down card", 1, { position: "facedown" }, false],
+    ["the opponent's face-up card", 1, { position: "faceup" }, true],
+    ["your own face-down card", 0, { position: "facedown" }, true],
+  ])("asks for the top banished card's picture only for who may see it: %s", (_name, player, over, asked) => {
+    const { duel, banished, loadTexture } = makeDuel();
+    const stats = new YGOGameFieldStatsComponent(duel);
+    banished[player].push(card("top.jpg", { id: 5, index: 1, ...over }));
+    stats.update();
+    expect(loadTexture.mock.calls).toEqual(asked ? [["top.jpg"]] : []);
   });
 
   it("ignores a load that finishes after a newer top card replaced it", async () => {

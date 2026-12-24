@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Card, PlayerField } from "ygo-core";
 import type { YGODuel } from "../core/YGODuel";
+import { seesBanishedCard } from "../domain/readable-card";
 import { FieldStatsVisibility } from "./field-stats-visibility";
 
 export class YGOGameFieldStatsComponent {
@@ -143,7 +144,7 @@ class YGOGameFieldStatsRender {
     this.deckCounter = new CounterRender(duel, deckPos, () => this.duel.ygo.getField(this.player)!.mainDeck.length);
     this.extraDeckCounter = new CounterRender(duel, extraDeckPos, () => this.duel.ygo.getField(this.player)!.extraDeck.length);
     this.gyCounter = new CardZoneCounter(duel, gyPos, () => this.duel.ygo.getField(this.player)!.graveyard);
-    this.banishedZoneCounter = new CardZoneCounter(duel, banishedzonePos, () => this.duel.ygo.getField(this.player)!.banishedZone);
+    this.banishedZoneCounter = new CardZoneCounter(duel, banishedzonePos, () => this.duel.ygo.getField(this.player)!.banishedZone, (card) => seesBanishedCard(duel, card, this.player));
 
     duel.core.scene.add(this.mesh);
   }
@@ -323,7 +324,7 @@ class CardZoneCounter {
   private cardMesh: THREE.Mesh;
   private currentUrl = "";
 
-  constructor(private duel: YGODuel, pivot: THREE.Vector3, private getCards: () => Card[]) {
+  constructor(private duel: YGODuel, pivot: THREE.Vector3, private getCards: () => Card[], private mayShow: (card: Card) => boolean = () => true) {
     this.mesh = new THREE.Group();
     this.mesh.position.copy(pivot);
 
@@ -347,7 +348,7 @@ class CardZoneCounter {
   render() {
     const cards = this.getCards();
     const last = cards[cards.length - 1];
-    const url = last?.images?.small_url ? this.duel.assets.cardImageUrl(last) : "";
+    const url = last?.images?.small_url && this.mayShow(last) ? this.duel.assets.cardImageUrl(last) : "";
 
     if (url !== this.currentUrl) {
       this.currentUrl = url;

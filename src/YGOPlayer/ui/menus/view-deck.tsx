@@ -8,6 +8,7 @@ import { stopPropagationCallback } from "../../scripts/utils";
 import { clickableProps } from "../components/a11y";
 import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers } from "./pile-viewer";
+import { challengeMark } from "../../domain/readable-card";
 import { onCardImageError } from "../card-image-fallback";
 import { DeckDrawButton } from "../components/draw-button/DrawButton";
 
@@ -63,6 +64,9 @@ export function ViewDeckPopup({
     duel.actionManager.setAction(action);
   };
 
+  // A challenge's hidden card: a card back, without its name, its kind or a menu.
+  const isHidden = (card: Card) => challengeMark(duel, card, YGOGameUtils.createZone("D", player), undefined) === false;
+
   const close = () => {
     duel.events.dispatch("close-ui-menu", { group: "game-popup" });
     // duel.gameActions.shuffleDeck({ player: deck.player })
@@ -94,6 +98,7 @@ export function ViewDeckPopup({
     const cardsToSearch = cards
       .filter((card) => {
         let showCard = !searchTypes;
+        if (isHidden(card)) return showCard && !search;
 
         if (typesOfCards.monster && YGOGameUtils.isMonster(card))
           showCard = true;
@@ -187,8 +192,9 @@ export function ViewDeckPopup({
         </div>
         <div className="game-popup-content">
           <div className="ygo-menu-view-main-deck-cards">
-            {cardsToShow.map((card: Card) => (
-              <img
+            {cardsToShow.map((card: Card) => isHidden(card)
+              ? <img key={card.index} alt="" crossOrigin="anonymous" src={duel.cardBackUrl()} className="ygo-card" />
+              : <img
                 key={card.index}
                 {...pileCardPressHandlers(duel, card, "D", { player })}
                 onClick={(e) => onCardClick(e, card)}
@@ -199,7 +205,7 @@ export function ViewDeckPopup({
                 onError={onCardImageError(duel, card)}
                 className="ygo-card"
               />
-            ))}
+            )}
           </div>
         </div>
       </div>

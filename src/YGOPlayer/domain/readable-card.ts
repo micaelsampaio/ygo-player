@@ -54,6 +54,12 @@ export function challengeMark(duel: ChallengeMarks, card: MarkedCard, zone: stri
   return FIELD_SLOTS.has(at.zone) || !known ? known : undefined;
 }
 
+/** Whether this viewer sees the face of a card banished on `player`'s side: a face-down one only its player, and what a challenge hides nobody. */
+export function seesBanishedCard(duel: ChallengeMarks & Pick<YGODuel, "perspective">, card: Card, player: number): boolean {
+  return (!card.position?.includes("facedown") || duel.perspective.isPlayerPOV(player))
+    && challengeMark(duel, card, YGOGameUtils.createZone("B", player), card.position) !== false;
+}
+
 /** Whether this duel is a challenge that keeps cards of player 2 hidden. */
 export function keepsCardsHidden(duel: ChallengeMarks): boolean {
   return hiddenIdsOf(duel).size > 0;
