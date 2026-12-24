@@ -102,6 +102,28 @@ export class YGOServerActions extends YGOComponent {
     },
   }
 
+  /**
+   * The server's moves that came before the board and the UI were up (YGODuel.started), in order:
+   * there is no duel to play them on until its cards are downloaded, and no UI to show a defeat.
+   */
+  private early: { payload: unknown; boardBuilt: boolean }[] = [];
+
+  /**
+   * Plays them. What came before the board was built is caught up at once, as the moves the duel was
+   * opened with; the rest (the opening of a duel that waited for this board) and a defeat play as usual.
+   */
+  public playEarly(): void {
+    const early = this.early;
+    this.early = [];
+    for (const { payload, boardBuilt } of early) {
+      const { type, data } = payload as { type?: string; data?: { command?: { type?: string } } };
+      const play = () => { void this.processServerCommand("server:exec", payload); };
+      if (!boardBuilt && type === "ygo:commands:exec" && data?.command?.type !== "AdmitDefeatCommand") inRecover(this.duel, play);
+      else play();
+    }
+    if (early.length) this.duel.updateField();
+  }
+
   /** The board resync was offered for an out-of-sync refusal (once per duel, no loop). */
   private outOfSyncResynced = false;
 
@@ -408,6 +430,12 @@ export class YGOServerActions extends YGOComponent {
       return;
     }
     const message = (data ?? undefined) as ServerMessageFields | undefined;
+
+    // Not up yet: kept for playEarly. (The moves of the state itself play right away, in its recover.)
+    if (eventName === "server:exec" && this.duel.started === false && !this.duel.commands.isRecovering()) {
+      this.early.push({ payload: data, boardBuilt: this.duel.boardBuilt });
+      return;
+    }
 
     if (eventName === "server:exec" && TIMELINE_MOVES.has(message?.type ?? "")) {
       // After the move is queued below.

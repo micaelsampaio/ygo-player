@@ -74,7 +74,7 @@
     color: #fff;
 
     &:hover:not(:disabled) {
-      background: color-mod(var(--ygo-error-color, #b91c1c) shade(15%));
+      background: color-mix(in srgb, var(--ygo-error-color, #b91c1c) 85%, black);
     }
   }
 
@@ -83,7 +83,7 @@
     color: #fff;
 
     &:hover:not(:disabled) {
-      background: color-mod(var(--ygo-success-color) shade(15%));
+      background: color-mix(in srgb, var(--ygo-success-color) 85%, black);
     }
   }
 

@@ -1282,6 +1282,27 @@
             overflow-wrap: anywhere;
         }
 
+        .ygo-end-game-why {
+            max-width: 36em;
+            color: #fff;
+            font-size: 18px;
+            font-weight: normal;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+
+            p {
+                margin: 0;
+            }
+
+            p + p {
+                margin-top: 6px;
+            }
+
+            .ygo-end-game-score {
+                font-weight: bold;
+            }
+        }
+
         .ygo-end-game-actions {
             display: flex;
             flex-wrap: wrap;
