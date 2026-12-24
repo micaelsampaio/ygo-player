@@ -10,7 +10,7 @@ export const AUTO_TELL_TEXT = "Auto and Always: your opponent can tell when you 
 export const CHAIN_STOP_CHOICES: ReadonlyArray<{ value: ChainStops; label: string; hint: string }> = [
   { value: "off", label: "Off", hint: "Never pauses unless a chain is forced. Faster, but your hand traps and set cards stay unused." },
   { value: "auto", label: "Auto", hint: "Pauses when you have a card that answers what just happened: a summon, an activation, an attack." },
-  { value: "always", label: "Always", hint: "Pauses at every chance you have to activate something, phase changes and battle steps included." },
+  { value: "always", label: "Always", hint: "Pauses at every chance you have to activate something, phase changes and battle steps included. Against another player, also at their phase changes with nothing to activate." },
   { value: "bluff", label: "Bluff", hint: "Pauses at every chance to respond, even with nothing to activate, so your pauses give nothing away." },
 ];
 
