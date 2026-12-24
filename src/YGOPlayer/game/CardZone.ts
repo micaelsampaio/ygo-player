@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mayReadCard } from "../domain/readable-card";
+import { challengeMark, mayReadCard } from "../domain/readable-card";
 import type { YGODuel } from "../core/YGODuel";
 import { YGOEntity } from "../core/YGOEntity";
 import type { YGOUiElement } from "../types";
@@ -305,6 +305,9 @@ export class CardZone extends YGOEntity implements YGOUiElement {
   }
 
   private canViewCard() {
+    const card = this.getCardReference();
+    const mark = card && challengeMark(card, this.zoneData.zone);
+    if (mark !== undefined && mark !== null) return mark;
     if (this.canInteract()) return true;
 
     return !this.isCardFaceDown();

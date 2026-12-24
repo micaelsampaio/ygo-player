@@ -43,7 +43,7 @@ export class GameActionsBase {
       const owner = card?.originalOwner ?? -1;
       const showCards = Number.isInteger(player) ? this.duel.fields[player!].settings.showCards : true;
 
-      if (!showCards && owner >= 0) {
+      if (!showCards && owner >= 0 && card?.known !== true) {
 
         if (!this.duel.perspective.isPlayerPOV(owner) && position && position.includes("facedown")) {
           return;

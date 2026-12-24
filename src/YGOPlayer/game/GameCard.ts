@@ -3,6 +3,7 @@ import { YGOEntity } from "../core/YGOEntity";
 import type { YGODuel } from "../core/YGODuel";
 import { Card, FieldZoneData } from "ygo-core";
 import { YGOGameUtils } from "ygo-core";
+import { challengeMark } from "../domain/readable-card";
 import { GameCardStats } from "./GameCardStats";
 import { CardMaterial, CardTransparentOverlay } from "./materials/game-card-material";
 import {
@@ -128,9 +129,15 @@ export class GameCard extends YGOEntity {
     this.cardStats.render();
   }
 
+  /** The player's "see-through face-down cards" setting; a challenge's known card always looks known. */
+  private isSeeThrough(): boolean {
+    const card = this.cardReference;
+    return this.duel.settings.getShowFaceDownCardsTransparent() || (!!card && challengeMark(card, this.zoneData?.zone) === true);
+  }
+
   private updateTransparentCard() {
 
-    if (!this.duel.settings.getShowFaceDownCardsTransparent()) return;
+    if (!this.isSeeThrough()) return;
 
 
     if (this.transparentCard) {
@@ -165,14 +172,14 @@ export class GameCard extends YGOEntity {
 
   public updateTransparentCardsState(status: boolean) {
     if (!status) {
-      this.hideTransparentCard();
+      this.showTransparentCard(); // hides it, unless this card is known to everyone
     } else {
       this.updateTransparentCard();
     }
   }
 
   private showTransparentCard() {
-    if (!this.duel.settings.getShowFaceDownCardsTransparent()) {
+    if (!this.isSeeThrough()) {
       this.hideTransparentCard();
       return;
     };
@@ -218,6 +225,8 @@ export class GameCard extends YGOEntity {
   private canViewCard() {
     if (!this.cardReference) return true;
     if (!YGOGameUtils.isFaceDown(this.cardReference)) return true;
+    const mark = challengeMark(this.cardReference, this.zoneData?.zone);
+    if (mark !== undefined) return mark;
     return this.zoneData && this.duel.fields[this.zoneData.player].settings.showCards;
   }
 
