@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildPerfReport } from "../../../core/perf-monitor";
 import { PerfHud, PerfHudView, perfHudLines } from "./PerfHud";
 import { SLOW_DUEL_TEXT, SlowDuelSuggestion, SlowDuelSuggestionView } from "./SlowDuelSuggestion";
 import type { YGODuel } from "../../../core/YGODuel";
+import { EventBus } from "../../../scripts/event-bus";
+import { installMiniDom } from "../player-hud/mini-dom.test-helper";
 
 const report = () => buildPerfReport({
   frames: { fps: 59.8, p50: 16.7, p95: 18.2, p99: 33.4, frames: 598, windowS: 10 },
@@ -44,5 +48,31 @@ describe("the slow-duel suggestion", () => {
     const duel = { settings: { setVisuals, getVisuals: () => "full" }, frameSampler: { frames: () => ({ p95: 99 }) } } as unknown as YGODuel;
     expect(renderToStaticMarkup(<SlowDuelSuggestion duel={duel} />)).toBe("");
     expect(setVisuals).not.toHaveBeenCalled();
+  });
+  it("steps aside for a question and for what the player opened, and stays away for the second tap of an answer", () => {
+    vi.useFakeTimers();
+    const dom = installMiniDom();
+    const events = new EventBus<Record<string, (payload: { open: boolean }) => void>>();
+    const duel = { events, settings: { getVisuals: () => "full" }, frameSampler: { frames: () => ({ p95: 99 }) } } as unknown as YGODuel;
+    const root = createRoot(dom.container as never);
+    const render = (boardTaken: boolean) => act(() => root.render(<SlowDuelSuggestion duel={duel} boardTaken={boardTaken} />));
+    const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    const ask = (open: boolean) => act(() => events.dispatch("relay-decision", { open }));
+    const up = () => dom.container.textContent.includes(SLOW_DUEL_TEXT);
+    render(false);
+    advance(60_000);
+    expect(up()).toBe(true);
+    ask(true);
+    expect(up()).toBe(false);
+    ask(false);
+    advance(500);
+    expect(up()).toBe(false);
+    advance(3000);
+    expect(up()).toBe(true);
+    render(true);
+    expect(up()).toBe(false);
+    act(() => root.unmount());
+    dom.restore();
+    vi.useRealTimers();
   });
 });
