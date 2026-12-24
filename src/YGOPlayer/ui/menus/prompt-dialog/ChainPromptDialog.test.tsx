@@ -112,6 +112,18 @@ describe("ChainPromptDialog", () => {
       expect(html).not.toContain("respond (7)");
       expect(html).toContain("Countdown stopped. Take your time.");
     });
+    it("stopped, its line is hidden but keeps its space: the press that stops it must not move the cards", () => {
+      const key = chainWindowKey(3, "Respond to X", rows());
+      const at = (stopped: boolean) => {
+        const html = render(rows(), { autoPassSeconds: 10, decisionId: 3, countdownMemory: { current: { key, seconds: 10, state: { remaining: 7, stopped, fired: false } } } });
+        return /<div class="ygo-md-autopass"([^>]*)>(.*?)<\/div>/.exec(html);
+      };
+      const running = at(false);
+      const stopped = at(true);
+      expect(running?.[1]).not.toContain("visibility");
+      expect(stopped?.[1]).toContain("visibility:hidden");
+      expect(stopped?.[2]).toBe(running?.[2]);
+    });
     it("a new decision (even one that looks the same) gets a fresh countdown", () => {
       const countdownMemory = { current: { key: chainWindowKey(3, "Respond to X", rows()), seconds: 10, state: { remaining: 2, stopped: false, fired: false } } };
       const html = render(rows(), { autoPassSeconds: 10, decisionId: 4, countdownMemory });
