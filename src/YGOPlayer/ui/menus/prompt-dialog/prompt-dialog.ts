@@ -4,6 +4,7 @@
  * cards grouped by where they are (Field, Hand, GY…), and the chain window's
  * question. No React / three imports, so it stays unit-testable on its own.
  */
+import { PENDULUM_SUMMON } from "../../../domain/pendulum";
 import { LOC_DECK, LOC_EXTRA, LOC_GRAVE, LOC_HAND, LOC_MZONE, LOC_REMOVED, LOC_SZONE } from "../../assist-prompt";
 
 export interface TextSegment {
@@ -140,7 +141,7 @@ const QUIET_LOGS = new Set(["Change Card Position", "Note", "Chat"]);
  * change has its own question, "End of Main Phase: activate a card?").
  */
 export function openWindowContext(
-  logs: ReadonlyArray<{ type?: string; id?: number; chainLink?: number }>,
+  logs: ReadonlyArray<{ type?: string; id?: number; chainLink?: number; reason?: string }>,
   nameOf: (id: number) => string | undefined,
 ): { text: string; name: string } | null {
   let i = logs.length - 1;
@@ -158,7 +159,7 @@ export function openWindowContext(
     }
     return null;
   }
-  const summoned = last.type ? SUMMONED[last.type] : undefined;
+  const summoned = last.reason === PENDULUM_SUMMON ? "was Pendulum Summoned" : last.type ? SUMMONED[last.type] : undefined;
   if (summoned && last.id !== undefined) {
     const name = nameOf(last.id);
     return name ? { text: `"${name}" ${summoned}`, name } : null;
