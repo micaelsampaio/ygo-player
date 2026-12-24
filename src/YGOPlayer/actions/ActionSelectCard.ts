@@ -39,6 +39,7 @@ export class ActionCardSelection extends YGOComponent implements YGOAction {
     private held: boolean = false;
     /** While true, clicks on the board and Esc leave this selection alone (YGOMapClick, CardZone, YGODuel). */
     public uncancellable: boolean = false;
+    public readonly asking = true;
     /** What is being chosen, for `n` picked so far: the line over the board (none for the engine's own question). */
     private titleFor: ((n: number) => string) | null = null;
     /** The glow put back after a menu or an animation took it down: not a new question. */

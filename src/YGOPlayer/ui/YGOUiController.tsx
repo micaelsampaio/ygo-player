@@ -126,21 +126,26 @@ export function bindUiControllerEvents(duel: Pick<YGODuel, "events" | "actionMan
         ui.setAction(prev => prev.type ? NO_ACTION : prev);
         duel.actionManager.clearAction();
     };
+    // The big card opens and closes over a question for a zone or card: it only reads.
+    const clearForMenu = (group: string | undefined) => {
+        if (group === "card-highlight" && duel.actionManager.action?.asking) return;
+        clearAction();
+    };
     const changeMenus = (change: UiMenusChange) => ui.setMenus(menus => nextMenus(menus, change));
 
     on("set-ui-action", ({ type, data }) => ui.setAction({ type, data }));
     on("clear-ui-action", clearAction);
     on("set-ui-menu", (menu) => {
-        clearAction();
+        clearForMenu(menu.group);
         changeMenus({ kind: "set", menu });
     });
     on("toggle-ui-menu", (menu) => {
-        clearAction();
+        clearForMenu(menu.group);
         changeMenus({ kind: "toggle", menu });
     });
     on("set-ui-menu-visibility", (change) => changeMenus({ kind: "visibility", ...change }));
     on("close-ui-menu", ({ group, type }) => {
-        clearAction();
+        clearForMenu(group);
         changeMenus({ kind: "close", group, type });
     });
     on("update-game-ui-config", (config) => ui.setGameConfig(prev => ({ ...prev, ...config })));

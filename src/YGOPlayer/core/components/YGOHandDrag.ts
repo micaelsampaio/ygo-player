@@ -294,6 +294,8 @@ export class YGOHandDrag extends YGOComponent implements YGOPointerDragHandler {
   private startDrag(candidate: Candidate, x: number, y: number, event: PointerEvent) {
     this.clearCandidate();
     const { card } = candidate;
+    // A finger resting on a card while a zone or card is being asked for: it reads or taps, the question stays.
+    if (candidate.pointerType !== "mouse" && this.duel.actionManager.action?.asking && Math.hypot(x - candidate.x, y - candidate.y) <= TOUCH_SLOP_PX) return;
     if (!this.provider || !this.canDrag(card)) return;
     const cardZones = this.myZones();
     const targets = this.provider.targets(card, cardZones.map((z) => ({ zone: z.zone, occupied: z.hasCard() })));

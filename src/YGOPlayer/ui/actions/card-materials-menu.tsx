@@ -3,7 +3,7 @@ import { useAnchoredMenu } from "../components/use-anchored-menu";
 import { Card, FieldZone } from "ygo-core";
 import { YGODuel } from "../../core/YGODuel";
 import type { UiGameConfig } from "../ui-types";
-import { CardMenu } from "../components/CardMenu";
+import { CardMenu, ReadCardRow } from "../components/CardMenu";
 
 export function CardMaterialsMenu({
   duel,
@@ -36,6 +36,7 @@ export function CardMaterialsMenu({
   return (
     <>
       <CardMenu menuRef={menuRef}>
+        <ReadCardRow duel={duel} card={material} zone="ORU" />
         <button
           className="ygo-card-item"
           type="button"
