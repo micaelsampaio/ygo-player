@@ -34,7 +34,8 @@ export type AssistQueryResult = AssistQueryBody & {
 };
 
 type AssistQueryBody =
-  | { available: false }
+  /** `off`: the server took Assisted Mode off for the rest of this game (its engine broke down): play on by hand. */
+  | { available: false; off?: true }
   /** `ygoPhase`: the engine's current phase, as a ygo-core phase name. */
   | { available: true; pending: "idle"; options: IdleOptions; nextPhase?: string | null; ygoPhase?: string }
   | { available: true; pending: "battle"; options: BattleOptions; nextPhase?: string | null; ygoPhase?: string }
