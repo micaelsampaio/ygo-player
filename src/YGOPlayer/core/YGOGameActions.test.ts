@@ -197,6 +197,7 @@ describe("YGOGameActions — single-step commands", () => {
     { method: "activateCard", args: { originZone: "H-1", selectZone: true }, offered: ["free:S:0"], command: "ActivateCardCommand", data: { player: 0, id: 77, originZone: "H-1", zone: "Z", chainLink: 1 } }, // chain mode (default on): link 1
     { method: "toST", args: { originZone: "GY" }, offered: ["free:S:0"], command: "ToSTCommand", data: { player: 0, id: 77, originZone: "GY", zone: "Z" } },
     { method: "moveCard", args: { originZone: "free:M:1" }, offered: ["free:M:0", "free:S:0", "free:S:1"], command: "MoveCardCommand", data: { player: 0, id: 77, originZone: "free:M:1", zone: "Z", type: "Move Card" } },
+    { method: "moveCard", args: { originZone: "free:M:1", card: { ...card, typeline: ["Token"] } }, offered: ["free:M:0", "free:S:0", "free:S:1"], command: "MoveCardCommand", data: { player: 0, id: 77, originZone: "free:M:1", zone: "Z", type: "Move Card", tokenStays: true } },
     { method: "attachMaterial", args: { originZone: "GY" }, offered: ["M-5", "M-4"], command: "XYZAttachMaterialCommand", data: { player: 0, id: 77, originZone: "GY", zone: "Z" } },
   ] as const;
 

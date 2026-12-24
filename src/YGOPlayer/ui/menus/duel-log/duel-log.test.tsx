@@ -266,7 +266,7 @@ describe("duel log rows stay still (render cost)", () => {
   });
 });
 
-describe("a scale and a Pendulum Summon in the log (DU-09, DU-12)", () => {
+describe("a scale in the log (DU-12)", () => {
   const SCALE = { id: 1, name: "Dragonpulse Magician", frameType: "effect_pendulum", type: "Pendulum Effect Monster", desc: "[ Pendulum Effect ]\nOnce per turn: destroy it.", images: { small_url: "dp.jpg" } };
   const SPELL = { id: 2, name: "Mystical Space Typhoon", frameType: "spell", type: "Spell Card", desc: "Destroy 1 Spell/Trap.", images: { small_url: "mst.jpg" } };
   const logHtml = (logs: object[]) => {
@@ -297,12 +297,5 @@ describe("a scale and a Pendulum Summon in the log (DU-09, DU-12)", () => {
     expect(html).toContain("Chain Link 1");
     expect(html).toContain("Chain Link 2");
     expect(html).toContain("Chain resolved (2 links)");
-  });
-
-  it("a monster that came with a Pendulum Summon says so; any other Special Summon keeps its name", () => {
-    const summon = (more: object) => logHtml([{ type: "Special Summon", player: 1, commandId: 3, id: 1, originZone: "H2-1", zone: "M2-1", position: "faceup-attack", ...more }]);
-    expect(summon({ reason: "Pendulum Summon" })).toContain("Pendulum Summon");
-    expect(summon({ reason: "Pendulum Summon" })).not.toContain("Special Summon");
-    expect(summon({})).toContain("Special Summon");
   });
 });

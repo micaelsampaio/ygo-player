@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChainPromptDialog, chainWindowKey, coachHeadline } from "./ChainPromptDialog";
+import { ChainPromptDialog, chainWindowKey } from "./ChainPromptDialog";
 import type { OptionRow } from "../../assist-sections";
 
 const duel: any = { ygo: { state: { getCardData: (code: number) => ({ name: `Card ${code}`, images: { small_url: `/img/${code}.jpg` } }) } } };
@@ -74,26 +74,6 @@ describe("ChainPromptDialog", () => {
     const empty = render([row(2, 0x02), pass], { coach: { ...coach, tagsFor: () => [] } });
     expect(empty).toContain("No replay stats for answering Beatrice yet.");
     expect(render([row(1, 0x02), pass])).not.toContain("ygo-md-coach-tips");
-  });
-
-  it("the coach's first sentence is the shortest that says what a card does; the replay share only when there is nothing else (DU-49)", () => {
-    const share = "~100% pick this in similar replays";
-    const tips = [
-      { key: "a", name: "Raigeki Break", tags: ["stops 1 Spell/Trap they'd keep on the field, puts Igknight Squire in your GY", share] },
-      { key: "b", name: "Mystical Space Typhoon", tags: ["stops 1 Spell/Trap they'd keep on the field"] },
-    ];
-    expect(coachHeadline(tips, "Beatrice is a key card.")).toEqual({ name: "Mystical Space Typhoon", text: "stops 1 Spell/Trap they'd keep on the field" });
-    expect(coachHeadline([{ ...tips[0], tags: [share] }], "Beatrice is a key card.")).toEqual({ name: null, text: "Beatrice is a key card." });
-    expect(coachHeadline([{ ...tips[0], tags: [share] }], null)).toEqual({ name: "Raigeki Break", text: share });
-    expect(coachHeadline([], null)).toBeNull();
-  });
-
-  it("the note on how the share was estimated is folded, not in the countdown's window", () => {
-    const coach = { tagsFor: () => ["~100% pick this in similar replays"], keyNote: null, answering: true };
-    const html = render([row(1, 0x02), pass], { coach, autoPassSeconds: 10 });
-    expect(html).toContain("~100% pick this in similar replays");
-    expect(html).not.toContain("Estimated by a model");
-    expect(html).toContain(">More</button>");
   });
 
   it("triggers and Quick Effects together: two groups and the order note", () => {

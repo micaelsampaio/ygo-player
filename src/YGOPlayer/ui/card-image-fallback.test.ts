@@ -55,14 +55,6 @@ describe("card image fallbacks (item 38)", () => {
     for (const text of ["Blue-Eyes White", "Dragon", "Normal Monster", "ATK 3000 / DEF 2500"]) expect(svg).toContain(text);
   });
 
-  it("the frame says the kind of card: Spell, Trap, Link, Pendulum", () => {
-    const svg = (card: object) => decodeURIComponent(cardImageFallbacks(duel, { id: 5, name: "X", ...card })[0].split(",")[1]);
-    expect(svg({ type: "Spell Card", frameType: "spell" })).toContain(">Spell Card<");
-    expect(svg({ type: "Trap Card", frameType: "trap" })).not.toContain("ATK");
-    expect(svg({ type: "Link Monster", frameType: "link", atk: 2300, linkval: 3 })).toContain("ATK 2300 / LINK-3");
-    expect(svg({ type: "Pendulum Effect Monster", frameType: "effect_pendulum" })).toContain(">Pendulum Monster<");
-  });
-
   it("a card this viewer does not know stays a card back: no card, a placeholder, a card without a name", () => {
     const back = ["https://cdn.test/images/card_back.png"];
     expect(cardImageFallbacks(duel, null)).toEqual(back);

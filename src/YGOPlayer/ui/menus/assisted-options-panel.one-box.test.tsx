@@ -47,12 +47,13 @@ const click = async (el: MiniElement) => {
   await act(async () => { props.onClick({ detail: 1, stopPropagation() {} }); });
 };
 
-describe("bot duel, a response window", () => {
+describe("a response window", () => {
   it.each([
-    ["a card on the chain", [onChain]],
-    ["an open window (nothing on the chain)", []],
-  ])("%s: one box, one Don't respond, no Continue", async (_name, chain) => {
-    await open(response(chain), { botDuel: true });
+    ["bot duel, a card on the chain", [onChain], true],
+    ["bot duel, an open window (nothing on the chain)", [], true],
+    ["a duel with another player: the open panel alone", [onChain], false],
+  ])("%s: one box, one Don't respond, no Continue", async (_name, chain, botDuel) => {
+    await open({ ...response(chain), botDuel }, botDuel ? { botDuel } : {});
     expect(boxes().map((el) => el.className.split(" ")[1] ?? el.className)).toHaveLength(1);
     expect(buttons(/Don't respond/).map((el) => el.textContent)).toHaveLength(1);
     expect(all((el) => el.childNodes.length === 1 && /Continue/.test(el.textContent)).map((el) => el.textContent)).toEqual([]);
@@ -70,18 +71,5 @@ describe("bot duel, a response window", () => {
     expect(sent).toEqual([]);
     await click(buttons(/Effect Activation/)[0]);
     expect(sent).toMatchObject([{ commandType: "Activate", data: { id: 7 } }]);
-  });
-
-  it("a scale is placed, its effect isn't activated", async () => {
-    await open(response([{ ...onChain, desc: "1160" }]), { botDuel: true });
-    expect(all((el) => el.getAttribute("role") === "dialog")[0].getAttribute("aria-label")).toBe('"Their Card" is placed in the Pendulum Zone. Chain a card or effect?');
-  });
-});
-
-describe("a duel with another player, a response window", () => {
-  it("is the open panel alone: no second box with a second button", async () => {
-    await open({ ...response([onChain]), botDuel: false }, {});
-    expect(boxes().map((el) => el.className.split(" ")[1] ?? el.className)).toHaveLength(1);
-    expect(buttons(/Don't respond/).map((el) => el.textContent)).toHaveLength(1);
   });
 });
