@@ -40,17 +40,23 @@ function hiddenIdsOf(duel: ChallengeMarks): ReadonlySet<number> {
 /**
  * What a challenge says about this card while its face is down (Card.known): true, everyone may
  * read it on the field; false, nobody may, on the field, in the hand or in a Deck, not even where
- * the duel or replay shows all cards. Undefined: the usual rules. A challenge marks cards of
+ * the duel or replay shows all cards. Undefined: the usual rules, as for a card player 1 took
+ * control of: whoever controls it may read it, until it goes back. A challenge marks cards of
  * player 2 only; card data without a card of its own is matched by id, on that side.
  */
 export function challengeMark(duel: ChallengeMarks, card: MarkedCard, zone: string, position: string | undefined): boolean | undefined {
   const at = YGOGameUtils.getZoneData(zone as FieldZone);
-  if (!at?.zone) return undefined;
-  const known = card.known ?? (card.index === undefined && at.player === 1 && hiddenIdsOf(duel).has(card.id) ? false : undefined);
+  if (!at?.zone || at.player !== 1) return undefined;
+  const known = card.known ?? (card.index === undefined && hiddenIdsOf(duel).has(card.id) ? false : undefined);
   if (known === undefined || at.zone === "GY" || at.zone.startsWith("ORU")) return undefined;
   if (at.zone === "H" || at.zone === "D") return known ? undefined : false;
   if (position?.includes("faceup")) return undefined;
   return FIELD_SLOTS.has(at.zone) || !known ? known : undefined;
+}
+
+/** Whether this duel is a challenge that keeps cards of player 2 hidden. */
+export function keepsCardsHidden(duel: ChallengeMarks): boolean {
+  return hiddenIdsOf(duel).size > 0;
 }
 
 type FieldsSeen = ChallengeMarks & { fields: readonly ({ settings?: { showCards?: boolean } } | undefined)[] };

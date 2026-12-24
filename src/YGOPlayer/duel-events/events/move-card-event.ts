@@ -18,6 +18,7 @@ import { YGOCommandHandler } from "../../core/components/YGOCommandHandler";
 import { WaitForSeconds } from "../utils/wait-for-seconds";
 import { revealCardAnimation } from "./reveal-event";
 import { DestroyCardEventHandler } from "./destroy-card-event";
+import { challengeMark } from "../../domain/readable-card";
 
 /**
  * One card move: a MoveCard-shaped duel log, or one built by another handler
@@ -176,6 +177,8 @@ export class MoveCardEventHandler extends YGOCommandHandler {
 
     const originCardZone = getGameZone(duel, originZoneData);
     const cardZone = getGameZone(duel, zoneData);
+    // A challenge's hidden card that moves unseen: no picture of it is asked for on the way.
+    const staysHidden = originZoneData.zone !== "GY" && challengeMark(duel, this.cardReference, event.zone, this.cardReference.position) === false;
     const owner = event.owner ?? this.cardReference.originalOwner ?? this.cardReference.owner;
 
     if (delay > 0) sequence.add(new WaitForSeconds(delay));
@@ -246,7 +249,7 @@ export class MoveCardEventHandler extends YGOCommandHandler {
     }
 
     if (!card) {
-      card = new GameCard({ duel, card: this.cardReference });
+      card = new GameCard({ duel, card: this.cardReference, withholdFace: staysHidden && !cardZone ? "always" : true });
     }
 
     card.hideCardStats();
@@ -305,7 +308,7 @@ export class MoveCardEventHandler extends YGOCommandHandler {
       }
     }
 
-    if ((originZoneData.zone === "GY" || originZoneData.zone === "B") && (zoneData.zone === "H")) {
+    if ((originZoneData.zone === "GY" || originZoneData.zone === "B") && (zoneData.zone === "H") && !staysHidden) {
       revealCardAnimation({
         originalCard: card.gameObject,
         card: card.gameObject,

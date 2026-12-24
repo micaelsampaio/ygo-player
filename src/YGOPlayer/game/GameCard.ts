@@ -22,7 +22,7 @@ export class GameCard extends YGOEntity {
   private transparentCard: THREE.Mesh | undefined;
   private cardStats: GameCardStats | undefined;
   private hasStats: boolean;
-  private withholdFace: boolean;
+  private withholdFace: boolean | "always";
   private zoneData: FieldZoneData | undefined;
   /** Materials created by this card (front/back faces); the shared edge material is not included. */
   private ownedMaterials: THREE.Material[] = [];
@@ -45,8 +45,11 @@ export class GameCard extends YGOEntity {
     card?: Card
     player?: number
     stats?: boolean
-    /** A card in its zone: no picture is asked for while a challenge keeps it hidden (facesFor). */
-    withholdFace?: boolean
+    /**
+     * A card in its zone: no picture is asked for while a challenge keeps it hidden (facesFor).
+     * "always": a hidden card on its way to a hand, which has no position there.
+     */
+    withholdFace?: boolean | "always"
   }) {
     super();
 
@@ -89,6 +92,7 @@ export class GameCard extends YGOEntity {
 
   /** The id whose face is drawn: none for a face-down card a challenge keeps hidden. */
   private facesFor(card: Card): number {
+    if (this.withholdFace === "always") return HIDDEN_CARD_ID;
     return this.withholdFace && card.known === false && YGOGameUtils.isFaceDown(card) ? HIDDEN_CARD_ID : card.id;
   }
 
@@ -160,12 +164,12 @@ export class GameCard extends YGOEntity {
 
     if (!this.isSeeThrough()) return;
 
-
     if (this.transparentCard) {
       return this.showTransparentCard();
     };
 
-    if (!this.cardReference || !YGOGameUtils.isFaceDown(this.cardReference)) {
+    // Asks for the card's picture: only for a viewer who may see it.
+    if (!this.cardReference || !YGOGameUtils.isFaceDown(this.cardReference) || !this.canViewCard()) {
       return;
     }
 

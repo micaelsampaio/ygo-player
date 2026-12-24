@@ -14,7 +14,7 @@ import {
   getCardColorMaterial,
   getCardGeometry,
 } from "./materials/card-mesh-resources";
-import { mayReadCard } from "../domain/readable-card";
+import { challengeMark, keepsCardsHidden, mayReadCard } from "../domain/readable-card";
 import { HAND_RAISED_ORDER, HAND_RAISED_Z, handStackOrder } from "./hand-stack";
 
 export class GameCardHand extends YGOEntity implements YGOUiElement {
@@ -206,21 +206,34 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
 
     this.gameObject.name = `HAND_CARD_${this.card.name}`;
 
-    const frontTexture = this.duel.assets.getCardTexture(this.card);
     const backTexture = this.duel.assets.getTexture(this.duel.fields[card?.originalOwner || this.player || 0].settings.backCardPath);
-    const frontMaterial = new CardMaterial({ map: frontTexture }); // Front with texture
     const backMaterial = new THREE.MeshBasicMaterial({ map: backTexture }); // Back
 
     // The textures belong to the asset cache; only the materials wrapping them are ours.
     disposeCardMaterials(this.ownedMaterials);
-    this.ownedMaterials = [frontMaterial, backMaterial];
+    this.ownedMaterials = [backMaterial];
 
-    this.visibleFrontMaterial = frontMaterial;
+    this.visibleFrontMaterial = undefined;
     // What a viewer who may not see this hand looks at: the card back, as on the other side.
     this.hiddenFrontMaterial = backMaterial;
 
     const mesh = this.gameObject as THREE.Mesh;
-    mesh.material = buildCardFaceMaterials(frontMaterial, backMaterial);
+    mesh.material = buildCardFaceMaterials(this.isFaceWithheld() ? backMaterial : this.frontMaterial(), backMaterial);
+  }
+
+  /** The card's own picture, asked for on first use. */
+  private frontMaterial(): THREE.Material {
+    if (!this.visibleFrontMaterial) {
+      this.visibleFrontMaterial = new CardMaterial({ map: this.duel.assets.getCardTexture(this.card) });
+      this.ownedMaterials.push(this.visibleFrontMaterial);
+    }
+    return this.visibleFrontMaterial;
+  }
+
+  /** A challenge that hides cards: no picture is asked for of a hand card this viewer may not see. */
+  private isFaceWithheld(): boolean {
+    if (!keepsCardsHidden(this.duel)) return false;
+    return !this.duel.fields[this.player].settings.showCards || challengeMark(this.duel, this.card, this.handZone(), undefined) === false;
   }
 
   /**
@@ -242,8 +255,8 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     if (!this.card) return;
 
     const mesh = this.gameObject as THREE.Mesh;
-    const front = this.isVisible ? this.visibleFrontMaterial : this.hiddenFrontMaterial;
-    if (!Array.isArray(mesh.material) || !front) return;
+    if (!Array.isArray(mesh.material) || !this.hiddenFrontMaterial) return;
+    const front = this.isVisible && !this.isFaceWithheld() ? this.frontMaterial() : this.hiddenFrontMaterial;
     mesh.material[4] = front;
   }
 

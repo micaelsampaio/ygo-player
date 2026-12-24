@@ -12,6 +12,7 @@ import { createCardSelectionGeometry } from "../../game/meshes/CardSelectionMesh
 import { MaterialOpacityTransition } from "../utils/material-opacity";
 import { WaitForSeconds } from "../utils/wait-for-seconds";
 import { GameCard } from "../../game/GameCard";
+import { challengeMark } from "../../domain/readable-card";
 
 interface TargetCardEventHandlerProps extends DuelEventHandlerProps {
   event: YGODuelEvents.Target;
@@ -34,7 +35,8 @@ export class TargetCardEventHandler extends YGOCommandHandler {
 
     if (!card) {
       const cardRef = duel.ygo.state.getCardData(event.id)!;
-      card = new GameCard({ card: cardRef, duel, stats: false });
+      const hidden = challengeMark(duel, cardRef, event.originZone, event.position) === false;
+      card = new GameCard({ card: cardRef, duel, stats: false, withholdFace: hidden ? "always" : false });
       destroyCard = true;
 
       const position = getZonePositionFromZoneData(duel, originZoneData);
