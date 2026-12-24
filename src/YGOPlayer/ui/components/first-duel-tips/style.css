@@ -68,6 +68,8 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
+        /* Under the open chat (118), whose Send button it covered. */
+        z-index: 117;
     }
 }
 
