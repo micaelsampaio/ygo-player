@@ -7,9 +7,7 @@ import { EventBus } from "../../scripts/event-bus";
 import type { YGODuelUIEvents } from "../../core/YGODuelUIEvents";
 import type { YGODuel } from "../../core/YGODuel";
 import { TimeLine } from "./timeline";
-import { getCommandClass, isLiveDuel, sameTimelineRow, subscribeTimeline, timelineProgress, timelineSnapshot } from "./timeline/timeline-state";
-import { DefaultTimelineCommand } from "./timeline/commands/default-command";
-import type { TimelineCommandProps } from "./timeline/types";
+import { currentStep, isLiveDuel, stepText, subscribeTimeline, timelineProgress, timelineSnapshot, timelineSteps, turnStep } from "./timeline/timeline-state";
 
 const command = (commandId: number, type = "Move Card"): Command =>
   ({ commandId, type, scope: YGOCommandScope.GAME, data: {} }) as unknown as Command;
@@ -32,30 +30,32 @@ function fakeDuel(count: number, index: number, options: Record<string, unknown>
   return { duel: duel as unknown as YGODuel, list, commands, getCardData };
 }
 
-/** The props the timeline gives each row when `current` is the current command. */
-function rowProps(duel: YGODuel, list: Command[], current: number, onCommandClick: (c: Command) => void): TimelineCommandProps[] {
-  return list.map((c, index) => ({ duel, command: c, index, commandClass: getCommandClass(index, current), onCommandClick }));
-}
+describe("timeline steps", () => {
+  const list = [command(1, "Turn Order"), command(2, "Duel Turn"), command(3, "Duel Phase"), command(4, "Normal Summon"), { ...command(5, "Chat"), scope: YGOCommandScope.SYSTEM } as unknown as Command, command(6, "Duel Turn"), command(7, "Draw From Deck")];
+  const steps = timelineSteps({ map: (fn) => list.map(fn) });
 
-describe("timeline rows", () => {
-  it("are memoised with sameTimelineRow", () => {
-    expect((DefaultTimelineCommand as unknown as { compare: unknown }).compare).toBe(sameTimelineRow);
+  it("are the game commands with their turn; the current one is the last played", () => {
+    expect(steps.map((s) => [s.index, s.turn])).toEqual([[0, 0], [1, 1], [2, 1], [3, 1], [5, 2], [6, 2]]);
+    expect(currentStep(steps, 4)).toBe(3);
+    expect(currentStep(steps, -1)).toBe(0);
   });
 
-  it("a step re-renders only the old and the new current row", () => {
-    const { duel, list } = fakeDuel(50, 20);
-    const onClick = () => {};
-    const before = rowProps(duel, list, 20, onClick);
-    const after = rowProps(duel, list, 21, onClick);
-    const rerendered = before.map((prev, i) => !sameTimelineRow(prev, after[i])).flatMap((changed, i) => (changed ? [i] : []));
-    expect(rerendered).toEqual([20, 21]);
+  it("a turn ahead or back stops at the start of a turn", () => {
+    expect(turnStep(steps, 0, 1)).toBe(1);
+    expect(turnStep(steps, 2, 1)).toBe(4);
+    expect(turnStep(steps, 4, 1)).toBe(5);
+    expect(turnStep(steps, 5, -1)).toBe(4);
+    expect(turnStep(steps, 4, -1)).toBe(1);
+    expect(turnStep(steps, 1, -1)).toBe(0);
   });
 
-  it("a row re-renders when its command is replaced", () => {
-    const { duel, list } = fakeDuel(3, 2);
-    const onClick = () => {};
-    const [prev] = rowProps(duel, list, 2, onClick);
-    expect(sameTimelineRow(prev, { ...prev, command: command(99) })).toBe(false);
+  it("say what they are, and name a card only where both hands show", () => {
+    const step = { index: 3, turn: 2, command: { ...command(4, "Normal Summon"), data: { id: 7 } } as unknown as Command };
+    const duel = (viewOpponentCards: boolean) => ({ ygo: { options: { viewOpponentCards }, state: { getCardData: () => ({ name: "Igknight Squire" }) } } }) as unknown as YGODuel;
+    expect(stepText(duel(true), step)).toBe("Turn 2: Normal Summon Igknight Squire");
+    expect(stepText(duel(false), step)).toBe("Turn 2: Normal Summon");
+    expect(stepText(duel(true), { ...step, command: { ...command(3, "Duel Phase"), data: { phase: "Main Phase 1" } } as unknown as Command })).toBe("Turn 2: Main Phase 1");
+    expect(stepText(duel(true), { ...step, command: command(3, "Duel Turn") })).toBe("Turn 2");
   });
 });
 
@@ -86,12 +86,13 @@ describe("timeline subscription", () => {
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
-  it("renders a row per game command with its class", () => {
-    const { duel } = fakeDuel(3, 1);
+  it("is one named slider at the current command, not a button per command", () => {
+    const { duel } = fakeDuel(133, 1);
     const html = renderToStaticMarkup(<TimeLine duel={duel} />);
-    expect(html.match(/class="command (\w+)"/g)).toEqual([
-      'class="command prev"', 'class="command current"', 'class="command next"',
-    ]);
+    expect(html.match(/<(button|input)/g)).toEqual(["<input"]);
+    expect(html).toContain('type="range" min="0" max="132" step="1"');
+    expect(html).toContain('aria-label="Duel timeline" aria-valuetext="Step 2 of 133. Move Card"');
+    expect(html).toContain('value="1"');
   });
 });
 
@@ -105,14 +106,14 @@ describe("timeline in live duels", () => {
   };
 
   for (const [name, options] of Object.entries(LIVE)) {
-    it(`${name}: a neutral line with no rows and no click handler`, () => {
+    it(`${name}: a neutral line with no slider and no click handler`, () => {
       const { duel } = fakeDuel(5, 4, options);
       expect(isLiveDuel(duel)).toBe(true);
       const html = renderToStaticMarkup(<TimeLine duel={duel} />);
       expect(html).toContain('class="timeline timeline-live"');
       expect(html).toContain('aria-hidden="true"');
       expect(html).not.toContain("<button");
-      expect(html).not.toMatch(/class="command /);
+      expect(html).not.toContain("<input");
       expect(html).toContain("width:100.00%");
     });
   }
@@ -129,21 +130,30 @@ describe("timeline in live duels", () => {
     expect(timelineProgress(commands)).toBe(0.5);
   });
 
-  it("replays keep the clickable timeline, bot rooms included", () => {
+  it("replays keep the slider, bot rooms included", () => {
     const { duel } = fakeDuel(3, 1, LIVE["assisted bot"], "REPLAY");
     expect(isLiveDuel(duel)).toBe(false);
     const html = renderToStaticMarkup(<TimeLine duel={duel} />);
     expect(html).not.toContain("timeline-live");
-    expect(html.match(/class="command (\w+)"/g)).toEqual([
-      'class="command prev"', 'class="command current"', 'class="command next"',
-    ]);
+    expect(html).toContain('type="range"');
+    expect(html).toContain('aria-label="Replay timeline"');
   });
 
-  it("solo and collaborative (combo) rooms keep the clickable timeline", () => {
+  it("solo and collaborative (combo) rooms keep the slider", () => {
     for (const options of [{ solo: true, roomId: "r" }, { roomId: "r" }, {}]) {
       const { duel } = fakeDuel(2, 0, options);
       expect(isLiveDuel(duel)).toBe(false);
-      expect(renderToStaticMarkup(<TimeLine duel={duel} />)).toContain('class="command current"');
+      expect(renderToStaticMarkup(<TimeLine duel={duel} />)).toContain('type="range"');
     }
+  });
+});
+
+describe("the replay's slider", () => {
+  const css = readFileSync(resolve(__dirname, "../../style/timeline.css"), "utf8");
+
+  it("shows on a phone, 44px high, slim mode too", () => {
+    expect(css).toMatch(/pointer: coarse\)[^@]*\.timeline \{\s*height: 44px/);
+    expect(css).toMatch(/\.timeline\.timeline-replay \{\s*display: block/);
+    expect(css).toContain(".ygo-slim .timeline:not(.timeline-replay)");
   });
 });

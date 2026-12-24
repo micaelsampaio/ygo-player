@@ -9,7 +9,7 @@
  *  - no shadow pass (it draws the scene a second time) and no bloom/vignette
  *    post-processing;
  *  - the "Reduce animations" effects (no attack arrow, shakes, flashes,
- *    sparks, coin flips; CSS animations stop) and no command timeline, through
+ *    sparks, coin flips; CSS animations stop) and no command timeline in a duel, through
  *    the root class SLIM_CLASS.
  *
  * The rules, the duel's state and input handling are untouched: a skipped
