@@ -184,6 +184,7 @@ export class MoveCardEventHandler extends YGOCommandHandler {
       duel.gameActions.setSelectedCard({
         player: zoneData.player,
         card: this.cardReference,
+        zone: event.zone,
       })
     }
 
@@ -249,6 +250,7 @@ export class MoveCardEventHandler extends YGOCommandHandler {
     }
 
     card.hideCardStats();
+    if (zoneData.zone === "GY") card.syncFaces({ reveal: true });
 
     card.gameObject.position.copy(startPosition);
     card.gameObject.rotation.copy(startRotation);

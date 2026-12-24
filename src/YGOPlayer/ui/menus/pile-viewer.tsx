@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Card } from "ygo-core";
+import { YGOGameUtils, type Card, type FieldZoneId } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import { ActionUiMenu } from "../../actions/ActionUiMenu";
 import { stopPropagationCallback } from "../../scripts/utils";
@@ -75,6 +75,7 @@ export function PileViewer({
   if (!visible) return null;
   if (!duel.ygo) return null;
 
+  const zone = PILE_ZONES[menuEventType];
   const showCardMenu = (e: React.SyntheticEvent, card: Card, htmlCardElement: EventTarget | null) => {
     action.eventData = {
       duel,
@@ -86,13 +87,13 @@ export function PileViewer({
     duel.gameActions.setSelectedCard({
       player,
       card,
+      zone: zone ? YGOGameUtils.createZone(zone as FieldZoneId, player) : undefined,
     });
   };
 
   // Assisted Mode: a double-click on your card runs its quick action (ui/quick-action.ts); a single
   // click on a card that has one waits out the double-click window before opening its menu.
   // From the keyboard (no pointer) the menu opens at once.
-  const zone = PILE_ZONES[menuEventType];
   const openCardMenu: OpenPileCardMenu = (e, card) => {
     const element = e.currentTarget;
     const pointer = hasPointerPosition(e as unknown as { clientX?: unknown; clientY?: unknown; detail?: unknown });

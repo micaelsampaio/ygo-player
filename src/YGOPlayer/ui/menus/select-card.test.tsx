@@ -9,7 +9,7 @@ const card = (index: number, name: string, type: string, owner = 0) =>
 
 function duel(field: { monsterZone?: (Card | null)[]; extraMonsterZone?: (Card | null)[]; hand?: Card[] }): YGODuel {
   const player = { monsterZone: [], extraMonsterZone: [], hand: [], ...field };
-  return { events: { dispatch: vi.fn() }, ygo: { state: { fields: [player] } } } as unknown as YGODuel;
+  return { events: { dispatch: vi.fn() }, fields: [{ settings: { showCards: true } }], ygo: { state: { fields: [player] } } } as unknown as YGODuel;
 }
 
 const MONSTERS = { monsters: true, field: true, hand: true, mainDeck: false };

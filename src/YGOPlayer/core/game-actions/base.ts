@@ -1,4 +1,4 @@
-import { YGOClientType } from "ygo-core";
+import { YGOClientType, YGOGameUtils } from "ygo-core";
 import { ASSIST_FREE_FORM_NOTICE, AssistMove, assistRouteFor } from "../../domain/assist-routing";
 import type { CardRefData } from "../../domain/assist-prompt";
 import { Card, FieldZone } from "ygo-core";
@@ -6,11 +6,12 @@ import type { Command } from "ygo-core";
 import { ActionCardSelection } from "../../actions/ActionSelectCard";
 import { CardZone } from "../../game/CardZone";
 import type { YGODuel } from "../YGODuel";
+import { cardNameFor, challengeMark } from "../../domain/readable-card";
 import { leftmostZone } from "../../domain/zone-order";
 
-/** The card's name in the line over the board. */
-export const cardLabel = (card: Pick<Card, "name">): string => card.name || "this card";
-export const zoneTitle = (card: Pick<Card, "name">): string => `Choose a zone for ${cardLabel(card)}`;
+/** The card's name in the line over the board; `zone`: where it comes from. */
+export const cardLabel = (duel: YGODuel, card: Card, zone: string | undefined): string => (zone ? cardNameFor(duel, card, zone) : card.name) || "this card";
+export const zoneTitle = (duel: YGODuel, card: Card, zone: string | undefined): string => `Choose a zone for ${cardLabel(duel, card, zone)}`;
 
 /** The engine ref a card-menu move names its card by. */
 export const refPayload = (ref: CardRefData): Record<string, unknown> => ({ id: ref.code, ctrl: ref.ctrl, loc: ref.loc, seq: ref.seq });
@@ -37,15 +38,25 @@ export class GameActionsBase {
     this.duel.events.dispatch("clear-ui-action");
   }
 
-  public setSelectedCard({ card, force = false, player }: { card: Card | null, force?: boolean, player?: number }) {
+  /** Shows the card in the card window. `zone`: where it is (or was just put); `force`: it was turned up. */
+  public setSelectedCard({ card, force = false, player, zone }: { card: Card | null, force?: boolean, player?: number, zone?: string }) {
     if (!force) {
+      // A challenge's hidden card, whoever may see or control the opponent's cards here. Without a
+      // zone it is taken as a card on the field.
+      const owner = player ?? card?.originalOwner ?? 0;
+      const mark = card ? challengeMark(this.duel, card, zone ?? YGOGameUtils.createZone("S", owner), card.position) : undefined;
+      if (mark === false) return;
+      if (mark === true) {
+        this.duel.events.dispatch("set-selected-card", { card, player });
+        return;
+      }
       const position = card?.position ?? null;
-      const owner = card?.originalOwner ?? -1;
+      const cardOwner = card?.originalOwner ?? -1;
       const showCards = Number.isInteger(player) ? this.duel.fields[player!].settings.showCards : true;
 
-      if (!showCards && owner >= 0 && card?.known !== true) {
+      if (!showCards && cardOwner >= 0) {
 
-        if (!this.duel.perspective.isPlayerPOV(owner) && position && position.includes("facedown")) {
+        if (!this.duel.perspective.isPlayerPOV(cardOwner) && position && position.includes("facedown")) {
           return;
         }
       }
@@ -86,7 +97,7 @@ export class GameActionsBase {
         .then((next) => {
           const again = assistRouteFor(next, move, card.id, originZone);
           if (again.kind === "choose") return choose(again.ref);
-          return { notices: [`${card.name ?? "That card"} can't do that right now.`] };
+          return { notices: [`${(originZone ? cardNameFor(duel, card, originZone) : card.name) || "That card"} can't do that right now.`] };
         });
     done
       .then((res) => duel.events.dispatch("assist-choice-done", { notices: res?.notices }))

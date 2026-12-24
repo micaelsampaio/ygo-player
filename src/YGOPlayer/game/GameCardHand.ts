@@ -120,7 +120,8 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     const action = this.duel.actionManager.getAction<ActionCardHandMenu>("card-hand-menu");
     this.duel.gameActions.setSelectedCard({
       player: this.player,
-      card: this.card
+      card: this.card,
+      zone: this.handZone(),
     })
 
     if (this.duel.config.autoChangePlayer) {
@@ -164,7 +165,7 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
     this.gameObject.position.y += this.duel.perspective.isPlayerPOV(this.card.owner) ? 0.3 : -0.3;
     // An opponent's hand only shows when their cards are visible to you.
     if (this.duel.perspective.isPlayerPOV(this.card.owner) || this.duel.fields[this.player].settings.showCards) {
-      previewCardOnHover(this.duel, this.player, this.card);
+      previewCardOnHover(this.duel, this.player, this.card, this.handZone());
     }
   }
 

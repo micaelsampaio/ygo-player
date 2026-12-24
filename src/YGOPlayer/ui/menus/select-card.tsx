@@ -6,6 +6,7 @@ import { CardZoneKV } from "../../types";
 import { stopPropagationCallback } from "../../scripts/utils";
 
 import { clickableProps } from "../components/a11y";
+import { cardNameFor, SET_CARD_NAME } from "../../domain/readable-card";
 import { onCardImageError } from "../card-image-fallback";
 type OnSelectCard = (cards: CardZoneKV[]) => void;
 
@@ -48,6 +49,7 @@ export function SelectCardPopup({
   };
 
   const field = duel.ygo.state.fields[player];
+  const nameOf = ({ card, zone }: { card: Card; zone: FieldZone }) => cardNameFor(duel, card, zone);
 
   const fieldCards = useMemo(() => {
     if (!filter.field) return [];
@@ -167,15 +169,15 @@ export function SelectCardPopup({
                     return (
                       <img
                         key={cardData.card.index}
-                        src={cardData.card.images.small_url}
-                        onError={onCardImageError(duel, cardData.card)}
+                        src={nameOf(cardData) ? cardData.card.images.small_url : duel.cardBackUrl()}
+                        onError={onCardImageError(duel, nameOf(cardData) ? cardData.card : null)}
                         className={`ygo-card ${selectedCards.current.has(cardData.card)
                           ? "selected"
                           : ""
                           }`}
                         {...clickableProps(() =>
                           onSelectCard(cardData.card, cardData.zone)
-                        , cardData.card.name)}
+                        , nameOf(cardData) ?? SET_CARD_NAME)}
                       />
                     );
                   })}
@@ -193,15 +195,15 @@ export function SelectCardPopup({
                     return (
                       <img
                         key={cardData.card.index}
-                        src={cardData.card.images.small_url}
-                        onError={onCardImageError(duel, cardData.card)}
+                        src={nameOf(cardData) ? cardData.card.images.small_url : duel.cardBackUrl()}
+                        onError={onCardImageError(duel, nameOf(cardData) ? cardData.card : null)}
                         className={`ygo-card ${selectedCards.current.has(cardData.card)
                           ? "selected"
                           : ""
                           }`}
                         {...clickableProps(() =>
                           onSelectCard(cardData.card, cardData.zone)
-                        , cardData.card.name)}
+                        , nameOf(cardData) ?? SET_CARD_NAME)}
                       />
                     );
                   })}
