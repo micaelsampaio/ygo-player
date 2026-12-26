@@ -61,7 +61,8 @@ export function useStorageDecks() {
       id,
       name: deckName,
       mainDeck: deckData.mainDeck,
-      extraDeck: deckData.extraDeck
+      extraDeck: deckData.extraDeck,
+      sideDeck: deckData.sideDeck
     }
 
     return deck;

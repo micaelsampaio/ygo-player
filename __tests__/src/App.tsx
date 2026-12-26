@@ -215,7 +215,7 @@ export default App;
 
 function getDuelDataFromLocalStorageSafe(): string {
   try {
-    return JSON.stringify(LocalStorage.get("duel_data") || "{}", undefined, 2) || "";
+    return JSON.stringify(LocalStorage.get("duel_data") || {}, undefined, 2) || "";
   } catch {
     return "";
   }
@@ -223,7 +223,7 @@ function getDuelDataFromLocalStorageSafe(): string {
 
 function getReplayDataFromLocalStorageSafe(): string {
   try {
-    return JSON.stringify(LocalStorage.get("replay_data") || "{}", undefined, 2) || "";
+    return JSON.stringify(LocalStorage.get("replay_data") || {}, undefined, 2) || "";
   } catch {
     return "";
   }
