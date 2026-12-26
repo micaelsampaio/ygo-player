@@ -326,6 +326,9 @@ export class YGODuelScene {
             this.duel.core.scene.add(spriteBg);
 
             obj = spriteBg;
+            // Kept for the next action of this kind once it is hidden (nothing filled the pool before).
+            if (actionPool) actionPool.push(obj);
+            else pool.set(action, [obj]);
 
             if (this.duel.perspective.isPlayerPOV(player)) {
                 position.y = this.duel.fields[this.duel.perspective.localSide].hand.getCardHandPivot() + 4
@@ -334,6 +337,7 @@ export class YGODuelScene {
             }
         }
 
+        obj.visible = true;
         obj.scale.set(0.2, 0.2, 0.2);
         obj.position.copy(position);
 
