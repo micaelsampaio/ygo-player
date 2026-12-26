@@ -114,12 +114,16 @@ export class YGOSoundController extends YGOComponent {
         };
 
         targetLayer.sounds.push(instance);
+        // The cached clip is busy until this one ends: an overlapping play of the same key gets a clone
+        // (getSound) instead of restarting this element and replacing its onended.
+        audioClip.playing = true;
 
         audio.currentTime = 0;
         audio.volume = audio.volume * targetLayer.volume;
 
         audio.play().catch(() => {
             instance.playing = false;
+            audioClip.playing = false;
             targetLayer.sounds = targetLayer.sounds.filter(s => s !== instance);
             if (retryOnGesture) {
                 this.playOnNextGesture(instance, targetLayer.name);
@@ -132,6 +136,7 @@ export class YGOSoundController extends YGOComponent {
         if (!loop) {
             audio.onended = () => {
                 instance.playing = false;
+                audioClip.playing = false;
                 targetLayer.sounds = targetLayer.sounds.filter(s => s !== instance);
                 audio.onended = null;
                 onComplete?.();

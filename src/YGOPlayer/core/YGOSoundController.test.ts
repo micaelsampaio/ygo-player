@@ -196,3 +196,28 @@ describe("YGOSoundController hidden tab", () => {
     expect(listeners.has("visibilitychange")).toBe(false);
   });
 });
+
+describe("YGOSoundController overlapping plays", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("a second play of the same sound while the first runs uses its own element and keeps the first one's end", () => {
+    class FakeAudio {
+      volume = 1; loop = false; playbackRate = 1; currentTime = 0; paused = true; ended = false;
+      onended: (() => void) | null = null;
+      constructor(public src = "") { }
+      play() { this.paused = false; return Promise.resolve(); }
+      cloneNode() { return new FakeAudio(this.src); }
+    }
+    vi.stubGlobal("Audio", FakeAudio);
+    const sounds = new YGOSoundController();
+    sounds.addLayer({ name: "GAME" });
+    const done = vi.fn();
+
+    const first = sounds.playSound({ key: "hit.ogg", layer: "GAME", onComplete: done })!;
+    const second = sounds.playSound({ key: "hit.ogg", layer: "GAME" })!;
+    expect(second.element).not.toBe(first.element);
+
+    (first.element as unknown as FakeAudio).onended?.();
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+});
