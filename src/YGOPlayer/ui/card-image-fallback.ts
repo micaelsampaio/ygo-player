@@ -31,6 +31,7 @@ export function applyImageFallback(img: HTMLImageElement, fallbacks: readonly st
   for (let i = step; i < fallbacks.length; i++) {
     if (fallbacks[i] === img.getAttribute("src")) continue;
     img.dataset.ygoFallback = String(i + 1);
+    img.dataset.ygoFallbackSrc = fallbacks[i];
     img.src = fallbacks[i];
     return true;
   }
@@ -40,5 +41,10 @@ export function applyImageFallback(img: HTMLImageElement, fallbacks: readonly st
 
 /** onError for a card <img>: the card's fallback chain (see cardImageFallbacks). */
 export function onCardImageError(duel: { createCdnUrl?(path: string): string; cardBackUrl?(): string } | null | undefined, card: CardLike | null | undefined) {
-  return (event: SyntheticEvent<HTMLImageElement>) => { applyImageFallback(event.currentTarget, cardImageFallbacks(duel, card)); };
+  return (event: SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    // The same <img> shown another card (React keeps the node): its chain starts again.
+    if (img.dataset.ygoFallbackSrc !== undefined && img.getAttribute("src") !== img.dataset.ygoFallbackSrc) img.dataset.ygoFallback = "0";
+    applyImageFallback(img, cardImageFallbacks(duel, card));
+  };
 }
