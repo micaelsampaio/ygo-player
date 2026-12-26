@@ -142,7 +142,10 @@ export interface AssistChooseRowEvent {
     key: string;
     commandType: string;
     data: unknown;
+    /** Where a hand card goes; a double-click's summon has one too, with no zone. */
     drop?: Omit<DropIntent, "at">;
+    /** The card was dragged there. */
+    dragged?: boolean;
 }
 
 export interface HandDragUiState {

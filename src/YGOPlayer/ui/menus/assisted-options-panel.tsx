@@ -145,9 +145,15 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // caused (the bot's response, paced on the server): the board is still
   // for a moment, then animates. Hold the next options through that gap.
   const settleUntilRef = useRef(0);
+  /** The answer the gate was offered last: the one it may be holding. */
+  const offeredRef = useRef<AssistQueryResult | null>(null);
   const holdAfterChoice = () => { settleUntilRef.current = Date.now() + CHOICE_SETTLE_MS; };
   if (!gateRef.current) {
-    gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || Date.now() < settleUntilRef.current, (next: AssistQueryResult) => {
+    // Whose turn it is counts when the answer is let through, not when it came: the choice's own moves
+    // may still be playing then, and the turn change behind them.
+    const settling = () => Date.now() < settleUntilRef.current
+      && !endsSettle(offeredRef.current, duel.ygo?.state?.turnPlayer === duel.perspective.playerIndex);
+    gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || settling(), (next: AssistQueryResult) => {
       shownKeyRef.current = decisionKey(next);
       setResult(next);
       setResultSeq((n) => n + 1);
@@ -189,8 +195,6 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       // The zone / position of the move just chosen: the engine asks before anything of it plays
       // and nothing comes in between, so it shows at once instead of after the choice's settle.
       if (isOwnMovePrompt(options)) settleUntilRef.current = 0;
-      // On the player's own turn an answer that offers something is the next thing to do.
-      if (endsSettle(options, duel.ygo?.state?.turnPlayer === duel.perspective.playerIndex)) settleUntilRef.current = 0;
       answeredAtMoveRef.current = movesReceived();
       // A chain question about a link the board hasn't shown yet waits (re-asked on the next
       // enable-game-actions, when that activation has played).
@@ -217,7 +221,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         gate.drop();
         setResult(options);
         setHeld(false);
-      } else if (!gate.offer(options ?? { available: false })) setHeld(true);
+      } else {
+        offeredRef.current = options;
+        if (!gate.offer(options ?? { available: false })) setHeld(true);
+      }
       setLoading(false);
     });
     refresh();
@@ -272,7 +279,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
 
   // Master Duel style card menus hand their engine move to the panel, which sends it like its own rows.
   // A drop from the hand does too, with where it went (its zone / position answer what the engine asks next).
-  const chooseRowRef = useRef<(row: { key: string; commandType: string; data: Record<string, unknown>; drop?: AssistChooseRowEvent["drop"] }) => void>(() => {});
+  const chooseRowRef = useRef<(row: { key: string; commandType: string; data: Record<string, unknown>; drop?: AssistChooseRowEvent["drop"]; dragged?: boolean }) => void>(() => {});
   useEffect(() => {
     if (!enabled) return;
     const onChooseRow = ({ data, ...row }: AssistChooseRowEvent) => { if (isCommandData(data)) chooseRowRef.current({ ...row, data }); };
@@ -542,6 +549,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   chooseRowRef.current = (row) => {
     // send() ignores clicks while a move is still playing out: say so instead of doing nothing.
     if (busy) { setNotice("Wait for the current move to finish, then pick again."); return; }
+    // A double-click on a card or a pick from its menu answers only a question that could be read, like
+    // the rows and dialogs here. A drag is no second tap: it takes longer and says where it goes.
+    if (!row.dragged && unread()) return;
     if (row.drop) controller.setDropIntent({ ...row.drop, at: Date.now() });
     byKeyboardRef.current = false;
     send(`card:${row.key}`, row.commandType, row.data);

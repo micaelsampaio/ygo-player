@@ -55,6 +55,11 @@ async function mounted(turnPlayer: number) {
     /** A move of the server's: it is on the board's queue until `boardStill`. */
     move: () => { busy = true; (duel.serverActions as unknown as { movesReceived: number }).movesReceived++; },
     boardStill: async ({ says = true } = {}) => { busy = false; if (says) act(() => dispatch("enable-game-actions")); await flush(); },
+    turnOf: (player: number) => { duel.ygo.state.turnPlayer = player; },
+    /** A card's own move, sent the way a double-click, its menu or a drag does. */
+    card: async (how: object) => { act(() => dispatch("assist-choose-row", { key: "Activate:2", commandType: "Activate", data: { id: 2 }, ...how })); await flush(); },
+    chosen: () => assist.choose.mock.calls.length,
+    text: () => dom.container.textContent as string,
     ask: async () => { await act(async () => { void duel.assistController.query(); }); await advance(ROUND_TRIP_MS); },
     choose: async (next: unknown) => {
       act(() => dispatch("assist-choice-start"));
@@ -88,6 +93,17 @@ describe("after a choice on the player's own turn", () => {
     expect(opened(t.seen)).toEqual([[300 + ROUND_TRIP_MS, 2]]);
   });
 
+  it("an answer with nothing to offer waits as before: the panel doesn't say so while moves may come", async () => {
+    const t = await mounted(0);
+    await t.choose(nothing);
+    await advance(ROUND_TRIP_MS);
+    const waiting = t.text();
+    await advance(600);
+    expect(t.text()).toBe(waiting);
+    await advance(400);
+    expect(t.text()).not.toBe(waiting);
+  });
+
   it("still waits for the moves on the board", async () => {
     const t = await mounted(0);
     t.move();
@@ -107,6 +123,51 @@ describe("after a choice on the opponent's turn", () => {
     expect(opened(t.seen)).toEqual([]);
     await advance(400);
     expect(opened(t.seen).map(([, code]) => code)).toEqual([2]);
+  });
+});
+
+describe("a choice that ended the player's turn, still playing on the board when the answer comes", () => {
+  it("waits like any other on the opponent's turn: the question isn't shown and then taken back", async () => {
+    const t = await mounted(0);
+    t.move();
+    await t.choose(SECOND);
+    await advance(300);
+    t.turnOf(1);
+    await t.boardStill();
+    await advance(100);
+    expect(opened(t.seen)).toEqual([]);
+    // The window closed by itself: the opponent plays on.
+    t.move();
+    t.answers(THIRD);
+    await advance(300);
+    await t.boardStill();
+    await advance(1000);
+    expect(opened(t.seen).map(([, code]) => code)).toEqual([3]);
+    expect(t.seen.filter(([, open]) => !open)).toEqual([]);
+  });
+});
+
+describe("a card's own move right after a question came up", () => {
+  const summon = { drop: { code: 2, zone: null, faceDown: false } };
+  it.each([["a pick from its menu", {}], ["a double-click", summon]])("%s counts once the question could be read", async (_label, how) => {
+    const t = await mounted(0);
+    await t.choose(SECOND);
+    await advance(ROUND_TRIP_MS + 40);
+    const before = t.chosen();
+    await t.card(how);
+    expect(t.chosen()).toBe(before);
+    await advance(500);
+    await t.card(how);
+    expect(t.chosen()).toBe(before + 1);
+  });
+
+  it("a drag counts at once", async () => {
+    const t = await mounted(0);
+    await t.choose(SECOND);
+    await advance(ROUND_TRIP_MS + 40);
+    const before = t.chosen();
+    await t.card({ ...summon, dragged: true });
+    expect(t.chosen()).toBe(before + 1);
   });
 });
 
