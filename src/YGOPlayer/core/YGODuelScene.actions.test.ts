@@ -15,7 +15,7 @@ describe("YGODuelScene remote action sprites", () => {
   it("reuses a hidden sprite for the next action of the same kind", () => {
     const tasks: YGOTask[] = [];
     const scene = new THREE.Scene();
-    const hand = { getCardHandPivot: () => 0 };
+    const hand = { getCardHandPivot: () => 10 };
     const duel = {
       core: { scene },
       perspective: { isPlayerPOV: (p: number) => p === 0, localSide: 0 },
@@ -31,11 +31,14 @@ describe("YGODuelScene remote action sprites", () => {
     run();
     const first = scene.children[0];
     expect(first.visible).toBe(false);
+    expect(first.position.y).toBe(6); // pivot 10 - 4 (player 1 is not at the bottom)
     vi.mocked(createAtlasSprite).mockClear();
 
     duelScene.processPlayerAction({ player: 1, action: YGOPlayerRemoteActions.OK });
     expect(createAtlasSprite).not.toHaveBeenCalled();
     expect(scene.children).toEqual([first]);
     expect(first.visible).toBe(true);
+    expect(first.position.y).toBe(6);
+    expect(first.scale.x).toBeCloseTo(0.2);
   });
 });

@@ -309,6 +309,12 @@ export class YGODuelScene {
         const actionPool = pool.get(action);
         let obj = actionPool?.find(obj => !obj.visible);
         let position = new THREE.Vector3(-1, 0, 7.5);
+        // Every use, not only a new sprite's: a reused one must not keep the default height.
+        if (this.duel.perspective.isPlayerPOV(player)) {
+            position.y = this.duel.fields[this.duel.perspective.localSide].hand.getCardHandPivot() + 4
+        } else {
+            position.y = this.duel.fields[1 - this.duel.perspective.localSide].hand.getCardHandPivot() - 4
+        }
 
         if (!obj) {
             const coords = ATLAS_1_COORDS[action] || ATLAS_1_COORDS.ok;
@@ -329,12 +335,6 @@ export class YGODuelScene {
             // Kept for the next action of this kind once it is hidden (nothing filled the pool before).
             if (actionPool) actionPool.push(obj);
             else pool.set(action, [obj]);
-
-            if (this.duel.perspective.isPlayerPOV(player)) {
-                position.y = this.duel.fields[this.duel.perspective.localSide].hand.getCardHandPivot() + 4
-            } else {
-                position.y = this.duel.fields[1 - this.duel.perspective.localSide].hand.getCardHandPivot() - 4
-            }
         }
 
         obj.visible = true;
