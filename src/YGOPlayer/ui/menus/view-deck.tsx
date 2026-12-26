@@ -14,6 +14,11 @@ import { DeckDrawButton } from "../components/draw-button/DrawButton";
 
 const NO_CARDS: never[] = [];
 
+/** The search box keeps what was typed; names are compared in lower case. */
+export function nameMatchesSearch(name: string, search: string): boolean {
+  return name.toLowerCase().includes(search.toLowerCase());
+}
+
 /**
  * Records that `player` is looking at their Main Deck (a PlayerStateCommand VIEW_DECK, shown as
  * "(view-deck)" by their HUD, replays included) and returns the cleanup that sets them back to
@@ -107,7 +112,7 @@ export function ViewDeckPopup({
 
         if (!showCard) return false;
 
-        return card.name.toLowerCase().includes(search);
+        return nameMatchesSearch(card.name, search);
       })
 
     cardsToSearch.reverse();

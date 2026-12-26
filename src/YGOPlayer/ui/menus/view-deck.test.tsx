@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { YGOPlayerState, type Card } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import type { Deck } from "../../game/Deck";
-import { recordViewingDeck, ViewDeckPopup } from "./view-deck";
+import { nameMatchesSearch, recordViewingDeck, ViewDeckPopup } from "./view-deck";
 
 const card = (index: number, name: string, frameType: string, type: string) =>
   ({ id: 1000 + index, index, name, frameType, type, images: { small_url: `${name}.jpg` } }) as unknown as Card;
@@ -58,5 +58,14 @@ describe("recordViewingDeck", () => {
     close();
     expect(setPlayerState).toHaveBeenLastCalledWith({ player: 0, currentState: YGOPlayerState.VIEW_DECK, state: YGOPlayerState.IDLE });
     expect(setPlayerState).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("nameMatchesSearch", () => {
+  it("ignores the case of what was typed", () => {
+    expect(nameMatchesSearch("Ash Blossom", "Ash")).toBe(true);
+    expect(nameMatchesSearch("Ash Blossom", "BLOSSOM")).toBe(true);
+    expect(nameMatchesSearch("Ash Blossom", "pot")).toBe(false);
+    expect(nameMatchesSearch("Ash Blossom", "")).toBe(true);
   });
 });
