@@ -1,4 +1,6 @@
 import type { SyntheticEvent } from "react";
+import type { Card } from "ygo-core";
+import { fullCardImageUrl } from "../core/card-images";
 import { cardTileUrl, isKnownCard, isTokenCard, tokenTileUrl, type CardLike } from "../domain/card-tile";
 
 /**
@@ -25,8 +27,19 @@ export function cardImageFallbacks(duel: { createCdnUrl?(path: string): string; 
   return card && isKnownCard(card) ? [cardTileUrl(card)] : [...new Set(backs)];
 }
 
-/** Moves a failed <img> to the next image of `fallbacks` it hasn't tried (none left: it stays). */
+/** The url a small tile of `card` shows (YGOAssets.listImageUrl); none without card data. Whoever draws a card back doesn't ask. */
+export function listImageUrl(duel: { assets?: { listImageUrl?(card: Pick<Card, "images">): string } }, card: Partial<Pick<Card, "images">> | null | undefined): string | undefined {
+  const images = card?.images;
+  return images?.small_url ? duel.assets?.listImageUrl?.({ images }) ?? images.small_url : undefined;
+}
+
+/** Moves a failed <img> to the next image of `fallbacks` it hasn't tried (none left: it stays). A small file's full one comes first. */
 export function applyImageFallback(img: HTMLImageElement, fallbacks: readonly string[]): boolean {
+  const full = fullCardImageUrl(img.getAttribute("src") ?? "");
+  if (full) {
+    img.src = full;
+    return true;
+  }
   const step = Number(img.dataset.ygoFallback ?? 0);
   for (let i = step; i < fallbacks.length; i++) {
     if (fallbacks[i] === img.getAttribute("src")) continue;

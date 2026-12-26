@@ -54,7 +54,7 @@ import { handleBoardDesync } from "../domain/board-desync";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
 import type { YGOEndGameInfo } from "../domain/end-game";
 import type { YGOAssistActions } from "../types";
-import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
+import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode, smallImageFitsLists, smallImageIsEnough } from "./card-images";
 
 /** YGOActionManager's resting action: nothing is open. */
 const IDLE_ACTION_NAME = "IDLE";
@@ -175,7 +175,13 @@ export class YGODuel {
     this.mouseEvents = new YGOMouseEvents(this);
     this.handDrag = new YGOHandDrag(this);
     this.assets = new YGOAssets(this);
-    this.assets.smallCardImages = prefersSmallCardImages(resolveCardImageMode(config.cardImages), currentCardImageEnvironment());
+    const imageMode = resolveCardImageMode(config.cardImages);
+    this.assets.smallCardImages = prefersSmallCardImages(imageMode, currentCardImageEnvironment());
+    // Once, for the tallest the window can get on this screen: resizing it never changes the files.
+    this.assets.smallMainDeckImages = imageMode === "auto" && smallImageIsEnough({
+      height: window.screen?.height || canvas.height, fov: this.core.camera.fov, pixelRatio: window.devicePixelRatio,
+    });
+    this.assets.smallListImages = smallImageFitsLists(imageMode, window.devicePixelRatio);
     // The card back is on every pile and the opponent's hand, the icons sheet is the field stats' source:
     // start both before anything else (the WebP when the CDN has it, else the PNG).
     this.uiImagesReady = Promise.all([this.pickUiImage("/images/ui/card_icons"), this.pickUiImage("/images/card_back")])

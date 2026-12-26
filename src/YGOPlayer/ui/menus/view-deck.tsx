@@ -9,7 +9,7 @@ import { clickableProps } from "../components/a11y";
 import { pileCardProps } from "../components/pile-menu";
 import { pileCardPressHandlers } from "./pile-viewer";
 import { challengeMark } from "../../domain/readable-card";
-import { onCardImageError } from "../card-image-fallback";
+import { listImageUrl, onCardImageError } from "../card-image-fallback";
 import { DeckDrawButton } from "../components/draw-button/DrawButton";
 
 const NO_CARDS: never[] = [];
@@ -201,7 +201,7 @@ export function ViewDeckPopup({
                 {...pileCardProps<HTMLImageElement>((e) => onCardClick(e, card), card.name)}
                 alt={card.name}
                 crossOrigin="anonymous"
-                src={duel.assets.cardImageUrl(card)}
+                src={listImageUrl(duel, card)}
                 onError={onCardImageError(duel, card)}
                 className="ygo-card"
               />

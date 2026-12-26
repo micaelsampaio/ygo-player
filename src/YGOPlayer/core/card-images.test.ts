@@ -5,6 +5,8 @@ import {
   prefersSmallCardImages,
   resolveCardImageMode,
   smallCardImageUrl,
+  smallImageIsEnough,
+  smallImageFitsLists,
 } from "./card-images";
 
 const CDN = "https://cdn.ygo101.com";
@@ -44,6 +46,33 @@ describe("prefersSmallCardImages", () => {
   it("small and full force one size", () => {
     expect(prefersSmallCardImages("small", desktop)).toBe(true);
     expect(prefersSmallCardImages("full", phone)).toBe(false);
+  });
+});
+
+describe("smallImageIsEnough", () => {
+  const view = { height: 900, fov: 75, pixelRatio: 1 };
+
+  it("while a revealed card stretches the small file (391 pixels high) by an eighth at most", () => {
+    expect(smallImageIsEnough(view)).toBe(true); // 367 pixels
+    expect(smallImageIsEnough({ ...view, height: 1080 })).toBe(true); // 440
+    expect(smallImageIsEnough({ ...view, height: 1117 })).toBe(false); // 455
+    expect(smallImageIsEnough({ ...view, height: 1440 })).toBe(false); // 586
+    expect(smallImageIsEnough({ ...view, fov: 40 })).toBe(false); // a closer view
+  });
+
+  it("goes by the screen's pixels for the 100px cards of the lists", () => {
+    expect(smallImageIsEnough({ ...view, pixelRatio: 2 })).toBe(true);
+    expect(smallImageIsEnough({ ...view, pixelRatio: 3 })).toBe(false);
+  });
+});
+
+describe("smallImageFitsLists", () => {
+  it("up to the small file's 268 pixels for Card Info's 109px, unless the full images are asked for", () => {
+    expect(smallImageFitsLists("auto", 1)).toBe(true);
+    expect(smallImageFitsLists("auto", 2)).toBe(true);
+    expect(smallImageFitsLists("auto", 2.5)).toBe(false);
+    expect(smallImageFitsLists("auto", 3)).toBe(false);
+    expect(smallImageFitsLists("full", 1)).toBe(false);
   });
 });
 

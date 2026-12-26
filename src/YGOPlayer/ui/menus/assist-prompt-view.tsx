@@ -29,7 +29,7 @@ import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
 import { CardThumbGroups, DECLINES, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
 import { steadyOrder } from "../../domain/prompt-purpose";
-import { applyImageFallback, cardImageFallbacks } from "../card-image-fallback";
+import { applyImageFallback, cardImageFallbacks, listImageUrl } from "../card-image-fallback";
 
 /**
  * The panel's container (its offsetParent), found from an element rendered
@@ -482,7 +482,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
   );
 
   if (inDialog) {
-    const imageOf = (code: number) => (code === 0 ? duel.cardBackUrl() : duel.ygo?.state?.getCardData(code)?.images?.small_url);
+    const imageOf = (code: number) => (code === 0 ? duel.cardBackUrl() : listImageUrl(duel, duel.ygo?.state?.getCardData(code)));
     // A card whose image fails (a token has none): the token image / tile, else the card back.
     const fallbacksOf = (code: number) => cardImageFallbacks(duel, code === 0 ? null : duel.ygo?.state?.getCardData(code));
     const subjectCode = prompt.code || prompt.purpose?.code || decodeDescription(prompt.description)?.code;
@@ -572,7 +572,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         const image = subjectCode ? imageOf(subjectCode) : undefined;
         dialogBody = image ? (
           <div className="ygo-md-prompt-subject">
-            <img src={image} alt={nameOf(subjectCode as number) ?? ""} className="ygo-md-prompt-thumb-img" draggable={false} onError={(e) => applyImageFallback(e.currentTarget, fallbacksOf(subjectCode as number))} />
+            <img key={image} src={image} alt={nameOf(subjectCode as number) ?? ""} className="ygo-md-prompt-thumb-img" draggable={false} onError={(e) => applyImageFallback(e.currentTarget, fallbacksOf(subjectCode as number))} />
           </div>
         ) : null;
         footer = <>

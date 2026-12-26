@@ -3,7 +3,7 @@ import type { YGODuel } from "./YGODuel";
 import { PoolObjects } from "./PoolObjects";
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
 import type { Card } from "ygo-core";
-import { fullCardImageUrl, smallCardImageUrl } from "./card-images";
+import { fullCardImageUrl, isExtraDeckCard, smallCardImageUrl } from "./card-images";
 import { boardTileUrl, isKnownCard, type CardLike } from "../domain/card-tile";
 
 /** What the board needs of a card to draw it: its picture, and its data for the tile when that fails. */
@@ -26,6 +26,8 @@ export class YGOAssets {
     private texturesLoadedCount = 0;
     /** The board draws cards from the small CDN variant (core/card-images.ts); set by YGODuel. */
     public smallCardImages = false;
+    /** The same for main deck cards only: the small file is large enough for them on this screen. */
+    public smallMainDeckImages = false;
 
     constructor(duel: YGODuel) {
         this.duel = duel;
@@ -103,10 +105,10 @@ export class YGOAssets {
      */
     private tiles: Map<string, CardLike> = new Map();
 
-    /** The url the board draws `card` from: its small variant when smallCardImages is on. */
-    cardImageUrl(card: Pick<Card, "images">): string {
+    /** The url the board draws `card` from: its small variant when that is used for this card. */
+    cardImageUrl(card: DrawnCard): string {
         const url = card.images.small_url;
-        return this.smallCardImages ? smallCardImageUrl(url) : url;
+        return this.smallCardImages || (this.smallMainDeckImages && !isExtraDeckCard(card)) ? smallCardImageUrl(url) : url;
     }
 
     /** The board texture of `card` (see cardImageUrl): its picture, or its name and frame when that does not load. */
@@ -126,6 +128,20 @@ export class YGOAssets {
             this.tiles.set(url, { id, name, type, typeline, frameType, atk, def, linkval });
         }
         return url;
+    }
+
+    /** Card Info, lists and dialogs show the small file of a card the board has no picture of (listImageUrl); set by YGODuel. */
+    public smallListImages = false;
+    /** The file each card's list tile uses, by its full url: once chosen it stays, so a tile never loads both. */
+    private listImages: Map<string, string> = new Map();
+
+    /** The url Card Info and a small tile in a list or dialog show `card` from: the file the board has loaded, else the small one. */
+    listImageUrl(card: Pick<Card, "images">): string {
+        const full = card.images.small_url;
+        if (this.smallCardImages || !this.smallListImages) return this.cardImageUrl(card);
+        const chosen = this.listImages.get(full) ?? (this.textures.has(full) ? full : smallCardImageUrl(full));
+        this.listImages.set(full, chosen);
+        return chosen;
     }
 
     /**
