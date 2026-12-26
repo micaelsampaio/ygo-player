@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import { stopPropagationCallback } from "../../scripts/utils";
 import { timelineAllowed } from "../../core/timeline-allowed";
+import { hasUndoneMoves } from "../../core/undone-moves";
 import { undoTooltip } from "../duel-status";
 
 export interface UndoState {
   canUndo: boolean;
-  /** Once something was undone. */
+  /** Something undone can still be redone. */
   canRedo: boolean;
   undo: () => void;
   redo: () => void;
@@ -15,28 +16,18 @@ export interface UndoState {
 
 /** Undo and Redo for the duel's buttons and the phone's menu; null in replays, which have their own controls, and for spectators. */
 export function useUndo(duel: YGODuel): UndoState | null {
-  // Redo only once you've undone something: in a bot duel the moves still waiting to animate
-  // count as "next" too.
-  const [undone, setUndone] = useState(false);
-
   const undo = useCallback(() => {
     duel.serverActions.controls.previousCommand();
-    setUndone(true);
   }, [duel]);
 
   const redo = useCallback(() => {
     duel.serverActions.controls.nextCommand();
   }, [duel]);
 
-  // Back at the end of the timeline (redone, or a new play replaced what was undone).
-  useEffect(() => {
-    if (undone && !duel.ygo.hasNextCommand()) setUndone(false);
-  });
-
   if (duel.config.gameMode === "REPLAY" || duel.client?.type !== YGOClientType.PLAYER) return null;
   // Between two people with hidden information the server refuses undo (ygo-core item 86e).
   if (!timelineAllowed(duel.ygo.options as Record<string, unknown> | undefined)) return null;
-  return { canUndo: duel.ygo.hasPrevCommand(), canRedo: undone && duel.ygo.hasNextCommand(), undo, redo };
+  return { canUndo: duel.ygo.hasPrevCommand(), canRedo: hasUndoneMoves(duel), undo, redo };
 }
 
 /**

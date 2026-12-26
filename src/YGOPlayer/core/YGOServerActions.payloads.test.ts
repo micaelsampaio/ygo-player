@@ -61,6 +61,17 @@ describe("YGOServerActions — server:exec payloads", () => {
     expect(play).toHaveBeenCalledTimes(1);
   });
 
+  it("remembers an undo it asked for until the server moves the timeline", async () => {
+    vi.useFakeTimers();
+    const { actions } = setup();
+    (actions as any).duel.ygo.hasPrevCommand = () => true;
+    actions.controls.previousCommand();
+    expect(actions.undoAskedAt).toBe(Date.now());
+    await actions.processServerCommand("server:exec", { type: "ygo:commands:goto_command", data: { commandId: 1 } });
+    vi.advanceTimersByTime(1);
+    expect(actions.undoAskedAt).toBe(0);
+  });
+
   it("ignores unknown payload types", async () => {
     const { actions, commands, dispatch } = setup();
     await actions.processServerCommand("server:exec", { type: "ygo:unknown", data: {} });

@@ -2,6 +2,7 @@ import { hiddenPromptCard } from "../../domain/readable-card";
 import { useEffect, useRef, useState } from "react";
 import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
 import { isNoAnswer } from "../../core/YGOAssistController";
+import { hasUndoneMoves } from "../../core/undone-moves";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistChooseRowEvent } from "../../core/YGODuelUIEvents";
 import { YGOClientType, YGODuelPhase } from "ygo-core";
@@ -69,6 +70,8 @@ const ERROR_VISIBLE_MS = 6000;
 export const HINTS_OFF_TEXT = "Hints are off. Turn them on again in Settings: Your turn hints.";
 /** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
 export const AUTO_ADVANCE_MS = 600;
+/** How long an undo just asked for holds that back: its answer is on its way (or it is refused, and the phase passes after all). */
+export const UNDO_ANSWER_MS = 3000;
 /** The bot duel chain window's countdown for players new to bot duels, in seconds. */
 export const AUTO_PASS_SECONDS = 10;
 const NOTICE_VISIBLE_MS = 6000;
@@ -228,7 +231,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     const onNotice = (payload?: { message?: string }) => { if (payload?.message) setNotice(payload.message); };
     // An undo / redo moved the duel (in a bot duel the server rebuilt its
     // engine there): the options on screen belong to the old position.
-    const onTimelineMoved = () => { forgetShown(); setError(null); refresh({ hold: true }); };
+    const onTimelineMoved = () => { autoDoneRef.current = null; forgetShown(); setError(null); refresh({ hold: true }); };
     // The server's own notices ("Duel": the bot is planning its turn, paused for you…) mean the duel
     // moved on the engine's side: a window shown on screen may be gone (room d59763ed, 2026-11-10:
     // "the bot's turn is paused" stayed up while the bot was thinking). Ask again.
@@ -359,7 +362,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const busy = pendingKey !== null || held || controller.answered;
   const unread = useUnread(resultSeq, isActive && !busy);
   const hintPhase = turnState.phase;
-  const autoRow = enabled && isActive ? autoAdvanceRow({
+  // Not after an undo: passing the phase would be a new move, which drops what was undone and brings
+  // the player back to where the undo started. Their own next move, or a redo to the end, ends that.
+  const autoRow = enabled && isActive && !hasUndoneMoves(duel) ? autoAdvanceRow({
     botDuel: botDuelRoom,
     isPlayerClient: turnState.isPlayerClient,
     isLocalTurn: turnState.isLocalTurn,
@@ -399,12 +404,16 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const autoActionRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!autoKey || autoDoneRef.current === autoKey) return;
-    const timer = setTimeout(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const pass = () => {
+      const undoComing = (duel.serverActions?.undoAskedAt ?? 0) + UNDO_ANSWER_MS - Date.now();
+      if (undoComing > 0) { timer = setTimeout(pass, undoComing); return; }
       autoDoneRef.current = autoKey;
       autoActionRef.current();
-    }, AUTO_ADVANCE_MS);
+    };
+    timer = setTimeout(pass, AUTO_ADVANCE_MS);
     return () => clearTimeout(timer);
-  }, [autoKey]);
+  }, [autoKey, duel]);
   const coachOn = coach.available && coach.enabled;
   const coachKey = coachOn && isActive && !held ? decisionKey(result) : null;
   const coachHints = coachKey !== null ? coachHintsOf(result) : null;
