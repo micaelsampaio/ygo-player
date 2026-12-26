@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replayChatMessages } from "./chat";
+import { chatUnreadKey, replayChatMessages } from "./chat";
 
 const queue = (commands: Array<{ baseType?: string; data?: unknown }>, index: number) => ({
   index,
@@ -27,5 +27,13 @@ describe("replayChatMessages", () => {
 
   it("skips chat without a message", () => {
     expect(replayChatMessages(queue([{ baseType: "ChatCommand", data: {} }, chat("A", "x")], 1))).toEqual([{ username: "A", message: "x" }]);
+  });
+});
+
+describe("chatUnreadKey", () => {
+  it("changes with each new coach line while there are no unread chat messages", () => {
+    const none = { count: 0, last: null };
+    expect(chatUnreadKey(none, 1)).not.toBe(chatUnreadKey(none, 2));
+    expect(chatUnreadKey(none, 0)).not.toBe(chatUnreadKey(none, 1));
   });
 });

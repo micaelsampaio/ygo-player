@@ -54,6 +54,11 @@ export interface ChatUnread {
   last: { key: string; from: string; text: string } | null;
 }
 
+/** What re-sends the unread count to the parent: it must change with each new coach line too. */
+export function chatUnreadKey(unread: { count: number; last?: { key?: string } | null }, coachUnread: number): string {
+  return `${unread.count}:${unread.last?.key ?? ""}:${coachUnread}`;
+}
+
 export const NO_UNREAD: ChatUnread = { count: 0, last: null };
 
 /** The messages by others after the first `seen` of them (your own never count as unread). */
@@ -165,7 +170,7 @@ export function Chat({ duel, sheet, onScreen = true, onUnread }: {
   const [seenMessages, setSeenMessages] = useState(0);
   useEffect(() => { if (visible) setSeenMessages(others); }, [visible, others]);
   const unread = isReplay || visible ? NO_UNREAD : unreadMessages(chatMessages, seenMessages);
-  const unreadKey = `${unread.count}:${unread.last?.key ?? ""}:${unreadCoach}`;
+  const unreadKey = chatUnreadKey(unread, unreadCoach ? coachCount - seenCoach : 0);
   useEffect(() => {
     onUnread?.(unread.count === 0 && unreadCoach ? { count: coachCount - seenCoach, last: null } : unread);
     // eslint-disable-next-line react-hooks/exhaustive-deps
