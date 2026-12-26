@@ -51,7 +51,7 @@ export class GameHand extends YGOEntity {
 
   getCardFromCardIdAnZoneIndex(id: number, zoneIndex: number): GameCardHand {
     if (zoneIndex < 0) {
-      this.cards.find((c) => c.card.id === id)!
+      return this.cards.find((c) => c.card.id === id)!;
     }
     return this.cards.find((c, index) => c.card.id === id && zoneIndex === index)!;
   }
