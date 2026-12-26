@@ -295,6 +295,10 @@ export function revealCardAnimation({
         new CallbackTransition(() => {
           duel.core.scene.remove(cardSelectionMesh);
           duel.core.scene.remove(cardSelectionMesh2);
+          // Created for this reveal alone (the two meshes share the geometry).
+          cardSelection.dispose();
+          material.dispose();
+          material2.dispose();
         })
       ));
 
