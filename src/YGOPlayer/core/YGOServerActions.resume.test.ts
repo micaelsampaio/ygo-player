@@ -21,6 +21,18 @@ function setup(resume?: (lastCommandId: number) => Promise<unknown>) {
 
 const playedIds = (commands: { exec: ReturnType<typeof vi.fn> }) => commands.exec.mock.calls.map(([e]) => e.command.commandId);
 
+describe("YGOServerActions — moves received", () => {
+  it("counts each move the server sends, also one held during a resume", async () => {
+    const { actions, disconnect } = setup(async () => ({ success: true, commands: [] }));
+    await actions.processServerCommand("server:exec", exec(0));
+    await actions.processServerCommand("server:exec", exec(1));
+    expect(actions.movesReceived).toBe(2);
+    disconnect();
+    await actions.processServerCommand("server:exec", exec(2));
+    expect(actions.movesReceived).toBe(3);
+  });
+});
+
 describe("YGOServerActions — resuming after a reconnect", () => {
   it("asks from the newest command played before the drop and plays the missed ones, then the live ones, once and in order", async () => {
     let actions!: YGOServerActions;

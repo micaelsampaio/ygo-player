@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { installMiniDom } from "../components/player-hud/mini-dom.test-helper";
+import { AssistedOptionsPanel } from "./assisted-options-panel";
+import { panelDuel } from "./assisted-options-panel.test-helper";
+
+/**
+ * When the next question shows after a choice: the real panel on a fake duel. A question counts as
+ * shown when the panel says it is open ("relay-decision").
+ */
+
+/** A chain window; `code` tells one from the other. */
+const chain = (code: number) => ({
+  available: true, pending: "chain",
+  respond: { activatable: [{ code, ctrl: 0, loc: 2, seq: 0 }], canPass: true, forced: false, chainLength: 0, responding: false, chain: [] },
+});
+const nothing = { available: false };
+/** How long the server's answer takes. */
+const ROUND_TRIP_MS = 20;
+const FIRST = chain(1), SECOND = chain(2), THIRD = chain(3);
+
+let dom: ReturnType<typeof installMiniDom>;
+let root: Root;
+beforeEach(() => { vi.useFakeTimers(); dom = installMiniDom(); });
+afterEach(() => { act(() => root?.unmount()); dom.restore(); vi.useRealTimers(); });
+
+const flush = async () => { await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); }); };
+const advance = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); }); await flush(); };
+
+/** The panel with FIRST on screen, on the turn of `turnPlayer` (this player is 0). */
+async function mounted(turnPlayer: number) {
+  let answer: unknown = FIRST;
+  let busy = false;
+  let start = 0;
+  const { duel, events, assist } = panelDuel({ answer: () => answer });
+  assist.query = vi.fn(() => { const now = answer; return new Promise((resolve) => setTimeout(() => resolve(now), ROUND_TRIP_MS)); });
+  duel.ygo.state.turnPlayer = turnPlayer;
+  duel.commands.isBusy = () => busy;
+  Object.assign(duel.serverActions, { movesReceived: 0 });
+  const bus = events as unknown as { dispatch(e: string, d?: unknown): void; on(e: string, f: (p: { open: boolean }) => void): void };
+  const dispatch = (e: string, d?: unknown) => bus.dispatch(e, d);
+  /** [ms since the choice, open?, the card the question on screen is about] */
+  const seen: [number, boolean, number | undefined][] = [];
+  bus.on("relay-decision", ({ open }) => {
+    const shown = duel.assistController.options as { respond?: { activatable: { code: number }[] } } | null;
+    seen.push([Date.now() - start, open, open ? shown?.respond?.activatable[0].code : undefined]);
+  });
+  root = createRoot(dom.container as never);
+  act(() => root.render(<AssistedOptionsPanel duel={duel as never} />));
+  await advance(5000);
+  return {
+    seen,
+    answers: (next: unknown) => { answer = next; },
+    /** A move of the server's: it is on the board's queue until `boardStill`. */
+    move: () => { busy = true; (duel.serverActions as unknown as { movesReceived: number }).movesReceived++; },
+    boardStill: async ({ says = true } = {}) => { busy = false; if (says) act(() => dispatch("enable-game-actions")); await flush(); },
+    ask: async () => { await act(async () => { void duel.assistController.query(); }); await advance(ROUND_TRIP_MS); },
+    choose: async (next: unknown) => {
+      act(() => dispatch("assist-choice-start"));
+      await flush();
+      seen.length = 0;
+      start = Date.now();
+      answer = next;
+      await act(async () => { await duel.assistController.choose({ commandType: "Pass", data: {} } as never); });
+      act(() => dispatch("assist-choice-done"));
+      await flush();
+    },
+  };
+}
+const opened = (seen: [number, boolean, number | undefined][]) => seen.filter(([, open]) => open).map(([ms, , code]) => [ms, code]);
+
+describe("after a choice on the player's own turn", () => {
+  it("shows the next question as soon as the engine has answered", async () => {
+    const t = await mounted(0);
+    await t.choose(SECOND);
+    await advance(ROUND_TRIP_MS);
+    expect(opened(t.seen)).toEqual([[ROUND_TRIP_MS, 2]]);
+  });
+
+  it("an answer with nothing to offer ends no wait; the question after it shows at once", async () => {
+    const t = await mounted(0);
+    await t.choose(nothing);
+    await advance(300);
+    expect(opened(t.seen)).toEqual([]);
+    t.answers(SECOND);
+    await t.ask();
+    expect(opened(t.seen)).toEqual([[300 + ROUND_TRIP_MS, 2]]);
+  });
+
+  it("still waits for the moves on the board", async () => {
+    const t = await mounted(0);
+    t.move();
+    await t.choose(SECOND);
+    await advance(2000);
+    expect(opened(t.seen)).toEqual([]);
+    await t.boardStill();
+    expect(opened(t.seen)).toEqual([[2000, 2]]);
+  });
+});
+
+describe("after a choice on the opponent's turn", () => {
+  it("keeps the wait: their next move may still be coming", async () => {
+    const t = await mounted(1);
+    await t.choose(SECOND);
+    await advance(690);
+    expect(opened(t.seen)).toEqual([]);
+    await advance(400);
+    expect(opened(t.seen).map(([, code]) => code)).toEqual([2]);
+  });
+});
+
+describe("a question that is gone when the board is still", () => {
+  it.each([
+    ["their turn", 1, 1500], ["the player's own turn", 0, 1500],
+    ["their turn, the move came just before", 1, 50], ["the player's own turn, the move came just before", 0, 50],
+  ])("is never shown and then taken back (%s)", async (_label, turnPlayer, stillAfter) => {
+    const t = await mounted(turnPlayer);
+    t.move();
+    await t.choose(SECOND);
+    // The window closed by itself and the duel went on; the board still plays the move before it.
+    await advance(1010);
+    t.move();
+    t.answers(THIRD);
+    await advance(stillAfter);
+    await t.boardStill();
+    await advance(1000);
+    expect(opened(t.seen).map(([, code]) => code)).toEqual([3]);
+    expect(t.seen.filter(([, open]) => !open)).toEqual([]);
+  });
+
+  it("is dropped by the backstop too, when nothing says that the board is still", async () => {
+    const t = await mounted(1);
+    t.move();
+    await t.choose(SECOND);
+    await advance(400);
+    t.move();
+    t.answers(nothing);
+    await advance(1500);
+    await t.boardStill({ says: false });
+    await advance(1000);
+    expect(opened(t.seen)).toEqual([]);
+  });
+});

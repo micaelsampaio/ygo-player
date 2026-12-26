@@ -11,6 +11,7 @@ import { assistErrorMessage, assistUnavailableReason, phaseLabel } from "../duel
 import { useDuelTurnState } from "../use-duel-turn-state";
 import { assistPanelTitle, mustStayOpen, opponentWaitingText, yourChainLinkText } from "../assist-respond";
 import { AnimationGate, createAnimationGate } from "./animation-gate";
+import { endsSettle } from "./choice-settle";
 import { GROUP_COLLAPSE_AT } from "./special-summon-groups";
 import { canSummonFromExtraDeck, offeredPileCodes } from "./extra-deck-highlight";
 import { useChainStops } from "./duel-preferences";
@@ -52,7 +53,7 @@ import { shownByOpp } from "./use-coach-now";
 /** The longest a chain question waits for its activation to reach the board. */
 const CHAIN_AHEAD_MAX_MS = 3000;
 
-/** How long the panel waits after a choice for the moves it caused to start. */
+/** How long the panel waits after a choice for the moves it caused to start (unless its answer says there are none: choice-settle.ts). */
 const CHOICE_SETTLE_MS = 700;
 
 /** Mouse clicks don't focus the panel's own controls: Space stays the panel's Continue / Next Phase. */
@@ -154,6 +155,17 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     });
   }
   const gate = gateRef.current;
+  // The server's moves received when the newest answer came: a held answer older than a later move
+  // may be about a window that is gone by the time the board is still.
+  const answeredAtMoveRef = useRef(0);
+  const movesReceived = () => duel.serverActions?.movesReceived ?? 0;
+  /** Drops a held answer a later move made outdated (the panel stays held). Returns whether it did: ask again. */
+  const dropOutdated = () => {
+    if (!gate.holding || answeredAtMoveRef.current === movesReceived()) return false;
+    gate.drop();
+    setHeld(true);
+    return true;
+  };
 
   // The engine's options live in duel.assistController (card menus route
   // through them at once, pile viewers frame what they offer); the panel asks
@@ -177,6 +189,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       // The zone / position of the move just chosen: the engine asks before anything of it plays
       // and nothing comes in between, so it shows at once instead of after the choice's settle.
       if (isOwnMovePrompt(options)) settleUntilRef.current = 0;
+      // On the player's own turn an answer that offers something is the next thing to do.
+      if (endsSettle(options, duel.ygo?.state?.turnPlayer === duel.perspective.playerIndex)) settleUntilRef.current = 0;
+      answeredAtMoveRef.current = movesReceived();
       // A chain question about a link the board hasn't shown yet waits (re-asked on the next
       // enable-game-actions, when that activation has played).
       // Never longer than CHAIN_AHEAD_MAX_MS: a board that doesn't track that chain still gets asked.
@@ -210,7 +225,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     // clearing on "disable" would flicker the panel (and rebuild every
     // frame) on each one. The re-query on "enable" replaces the result
     // anyway, and a click on a now-stale row is safely rejected server-side.
-    const onEnable = () => { gate.flush(); refresh(); };
+    const onEnable = () => { if (!dropOutdated()) gate.flush(); refresh(); };
     // A card's own menu can make an assisted move too (YGOGameActions.routeAssisted).
     const onMenuStart = () => {
       forgetShown();
@@ -282,6 +297,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         if (!duel.commands?.isBusy?.() && duel.assistController.inFlight === 0) void controller.refresh();
         return;
       }
+      if (!duel.commands?.isBusy?.() && dropOutdated()) { void controller.refresh(); return; }
       if (!gate.flush() && !gate.holding && !duel.commands?.isBusy?.() && duel.assistController.inFlight === 0) setHeld(false);
     }, 250);
     return () => clearInterval(timer);
