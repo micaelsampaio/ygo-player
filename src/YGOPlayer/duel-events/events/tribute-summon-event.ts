@@ -19,6 +19,7 @@ import { Ease } from "../../scripts/ease";
 import { MoveCardEventHandler } from "./move-card-event";
 import { ScaleTransition } from "../utils/scale-transition";
 import { MaterialOpacityTransition } from "../utils/material-opacity";
+import { disposeEffectMesh } from "../../game/meshes/mesh-utils";
 
 interface TributeSummonEventHandlerProps extends DuelEventHandlerProps {
   event: YGODuelEvents.TributeSummon;
@@ -108,8 +109,12 @@ export class TributeSummonEventHandler extends YGOCommandHandler {
             })
           ),
           new CallbackTransition(() => {
-            duel.core.scene.add(circle);
-            duel.core.scene.add(star);
+            // Both are faded out by now: take them out of the scene and free them (their textures
+            // come from this event's own load, not from the asset cache).
+            for (const effect of [circle, star]) {
+              effect.material.map?.dispose();
+              disposeEffectMesh(effect);
+            }
           })
         ));
 
