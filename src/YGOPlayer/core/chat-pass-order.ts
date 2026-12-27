@@ -7,9 +7,10 @@ import type { Command, YGOCore } from "ygo-core";
  */
 export function keepChatBeforeItsPass({ commands }: Pick<YGOCore, "commands">, chat: Command): void {
   if (chat.baseType !== "ChatCommand") return;
+  // The core puts a chat line at the end of its list, also with undone moves ahead.
   const all = commands.toArray();
   const pass = all.at(-2);
-  if (all.at(-1) !== chat || pass?.commandId !== chat.commandId + 1) return;
+  if (pass?.commandId !== chat.commandId + 1) return;
   commands.clear();
   [...all.slice(0, -2), chat, pass].forEach((command) => commands.enqueue(command));
 }

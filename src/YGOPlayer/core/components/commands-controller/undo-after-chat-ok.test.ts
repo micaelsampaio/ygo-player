@@ -82,6 +82,37 @@ it.each([
   await same(5);
 });
 
+it("an \"ok\" said with undone moves ahead: undo and redo still work", async () => {
+  const r = await room({});
+  const page = await r.open();
+  const { controls } = page.serverActions;
+  const same = async (hand: number) => {
+    await r.settle();
+    expect(r.view(page.ygo)).toEqual(r.view(r.core));
+    expect(r.core.getField(0).hand).toHaveLength(hand);
+  };
+  await r.draw();
+  await r.exec("PlayerPriorityCommand", { player: 1 });
+  await r.draw();
+  await r.draw();
+  controls.previousCommand();
+  await same(7);
+  r.clients[1].say("client:chat", { message: "hi" });
+  await same(7);
+  r.clients[1].say("client:chat", { message: "ok" });
+  await same(7);
+  controls.previousCommand();
+  await same(6);
+  controls.nextCommand();
+  await same(7);
+  controls.nextCommand();
+  await same(8);
+  controls.previousCommand();
+  await same(7);
+  controls.previousCommand();
+  await same(6);
+});
+
 it("only a chat line goes before the pass it made: other moves keep the order they came in", async () => {
   const r = await room({});
   const page = await r.open();
