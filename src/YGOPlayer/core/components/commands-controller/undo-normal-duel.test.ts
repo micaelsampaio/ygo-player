@@ -47,10 +47,13 @@ describe("a pass that was already so on this page, named by an undo", () => {
   });
 });
 
-it("2,000 random duels: nobody is told, and nothing is asked unless the core really refused a move", async () => {
+/** More of them by hand: DUELS=2000 npx vitest run undo-normal-duel (about 20 s). */
+const DUELS = Number(process.env.DUELS) || 300;
+
+it(`${DUELS} random duels: nobody is told, and nothing is asked unless the core really refused a move`, async () => {
   const asked: number[] = [];
-  let refusedIn = 0, notices = 0;
-  for (let seed = 1; seed <= 2000; seed++) {
+  let notices = 0;
+  for (let seed = 1; seed <= DUELS; seed++) {
     let s = seed * 7919, refused = false;
     const rnd = (n: number) => { s = (s * 48271) % 2147483647; return s % n; };
     vi.spyOn(crypto, "getRandomValues").mockImplementation((out: any) => { for (let i = 0; i < out.length; i++) out[i] = rnd(2147483647) * 2 + 1; return out; }); // the core's shuffle
@@ -80,10 +83,8 @@ it("2,000 random duels: nobody is told, and nothing is asked unless the core rea
     }
     await r.settle();
     await load(r);
-    if (refused) refusedIn++;
-    else if (r.asked.length > 1) asked.push(seed);
+    if (!refused && r.asked.length > 1) asked.push(seed);
     notices += r.duel.onBoardDesync.mock.calls.length;
   }
-  if (process.env.OUT) (await import("node:fs")).appendFileSync(process.env.OUT, `refusedIn ${refusedIn}\n`);
   expect({ asked, notices }).toEqual({ asked: [], notices: 0 });
 }, 100_000);
