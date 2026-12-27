@@ -30,7 +30,7 @@ export class YGOCommandsController extends YGOComponent {
   private commandsQueue: ControllerCommand[];
   private currentCommand: ControllerCommand | undefined;
 
-  /** A queued command failed since the last skip began (see clearCommandsState). */
+  /** A queued command failed, or was refused, since the last skip began (see clearCommandsState). */
   private drainFailed = false;
 
   private pauseRequestedCommandId: boolean | number;
@@ -346,6 +346,10 @@ export class YGOCommandsController extends YGOComponent {
       // a recover that called this half-started (item 25d).
       try {
         cmd?.exec();
+        if (cmd instanceof Exec && cmd.missing) {
+          this.drainFailed = true;
+          this.duel.logger.error("YGOCommandsController", "queued command refused while draining", cmd.commandType);
+        }
       } catch (error) {
         this.drainFailed = true;
         this.duel.logger.error("YGOCommandsController", "queued command failed while draining, skipping it", error, cmd);

@@ -33,12 +33,16 @@ function canSkip(duel: Pick<SkipDuel, "config">): boolean {
 
 /** Says, at each look, whether the board is far enough behind for the button to appear. */
 function watchBacklog(duel: Pick<SkipDuel, "commands" | "serverActions" | "core">) {
+  let away = false;
   let awayUntil = 0;
   let behindSince: number | null = null;
   return (): boolean => {
     const now = Date.now();
     const { waiting } = duel.commands;
-    if (document.hidden || duel.serverActions.resyncing || (waiting > 0 && now < awayUntil)) awayUntil = now + AWAY_MS;
+    // Counted from the return itself: the timers of a page in the background can stand still.
+    const wasAway = away;
+    away = document.hidden || duel.serverActions.resyncing;
+    if (away || wasAway) awayUntil = now + AWAY_MS;
     if (waiting / (duel.core.timeScale || 1) < SKIP_SHOW_MOVES) { behindSince = null; return false; }
     behindSince ??= now;
     return now < awayUntil || now - behindSince >= BEHIND_MS;

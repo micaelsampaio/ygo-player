@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the duel's parts are hand-rolled stubs */
 /** "Skip to now": what waits is caught up at once, and the board ends where the animations would have left it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { JSONCommand, YGOPlayerRemoteActions } from "ygo-core";
+import { JSONCommand, YGOCore, YGOPlayerRemoteActions } from "ygo-core";
 
 const h = vi.hoisted(() => ({ handlers: [] as any[] }));
 vi.mock("../../../duel-events", async () => {
@@ -159,6 +159,49 @@ describe("skipToNow", () => {
     t.commands.skipToNow();
     expect(ended).toEqual(["move", "activation"]);
     expect(t.duel.soundController.playSound.mock.calls).toEqual([[{ key: "before" }]]);
+  });
+});
+
+describe("a skipped move the core refuses", () => {
+  function skipped(type: string, data: object) {
+    vi.spyOn(console, "error").mockImplementation(() => { });
+    const t = setup();
+    const card = (id: number) => ({ id, name: `M${id}`, type: "Effect Monster", frameType: "effect", desc: "", race: "Fiend", atk: 1000, def: 1000, level: 4 });
+    const mainDeck = Array.from({ length: 10 }, (_, i) => card(i + 1));
+    const ygo = new YGOCore({ players: [0, 1].map((p) => ({ name: `p${p}`, mainDeck, extraDeck: [] })), options: { shuffleDecks: false } } as any);
+    ygo.start();
+    t.duel.ygo = ygo;
+    const results: boolean[] = [];
+    const exec = ygo.exec.bind(ygo);
+    ygo.exec = (c) => {
+      const r = exec(c);
+      results.push(r.success);
+      // The first one animates, the others wait behind it.
+      if (!t.commands.isRecovering()) t.commands.processYGOLog({ type: c.type } as any);
+      return r;
+    };
+    [["DrawFromDeckCommand", { player: 0, numberOfCards: 1 }], [type, data], ["DrawFromDeckCommand", { player: 0, numberOfCards: 1 }]]
+      .forEach(([type, data], i) => { const c = new JSONCommand({ type, data } as any); c.commandId = 50 + i; t.arrive(c); });
+    expect(t.commands.waiting).toBe(2);
+    t.commands.skipToNow();
+    expect(results).toEqual([true, false, true]);
+    expect(ygo.state.fields[0].hand).toHaveLength(7);
+    return t.duel.onBoardDesync.mock.calls.length;
+  }
+
+  it.each([
+    ["ActivateCardCommand", { player: 0, id: 99, zone: "M-1" }],
+    ["BanishCommand", { player: 0, id: 99, originZone: "M-1" }],
+    ["ChangeCardPositionCommand", { player: 0, id: 99, originZone: "M-1", position: "faceup-defense" }],
+    ["TargetCommand", { player: 0, id: 99, originZone: "M-1" }],
+    ["DrawFromDeckCommand", { player: 0, numberOfCards: 9 }],
+    ["DestroyAllCardsOnFieldCommand", { player: 0 }],
+    ["PlayerStateCommand", { player: 0, prevState: "view-deck", state: "thinking" }],
+  ])("%s: the player is told", (type, data) => { expect(skipped(type, data)).toBe(1); });
+
+  it("not when the board is where the move leads anyway", () => {
+    expect(skipped("PlayerPriorityCommand", { player: 0 })).toBe(0);
+    expect(skipped("PlayerStateCommand", { player: 0, state: "idle" })).toBe(0);
   });
 });
 

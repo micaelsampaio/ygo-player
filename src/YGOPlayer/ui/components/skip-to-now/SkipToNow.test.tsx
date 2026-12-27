@@ -79,10 +79,27 @@ describe("SkipToNow", () => {
     expect(!!t.button()).toBe(true);
   });
 
-  it("an absence long over, or one that left nothing waiting, does not count", () => {
+  it("at once also when the page stood still in the background: no timer ran", () => {
+    const t = show(0);
+    t.hide(); t.pass(1_000);
+    vi.setSystemTime(Date.now() + 30_000);
+    t.comeBack(26);
+    expect(!!t.button()).toBe(true);
+  });
+
+  it("an absence counts for 5 seconds after the return, also when some moves wait all the time", () => {
     const t = behind(3);
-    for (let i = 0; i < 40; i++) t.wait(3);
-    t.wait(0); t.pass(6_000);
+    t.pass(4_000); t.wait(12);
+    expect(!!t.button()).toBe(true);
+    const u = behind(3);
+    for (let i = 0; i < 17; i++) u.wait(1 + (i % 3));
+    u.wait(12);
+    expect(!!u.button()).toBe(false);
+  });
+
+  it("nor does one that left nothing waiting", () => {
+    const t = behind(0);
+    t.pass(6_000);
     t.wait(12);
     expect(!!t.button()).toBe(false);
   });
