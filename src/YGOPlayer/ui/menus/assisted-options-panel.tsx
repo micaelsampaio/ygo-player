@@ -186,6 +186,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     void controller.refresh();
   };
   // A choice is being sent for the decision on screen: whatever the engine answers next is new.
+  const answeredRef = useRef<() => void>(() => {});
   const forgetShown = () => { shownKeyRef.current = null; };
 
   useEffect(() => {
@@ -235,6 +236,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     const onEnable = () => { if (!dropOutdated()) gate.flush(); refresh(); };
     // A card's own menu can make an assisted move too (YGOGameActions.routeAssisted).
     const onMenuStart = () => {
+      answeredRef.current();
       forgetShown();
       setPendingKey("menu");
       setError(null);
@@ -380,7 +382,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // Answered: the question on screen stays closed until the engine's next one is here (on the bot's
   // turn that can take a minute), or a second tap would answer the next one unseen.
   const busy = pendingKey !== null || held || controller.answered;
-  const unread = useUnread(resultSeq, isActive && !busy);
+  const { unread, answered } = useUnread(resultSeq, isActive && !busy);
+  answeredRef.current = answered;
   const hintPhase = turnState.phase;
   const autoRow = enabled && isActive ? autoAdvanceRow({
     botDuel: botDuelRoom,
@@ -515,6 +518,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const send = (key: string, commandType: string, data: Record<string, unknown>) => {
     if (busy || !duel.assist) return;
     turnHint.commandSent();
+    answered();
     forgetShown();
     setPendingKey(key);
     setError(null);
