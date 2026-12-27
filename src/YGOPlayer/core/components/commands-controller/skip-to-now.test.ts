@@ -37,9 +37,9 @@ function setup() {
         if (!duel.commands.isRecovering()) duel.commands.processYGOLog({ type: c.type, id: c.commandId });
       }),
     },
-    perspective: { playerIndex: 0 }, serverActions: { controls: { play: vi.fn() } },
+    perspective: { playerIndex: 0 }, serverActions: { controls: { play: vi.fn() }, refreshDuel: vi.fn() },
     // The board drawn: where the duel stood at each redraw.
-    updateField: vi.fn(() => executed.length), onBoardDesync: vi.fn(),
+    updateField: vi.fn(() => executed.length),
     events: { dispatch: vi.fn() }, tasks: { startTask: vi.fn(), completeTask: vi.fn() },
     soundController: { playSound: vi.fn() }, logger: new YGOPlayerLogger(vi.fn()),
   });
@@ -123,11 +123,11 @@ describe("skipToNow", () => {
     t.arrive(command(1), command(2), command(3), command(4));
     t.commands.skipToNow();
     expect(t.executed).toEqual([1, 2, 4]);
-    expect(t.duel.onBoardDesync).toHaveBeenCalledTimes(1);
+    expect(t.duel.serverActions.refreshDuel).toHaveBeenCalledTimes(1);
     t.arrive(command(5), command(6));
     t.commands.skipToNow();
     expect(t.executed).toEqual([1, 2, 4, 5, 6]);
-    expect(t.duel.onBoardDesync).toHaveBeenCalledTimes(1);
+    expect(t.duel.serverActions.refreshDuel).toHaveBeenCalledTimes(1);
   });
 
   it("a defeat still plays as usual: it brings the result", () => {
@@ -186,7 +186,7 @@ describe("a skipped move the core refuses", () => {
     t.commands.skipToNow();
     expect(results).toEqual([true, false, true]);
     expect(ygo.state.fields[0].hand).toHaveLength(7);
-    return t.duel.onBoardDesync.mock.calls.length;
+    return t.duel.serverActions.refreshDuel.mock.calls.length;
   }
 
   it.each([
@@ -197,7 +197,7 @@ describe("a skipped move the core refuses", () => {
     ["DrawFromDeckCommand", { player: 0, numberOfCards: 9 }],
     ["DestroyAllCardsOnFieldCommand", { player: 0 }],
     ["PlayerStateCommand", { player: 0, prevState: "view-deck", state: "thinking" }],
-  ])("%s: the player is told", (type, data) => { expect(skipped(type, data)).toBe(1); });
+  ])("%s: the server is asked for the duel", (type, data) => { expect(skipped(type, data)).toBe(1); });
 
   it("not when the board is where the move leads anyway", () => {
     expect(skipped("PlayerPriorityCommand", { player: 0 })).toBe(0);

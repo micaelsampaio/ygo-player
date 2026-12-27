@@ -35,6 +35,7 @@ export class Exec extends BaseControllerCommand {
 
   exec(): void {
     if (this.duel.commands.isRecovering()) {
+      this.missing = true; // unless it goes through
       const result = this.duel.ygo.exec(this.command);
       this.missing = result?.success === false && !alreadySo(this.duel, this.command);
       return;

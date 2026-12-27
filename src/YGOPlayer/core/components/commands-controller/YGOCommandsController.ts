@@ -30,8 +30,8 @@ export class YGOCommandsController extends YGOComponent {
   private commandsQueue: ControllerCommand[];
   private currentCommand: ControllerCommand | undefined;
 
-  /** A queued command failed, or was refused, since the last skip began (see clearCommandsState). */
-  private drainFailed = false;
+  /** A move failed, or was refused, while catching up, since the last skip or refresh began. */
+  public drainFailed = false;
 
   private pauseRequestedCommandId: boolean | number;
   private timerOnCompleteEvent: ReturnType<typeof setTimeout> | undefined;
@@ -100,10 +100,15 @@ export class YGOCommandsController extends YGOComponent {
     const rest = defeat === -1 ? [] : this.commandsQueue.splice(defeat);
     this.drainFailed = false;
     const caughtUp = inRecover(this.duel, () => { });
-    // Nobody saw the move that failed go wrong: say so, with the button that reloads the duel.
-    if (caughtUp && this.drainFailed) this.duel.onBoardDesync?.(new Error("a skipped move failed"));
     this.commandsQueue.push(...rest);
+    // Nobody saw the move that failed go wrong, and the board may not be the server's any more.
+    if (caughtUp && this.drainFailed) this.duel.serverActions.refreshDuel(new Error("a skipped move failed"));
     this.processNextCommand();
+  }
+
+  /** The defeat plays now, or waits. */
+  public isEnding() {
+    return endsDuel(this.currentCommand) || this.commandsQueue.some(endsDuel);
   }
 
   getState() {
@@ -207,6 +212,7 @@ export class YGOCommandsController extends YGOComponent {
   }
 
   finishCurrentCommand() {
+    if (this.currentCommand instanceof Exec && this.currentCommand.missing) this.drainFailed = true;
     this.currentCommand?.finish();
     this.currentCommand = undefined;
   }
