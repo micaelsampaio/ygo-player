@@ -1,0 +1,165 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the duel's parts are hand-rolled stubs */
+/** "Skip to now": what waits is caught up at once, and the board ends where the animations would have left it. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JSONCommand, YGOPlayerRemoteActions } from "ygo-core";
+
+const h = vi.hoisted(() => ({ handlers: [] as any[] }));
+vi.mock("../../../duel-events", async () => {
+  const { YGOCommandHandler } = await import("../YGOCommandHandler");
+  class LogHandler extends YGOCommandHandler {
+    constructor(public props: any) { super(props.event.type === "Admit Defeat" ? "admit_defeat_command" : "log"); h.handlers.push(this); }
+    start = vi.fn(() => { this.props.startTask({ log: this.props.event.id }); });
+    finish = vi.fn();
+  }
+  return { getDuelEventHandler: () => LogHandler };
+});
+
+import { YGODuel } from "../../YGODuel";
+import { YGOPlayerLogger } from "../../YGOPlayerLogger";
+import { YGODuelScene } from "../../YGODuelScene";
+import { Exec } from "./exec";
+import { YGOCommandsController } from "./YGOCommandsController";
+
+const command = (id: number, type = "DuelPhaseCommand") => {
+  const c = new JSONCommand({ type, data: type === "AdmitDefeatCommand" ? { player: 1 } : { phase: "Draw" } } as any);
+  c.commandId = id;
+  return c;
+};
+
+function setup() {
+  const duel: any = Object.create(YGODuel.prototype);
+  const executed: number[] = [];
+  Object.assign(duel, {
+    ygo: {
+      options: {}, state: { turnPriority: 0 }, peek: () => undefined, hasNextCommand: vi.fn(() => false),
+      exec: vi.fn((c: any) => {
+        executed.push(c.commandId);
+        if (!duel.commands.isRecovering()) duel.commands.processYGOLog({ type: c.type, id: c.commandId });
+      }),
+    },
+    perspective: { playerIndex: 0 }, serverActions: { controls: { play: vi.fn() } },
+    // The board drawn: where the duel stood at each redraw.
+    updateField: vi.fn(() => executed.length), onBoardDesync: vi.fn(),
+    events: { dispatch: vi.fn() }, tasks: { startTask: vi.fn(), completeTask: vi.fn() },
+    soundController: { playSound: vi.fn() }, logger: new YGOPlayerLogger(vi.fn()),
+  });
+  duel.commands = new YGOCommandsController(duel);
+  const arrive = (...cs: any[]) => cs.forEach((c) => duel.commands.exec(new Exec(duel, c)));
+  const dispatched = (name: string) => duel.events.dispatch.mock.calls.filter(([n]: any) => n === name).length;
+  return { duel, commands: duel.commands as YGOCommandsController, executed, arrive, dispatched };
+}
+
+beforeEach(() => { vi.useFakeTimers(); h.handlers = []; });
+afterEach(() => { vi.useRealTimers(); });
+
+describe("skipToNow", () => {
+  it("plays everything that waits, once and in order, and gives the board back at once", () => {
+    const t = setup();
+    t.duel.ygo.hasNextCommand.mockReturnValue(true);
+    t.arrive(...[1, 2, 3, 4, 5].map((id) => command(id)));
+    vi.advanceTimersByTime(10);
+    expect(t.executed).toEqual([1]);
+    expect(t.commands.waiting).toBe(4);
+    t.commands.skipToNow();
+    expect(t.executed).toEqual([1, 2, 3, 4, 5]);
+    expect(t.commands.waiting).toBe(0);
+    expect(t.commands.isBusy()).toBe(false);
+    expect(t.duel.updateField).toHaveLastReturnedWith(5);
+    expect(t.dispatched("enable-game-actions")).toBe(1);
+    expect(h.handlers).toHaveLength(1);
+    expect(h.handlers[0].finish).toHaveBeenCalledTimes(1);
+    vi.runAllTimers();
+    expect(t.executed).toHaveLength(5);
+    expect(t.duel.serverActions.controls.play).not.toHaveBeenCalled();
+  });
+
+  it("a second click, or one with nothing waiting, does nothing", () => {
+    const t = setup();
+    t.commands.skipToNow();
+    expect(t.duel.updateField).not.toHaveBeenCalled();
+    t.arrive(command(1), command(2));
+    t.commands.skipToNow();
+    t.commands.skipToNow();
+    expect(t.executed).toEqual([1, 2]);
+    expect(t.duel.updateField).toHaveBeenCalledTimes(1);
+  });
+
+  it("a move that comes right after it plays as usual, and no late end of the cut animation ends it", () => {
+    const t = setup();
+    t.arrive(command(1), command(2));
+    vi.advanceTimersByTime(10);
+    t.commands.skipToNow();
+    t.arrive(command(3));
+    vi.advanceTimersByTime(10);
+    expect(t.executed).toEqual([1, 2, 3]);
+    expect(h.handlers[1].start).toHaveBeenCalledTimes(1);
+    h.handlers[0].props.onCompleted();
+    vi.advanceTimersByTime(10);
+    expect(t.commands.isAnimating()).toBe(true);
+    h.handlers[1].props.onCompleted();
+    vi.advanceTimersByTime(10);
+    expect(t.commands.isBusy()).toBe(false);
+  });
+
+  it("a defeat still plays as usual: it brings the result", () => {
+    const t = setup();
+    t.arrive(command(1), command(2), command(3, "AdmitDefeatCommand"));
+    vi.advanceTimersByTime(10);
+    t.commands.skipToNow();
+    vi.advanceTimersByTime(10);
+    expect(t.executed).toEqual([1, 2, 3]);
+    expect(h.handlers.at(-1)!.name).toBe("admit_defeat_command");
+    expect(h.handlers.at(-1)!.start).toHaveBeenCalledTimes(1);
+    t.commands.skipToNow();
+    expect(h.handlers.at(-1)!.finish).not.toHaveBeenCalled();
+  });
+
+  it("ends the animation that runs with all it starts, without a sound", () => {
+    const t = setup();
+    t.arrive(command(1), command(2));
+    vi.advanceTimersByTime(10);
+    const { startTask, playSound } = h.handlers[0].props;
+    playSound({ key: "before" });
+    const ended: string[] = [];
+    // A card that moves, then activates: the end of the move starts the activation.
+    t.duel.tasks.completeTask.mockImplementation((task: any) => {
+      ended.push(task.name ?? "move");
+      playSound({ key: "late" });
+      if (!task.name) startTask({ name: "activation" });
+    });
+    t.commands.skipToNow();
+    expect(ended).toEqual(["move", "activation"]);
+    expect(t.duel.soundController.playSound.mock.calls).toEqual([[{ key: "before" }]]);
+  });
+});
+
+describe("YGODuel.skipToNow", () => {
+  it("holding OK passes once, for where the duel stands, not for each priority that went by", () => {
+    const t = setup();
+    const on: Record<string, any> = {};
+    t.duel.ygo.events = { on: (name: string, cb: any) => { on[name] = cb; } };
+    t.duel.bindCoreEvents();
+    t.duel.continuousAccept = true;
+    t.duel.passPriority = vi.fn();
+    const exec = t.duel.ygo.exec.getMockImplementation();
+    t.duel.ygo.exec.mockImplementation((c: any) => { exec(c); on["set-duel-turn-priority"](); });
+    t.arrive(command(1));
+    expect(t.duel.passPriority).toHaveBeenCalledTimes(1);
+    t.arrive(command(2), command(3), command(4));
+    t.duel.skipToNow();
+    expect(t.duel.passPriority).toHaveBeenCalledTimes(2);
+    t.duel.skipToNow();
+    expect(t.duel.passPriority).toHaveBeenCalledTimes(2);
+  });
+});
+
+it("a \"Keep going\" turned off among the skipped moves takes its sign off the board", () => {
+  const sign = { visible: true };
+  const scene: any = Object.create(YGODuelScene.prototype);
+  Object.assign(scene, { duel: { commands: { isRecovering: () => true } }, persistentActionSprite: new Map([[1, sign]]), processPlayerAction: vi.fn() });
+  scene.onRemoteAction({ player: 1, action: YGOPlayerRemoteActions.OK });
+  expect(scene.processPlayerAction).not.toHaveBeenCalled();
+  expect(sign.visible).toBe(true);
+  scene.onRemoteAction({ player: 1, action: YGOPlayerRemoteActions.CancelContinuousOK });
+  expect(sign.visible).toBe(false);
+});

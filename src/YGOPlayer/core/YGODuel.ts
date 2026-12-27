@@ -340,12 +340,27 @@ export class YGODuel {
 
     this.ygo.events.on("set-duel-turn-priority", () => {
       this.events.dispatch("render-ui");
-      this.autoPassHeldPriority();
+      if (this.skipping) this.skipping.priorityMoved = true;
+      else this.autoPassHeldPriority();
     });
 
     this.ygo.events.on("player-remote-action", remoteData => {
       this.serverActions.ygo.setPlayerRemoteAction(remoteData);
     })
+  }
+
+  private skipping: { priorityMoved: boolean } | null = null;
+
+  /** Shows the board as it is now: what waits is caught up at once (YGOCommandsController.skipToNow). */
+  public skipToNow() {
+    const skipping = this.skipping = { priorityMoved: false };
+    try {
+      this.commands.skipToNow();
+    } finally {
+      this.skipping = null;
+    }
+    // One pass for where the duel stands, not one for each priority that went by.
+    if (skipping.priorityMoved) this.autoPassHeldPriority();
   }
 
   /**

@@ -210,22 +210,25 @@ export class YGODuelScene {
         this.createFieldButtons();
 
 
-        this.duel.ygo.events.on("player-remote-action", data => {
-            if (this.duel.commands.isRecovering()) return;
-            if (data.action === YGOPlayerRemoteActions.CancelContinuousOK) {
-                const prev = this.persistentActionSprite.get(data.player);
-                if (prev) { prev.visible = false; this.persistentActionSprite.set(data.player, null); }
-                return;
-            }
-            if (data.action === YGOPlayerRemoteActions.RevealExtraDeck || data.action === YGOPlayerRemoteActions.PickExtraDeckCard) {
-                return;
-            }
-            this.processPlayerAction(data);
-        })
+        this.duel.ygo.events.on("player-remote-action", data => this.onRemoteAction(data));
 
         this.duel.ygo.events.on("set-duel-turn", () => {
             this.clearPersistentActionSprites();
         })
+    }
+
+    private onRemoteAction(data: Parameters<YGODuelScene["processPlayerAction"]>[0]) {
+        // Also while catching up: its sign must not stay on the board.
+        if (data.action === YGOPlayerRemoteActions.CancelContinuousOK) {
+            const prev = this.persistentActionSprite.get(data.player);
+            if (prev) { prev.visible = false; this.persistentActionSprite.set(data.player, null); }
+            return;
+        }
+        if (this.duel.commands.isRecovering()) return;
+        if (data.action === YGOPlayerRemoteActions.RevealExtraDeck || data.action === YGOPlayerRemoteActions.PickExtraDeckCard) {
+            return;
+        }
+        this.processPlayerAction(data);
     }
 
     private createEffects() {

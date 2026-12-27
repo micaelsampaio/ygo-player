@@ -13,6 +13,10 @@ export class Exec extends BaseControllerCommand {
     }
   }
 
+  get commandType() {
+    return this.command.baseType;
+  }
+
   exec(): void {
     if (this.duel.commands.isRecovering()) {
       this.duel.ygo.exec(this.command);

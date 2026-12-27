@@ -5,6 +5,7 @@ import type { YGOTask } from "../tasks/YGOTask";
 import { ControllerCommand, ControllerCommandTag } from "./commands";
 import { getDuelEventHandler } from "../../../duel-events";
 import { YGOCommandsControllerState } from "./state";
+import { Exec } from "./exec";
 import { ExecCommandHandler } from "./exec-command-handler";
 import { Goto } from "./goto";
 import { Play } from "./play";
@@ -13,6 +14,12 @@ import { Undo } from "./undo";
 import { inRecover, type RecoverDuel } from "./recover";
 
 export { YGOCommandsControllerState };
+
+/** The defeat, waiting or on its way to the screen: it opens the result, which a skipped move does not. */
+function endsDuel(command: ControllerCommand | undefined): boolean {
+  return command?.handler?.name === "admit_defeat_command"
+    || (command instanceof Exec && command.commandType === "AdmitDefeatCommand");
+}
 
 export class YGOCommandsController extends YGOComponent {
   private state: YGOCommandsControllerState;
@@ -73,6 +80,24 @@ export class YGOCommandsController extends YGOComponent {
   /** A command's animation is running right now (not merely queued or waiting on a timer). */
   isAnimating() {
     return !!this.currentCommand?.handler;
+  }
+
+  /** How many entries wait behind the one that plays: up to about a second each at normal speed. */
+  get waiting() {
+    return this.commandsQueue.length;
+  }
+
+  /**
+   * Catches the board up with everything that waits, at once and without animations or sounds. A
+   * defeat still plays as usual. Nothing waits (a second click): nothing happens.
+   */
+  public skipToNow() {
+    if (this.recovering || !this.isBusy() || endsDuel(this.currentCommand)) return;
+    const defeat = this.commandsQueue.findIndex(endsDuel);
+    const rest = defeat === -1 ? [] : this.commandsQueue.splice(defeat);
+    inRecover(this.duel, () => { });
+    this.commandsQueue.push(...rest);
+    this.processNextCommand();
   }
 
   getState() {
@@ -222,6 +247,8 @@ export class YGOCommandsController extends YGOComponent {
       isCommandCompleted = true;
 
       if (this.isRecovering()) return;
+      // Late, from an animation that was cut short: the one that plays now is not its own to end.
+      if (this.currentCommand?.handler !== handlerInstance) return;
 
       this.clearTimers();
 
@@ -247,6 +274,8 @@ export class YGOCommandsController extends YGOComponent {
       loop?: boolean;
       onComplete?: () => void;
     }) => {
+      // An animation cut short runs to its end in one go: not all its sounds at once.
+      if (this.isRecovering()) return;
       // TODO SAVE CURRENT SOUNDS PLAYING
       this.duel.soundController.playSound(options);
     }
@@ -297,10 +326,13 @@ export class YGOCommandsController extends YGOComponent {
     this.currentCommand?.finish();
     this.currentCommand = undefined;
 
-    if (this.tasks.length > 0) {
-      this.tasks.forEach((task) => this.duel.tasks.completeTask(task));
+    // The end of one task can start others (a card that moves, then activates).
+    for (let round = 0; this.tasks.length > 0 && round < 10; ++round) {
+      const tasks = this.tasks;
       this.tasks = [];
+      tasks.forEach((task) => this.duel.tasks.completeTask(task));
     }
+    this.tasks = [];
 
     while (this.commandsQueue.length > 0) {
       const cmd = this.commandsQueue.shift(); // FIFO — keep server order
