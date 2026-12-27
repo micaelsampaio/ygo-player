@@ -29,7 +29,7 @@ function pageOf(send: (event: string, data?: unknown) => void, gameMode = "DUEL"
   return duel;
 }
 
-function room(kind: RoomKind) {
+function room(kind: RoomKind, { started = true } = {}) {
   let receive: (event: string, data: any) => void = () => { };
   const clients = [0, 1].map((seat) => ({
     username: `p${seat}`, seat, type: YGOClientType.PLAYER, connect() { }, disconnect() { }, onDisconnect() { },
@@ -39,7 +39,8 @@ function room(kind: RoomKind) {
   }));
   const players = [0, 1].map((p) => ({ name: `p${p}`, mainDeck: Array.from({ length: 40 }, (_, i) => card(100 * p + i + 1)), extraDeck: [] }));
   const server = new YGOGameServer({ players: clients, ygoCoreProps: { players, options: { shuffleDecks: false } }, rules: { ...ROOMS[kind] } } as any);
-  clients.forEach((c) => c.say("client:ready"));
+  const start = () => clients.forEach((c) => c.say("client:ready"));
+  if (started) start();
   const core: any = server.ygo;
   const send = (type: string, data: object) => clients[0].say("server:exec", { type: `ygo:commands:${type}`, data });
 
@@ -55,7 +56,7 @@ function room(kind: RoomKind) {
     return page;
   };
   return {
-    core, send, open,
+    core, send, open, start,
     exec: (type: string, data: object) => send("exec", { command: { type, data } }),
     draw: () => send("exec", { command: { type: "DrawFromDeckCommand", data: { player: 0, numberOfCards: 1 } } }),
     at: (): number => core.peek().commandId,
@@ -135,6 +136,41 @@ describe.each(Object.keys(ROOMS) as RoomKind[])("undone moves stay undone when t
     }
   });
 
+  it("after a start, draws and undos that came while the page was still loading", async () => {
+    const r = room(kind, { started: false });
+    const duel = await r.open();
+    Object.assign(duel, { started: false, boardBuilt: false, showEndIfAlreadyOver() { } });
+    r.start();
+    [0, 1, 2, 3].forEach(() => r.draw());
+    r.send("previous", {});
+    r.send("previous", {});
+    const before = board(r.core);
+    duel.boardBuilt = true;
+    duel.startDuel();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(board(r.core)).toEqual(before);
+    expect(board(duel.ygo)).toEqual(before);
+    expect(duel.events.dispatch).toHaveBeenCalledWith("update-game-ui-config", { startReplay: true });
+  });
+
+  it("a plain move that fails among them is only logged, and the moves after it still play", async () => {
+    const r = room(kind);
+    r.draw(); r.draw();
+    let failed = false;
+    const exec = YGOCore.prototype.exec;
+    const move = vi.spyOn(YGOCore.prototype, "exec").mockImplementation(function (this: any, command: any) {
+      if (failed || command.baseType !== "DrawFromDeckCommand") return exec.call(this, command);
+      failed = true;
+      throw new Error("card not found");
+    });
+    const duel = await r.open();
+    move.mockRestore();
+    expect(failed).toBe(true);
+    expect(duel.onBoardDesync).not.toHaveBeenCalled();
+    expect(duel.commands.isBusy()).toBe(false);
+    expect(duel.ygo.peek().commandId).toBe(r.at());
+  });
+
   it("a jump that fails among them is told once, and the moves after it still play", async () => {
     const r = room(kind);
     r.draw();
@@ -181,9 +217,11 @@ describe("a saved replay", () => {
     Object.assign(duel, { started: false, boardBuilt: false });
     client.onMessage((event, data) => { void duel.serverActions.processServerCommand(event, data); });
     client.send("server:game-state");
-    await vi.advanceTimersByTimeAsync(1);
+    // A slow page: its board takes ten seconds, its screen two more.
+    await vi.advanceTimersByTimeAsync(10000);
     duel.boardBuilt = true;
     duel.serverActions.server.setClientReady();
+    await vi.advanceTimersByTimeAsync(2000);
     duel.startDuel();
     expect(server.ygo.state.fields[0].hand).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(20000);
