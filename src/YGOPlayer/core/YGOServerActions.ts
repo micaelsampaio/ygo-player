@@ -287,8 +287,8 @@ export class YGOServerActions extends YGOComponent {
   private refreshFailed = false;
 
   /**
-   * An undo or a jump names a move that this page lacks (missing-move.ts): asks for the whole duel, once
-   * for each such move. One the answer did not bring, or an answer that failed, is told instead.
+   * An undo or a jump names a move that failed here (missing-move.ts): asks for the whole duel, once
+   * for each such move. One that failed in the answer too, or an answer that did not come, is told instead.
    */
   public askForMove(commandId: number): void {
     const error = new Error(`the duel has no move ${commandId}`);

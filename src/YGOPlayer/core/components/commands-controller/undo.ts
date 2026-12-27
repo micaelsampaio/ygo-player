@@ -12,11 +12,10 @@ export class Undo extends BaseControllerCommand {
   }
 
   exec(): void {
-    // An undo without the id of its move undoes the last one.
-    const named = typeof this.commandId === "number";
 
     if (this.duel.commands.isRecovering()) {
-      if (named && stopsForMissingMove(this.duel, this.commandId)) return;
+      // It failed here, so there is nothing of it to undo.
+      if (lacksMove(this.duel, this.commandId)) return;
       this.duel.ygo.undo();
       return;
     }
@@ -24,9 +23,9 @@ export class Undo extends BaseControllerCommand {
     let missing = false;
     inRecover(this.duel, () => {
       // Now that what waited has been applied: the move can have been among it.
-      missing = named && lacksMove(this.duel, this.commandId);
+      missing = lacksMove(this.duel, this.commandId);
       if (missing) return;
-      if (named) this.duel.ygo.goToCommand(this.commandId)
+      this.duel.ygo.goToCommand(this.commandId)
       this.duel.ygo.undo();
     });
     if (missing) stopsForMissingMove(this.duel, this.commandId);

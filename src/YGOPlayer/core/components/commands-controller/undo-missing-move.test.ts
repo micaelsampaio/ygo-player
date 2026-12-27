@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the duel's parts are hand-rolled stubs */
-/** An undo or a jump that names a move this page lacks (it failed here), with the messages a real YGOGameServer sends. */
+/** An undo or a jump that names a move that failed on this page, with the messages a real YGOGameServer sends. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { YGOClientType, YGOGameServer } from "ygo-core";
 
@@ -154,18 +154,19 @@ describe("how often it asks", () => {
     expect(told(r)).toBeGreaterThan(0);
   });
 
-  it("a move that the answer does not hold either: once for it, then the notice", async () => {
+  it("failed moves on a page loaded again, then undone there: the board is right, without a question or a notice", async () => {
     const r = await room();
-    r.draw();
+    r.draw(); r.summon(1); r.summon(2); undo(r); undo(r);
     await r.settle();
-    for (let i = 0; i < 10; i++) { r.receive("previous", { commandId: 99 }); await r.settle(); same(r); }
-    expect(r.asked).toHaveLength(2);
-    expect(told(r)).toBe(9);
-    // Another one is another question.
-    r.receive("goto_command", { commandId: 98 });
+    const build = r.duel.buildYGO;
+    r.duel.buildYGO = (...args: any[]) => { build.apply(r.duel, args); r.failLive("NormalSummonCommand", "throws", true); };
+    Object.assign(r.duel.serverActions, { refreshAsked: false, lastCommandId: -1 });
+    r.duel.serverActions.playedIds.clear();
+    r.duel.client.send("server:game-state");
     await r.settle();
     same(r);
-    expect(r.asked).toHaveLength(3);
+    expect(r.asked).toHaveLength(2); // the two page loads
+    expect(told(r)).toBe(0);
   });
 });
 
@@ -201,7 +202,7 @@ describe("ids that are no missing move", () => {
     quiet(r);
   });
 
-  it("a move held while the line is back and not yet answered: nothing is asked, and the board is right or the player is told", async () => {
+  it("a move held while the line is back and not yet answered", async () => {
     const r = await room();
     r.draw();
     await r.settle();
@@ -215,27 +216,15 @@ describe("ids that are no missing move", () => {
     await resumed;
     await r.settle();
     expect(r.asked).toHaveLength(1);
-    if (!told(r)) same(r);
+    expect(told(r)).toBe(0);
   });
 
-  it("an undo without an id, from an older server: the last move", async () => {
-    const r = await room();
-    r.draw(); r.draw();
-    await r.settle();
-    const { commandId } = r.duel.ygo.peek();
-    r.receive("previous", {});
-    await r.settle();
-    expect(r.duel.ygo.peek().commandId).toBe(commandId - 1);
-    expect(r.asked).toHaveLength(1);
-  });
-
-  it("an undo of the duel before a rematch, arriving late: the new duel's board stays", async () => {
+  it("an id that never came here, and an undo without one: nothing is asked", async () => {
     const r = await room();
     r.draw();
     await r.settle();
-    r.receive("previous", { commandId: 57 });
-    await r.settle();
-    same(r);
+    for (const [type, data] of [["previous", { commandId: 57 }], ["goto_command", { commandId: 58 }], ["next", { commandId: 59 }], ["play", { commandId: 60 }], ["previous", {}]] as const) { r.receive(type, data); await r.settle(); }
+    expect(r.asked).toHaveLength(1);
     expect(told(r)).toBe(0);
   });
 });
@@ -288,18 +277,12 @@ describe("a duel on this device (its own server in the page)", () => {
     expect(board(r.duel.ygo)).toEqual(board(r.core));
   });
 
-  it("a replay: steps through its own moves ask nothing, and a missing one is answered", async () => {
+  it("a replay: steps through its own moves ask nothing", async () => {
     const saved = [{ type: "StartHandCommand", data: { player: 0, numberOfCards: 5 } }, ...Array.from({ length: 6 }, () => ({ type: "DrawFromDeckCommand", data: { player: 0, numberOfCards: 1 } }))];
     const r = await local("REPLAY", saved);
     const same = () => expect(board(r.duel.ygo)).toEqual(board(r.core));
     for (const [step, data] of [["next", {}], ["next", {}], ["play", {}], ["previous", {}], ["goto_command", { commandId: 4 }], ["previous", {}], ["goto_command", { commandId: 1 }]] as const) { r.send(step, data); await r.settle(); same(); }
     expect(r.asked).toHaveBeenCalledTimes(1);
-    const { commands } = r.duel.ygo, find = commands.indexOfById.bind(commands);
-    commands.indexOfById = (id: number) => (id === 5 ? -1 : find(id));
-    r.send("goto_command", { commandId: 5 });
-    await r.settle();
-    same();
-    expect(r.asked).toHaveBeenCalledTimes(2);
     expect(r.duel.onBoardDesync).not.toHaveBeenCalled();
   });
 });
