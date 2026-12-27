@@ -50,7 +50,7 @@ function setup() {
 }
 
 beforeEach(() => { vi.useFakeTimers(); h.handlers = []; });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("skipToNow", () => {
   it("plays everything that waits, once and in order, and gives the board back at once", () => {
@@ -99,6 +99,35 @@ describe("skipToNow", () => {
     h.handlers[1].props.onCompleted();
     vi.advanceTimersByTime(10);
     expect(t.commands.isBusy()).toBe(false);
+  });
+
+  it("play steps that wait end where the server is", () => {
+    const t = setup();
+    let at = 6;
+    Object.assign(t.duel.ygo, {
+      peek: () => ({ commandId: at }), goToCommand: vi.fn((id: number) => { at = id; }),
+      redo: vi.fn(() => { ++at; if (!t.commands.isRecovering()) t.duel.commands.processYGOLog({ type: "x", id: at }); }),
+    });
+    for (let id = 6; id < 15; id++) t.commands.play({ commandId: id });
+    expect(at).toBe(7);
+    t.commands.skipToNow();
+    expect(at).toBe(15);
+    expect(t.commands.isBusy()).toBe(false);
+  });
+
+  it("a move that fails among them is told once, and the moves after it still count", () => {
+    vi.spyOn(console, "error").mockImplementation(() => { });
+    const t = setup();
+    const exec = t.duel.ygo.exec.getMockImplementation();
+    t.duel.ygo.exec.mockImplementation((c: any) => { if (c.commandId === 3) throw new Error("card not found"); exec(c); });
+    t.arrive(command(1), command(2), command(3), command(4));
+    t.commands.skipToNow();
+    expect(t.executed).toEqual([1, 2, 4]);
+    expect(t.duel.onBoardDesync).toHaveBeenCalledTimes(1);
+    t.arrive(command(5), command(6));
+    t.commands.skipToNow();
+    expect(t.executed).toEqual([1, 2, 4, 5, 6]);
+    expect(t.duel.onBoardDesync).toHaveBeenCalledTimes(1);
   });
 
   it("a defeat still plays as usual: it brings the result", () => {
@@ -153,13 +182,31 @@ describe("YGODuel.skipToNow", () => {
   });
 });
 
-it("a \"Keep going\" turned off among the skipped moves takes its sign off the board", () => {
-  const sign = { visible: true };
-  const scene: any = Object.create(YGODuelScene.prototype);
-  Object.assign(scene, { duel: { commands: { isRecovering: () => true } }, persistentActionSprite: new Map([[1, sign]]), processPlayerAction: vi.fn() });
-  scene.onRemoteAction({ player: 1, action: YGOPlayerRemoteActions.OK });
-  expect(scene.processPlayerAction).not.toHaveBeenCalled();
-  expect(sign.visible).toBe(true);
-  scene.onRemoteAction({ player: 1, action: YGOPlayerRemoteActions.CancelContinuousOK });
-  expect(sign.visible).toBe(false);
+describe("the opponent's \"Keep going\" sign after a skip", () => {
+  const { OK, ContinuousOK, CancelContinuousOK, RevealExtraDeck } = YGOPlayerRemoteActions;
+  function signs() {
+    const scene: any = Object.create(YGODuelScene.prototype);
+    Object.assign(scene, {
+      duel: { commands: { isRecovering: () => true }, perspective: { isPlayerPOV: (p: number) => p === 0 } },
+      persistentActionSprite: new Map(), processPlayerAction: vi.fn(({ player }: any) => scene.persistentActionSprite.set(player, { visible: true })),
+    });
+    const on = (action: YGOPlayerRemoteActions, player = 1) => { scene.onRemoteAction({ player, action }); return !!scene.persistentActionSprite.get(player)?.visible; };
+    return { scene, on };
+  }
+
+  it("is there when it was turned on, and gone when it was turned off", () => {
+    const { on } = signs();
+    expect(on(ContinuousOK)).toBe(true);
+    expect(on(RevealExtraDeck)).toBe(true);
+    expect(on(CancelContinuousOK)).toBe(false);
+  });
+
+  it("goes with their next action, as in play, and nothing else pops up", () => {
+    const { scene, on } = signs();
+    expect(on(OK)).toBe(false);
+    expect(on(ContinuousOK)).toBe(true);
+    expect(on(OK)).toBe(false);
+    on(ContinuousOK, 0);
+    expect(scene.processPlayerAction).toHaveBeenCalledTimes(1);
+  });
 });

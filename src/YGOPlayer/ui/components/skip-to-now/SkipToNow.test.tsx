@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { findAll, installMiniDom, propsOf } from "../player-hud/mini-dom.test-helper";
-import { SKIP_SHOW_MOVES, SkipToNow, skipShown } from "./SkipToNow";
+import { BEHIND_MS, PRESSED_MS, SKIP_SHOW_MOVES, SkipToNow } from "./SkipToNow";
 
 let dom: ReturnType<typeof installMiniDom>;
 let root: Root;
@@ -20,58 +20,144 @@ afterEach(() => {
 });
 
 function show(waiting: number, config: object = { gameMode: "DUEL" }) {
-  const duel = { commands: { waiting }, core: { timeScale: 1 }, config, skipToNow: vi.fn(() => { duel.commands.waiting = 0; }) };
+  const duel = {
+    commands: { waiting }, core: { timeScale: 1 }, config, serverActions: { resyncing: false },
+    skipToNow: vi.fn(() => { duel.commands.waiting = 0; }),
+  };
+  const doc = document as any;
+  let onVisibility = () => {};
+  doc.addEventListener = (name: string, cb: () => void) => { if (name === "visibilitychange") onVisibility = cb; };
   act(() => root.render(<SkipToNow duel={duel as any} />));
-  const button = () => findAll(dom.container, (el) => el.className === "ygo-skip-to-now")[0];
-  const said = () => findAll(dom.container, (el) => el.getAttribute("role") === "status")[0]?.textContent;
-  const wait = (n: number) => { duel.commands.waiting = n; act(() => { vi.advanceTimersByTime(300); }); };
-  return { duel, button, said, wait };
+  const status = () => findAll(dom.container, (el) => el.getAttribute("role") === "status")[0];
+  const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+  return {
+    duel, pass, status,
+    button: () => findAll(dom.container, (el) => el.className === "ygo-skip-to-now")[0],
+    said: () => status()?.textContent,
+    wait: (n: number) => { duel.commands.waiting = n; pass(300); },
+    hide: () => { doc.hidden = true; act(() => onVisibility()); },
+    /** The tab shows again, with this many moves missed: nothing but the browser's own event runs. */
+    comeBack: (n: number) => { duel.commands.waiting = n; doc.hidden = false; act(() => onVisibility()); },
+  };
+}
+/** Back after a minute away with `n` moves waiting: the button is up. */
+function behind(n = 26) {
+  const t = show(0);
+  t.hide(); t.pass(60_000); t.comeBack(n);
+  return t;
 }
 const event = () => ({ preventDefault: vi.fn(), stopPropagation: vi.fn() });
 
 describe("SkipToNow", () => {
-  it("shows when many moves wait, says so, and one press catches up", () => {
+  it("is there at once after a minute away, says so, and one press catches up", () => {
     const t = show(2);
-    expect(t.button()).toBeUndefined();
+    t.hide(); t.pass(60_000);
+    expect(!!t.button()).toBe(false);
     expect(t.said()).toBe("");
-    t.wait(26);
+    t.comeBack(26);
     expect(t.button().tagName.toLowerCase()).toBe("button");
-    expect(t.said()).toContain("Skip to now");
+    expect(t.said()).toContain("Skip to now button");
     act(() => propsOf(t.button()).onClick(event()));
     expect(t.duel.skipToNow).toHaveBeenCalledTimes(1);
-    expect(t.button()).toBeUndefined();
-    expect(t.said()).toBe("");
+    expect(t.said()).toBe("Skipped to now.");
+    t.pass(PRESSED_MS);
+    expect(!!t.button()).toBe(false);
+  });
+
+  it("not for a player who is watching: 10 cards go to the Graveyard, one entry each", () => {
+    const t = show(0);
+    for (let n = 14; n >= 0; n--) { t.wait(n); t.pass(100); expect(!!t.button(), `${n} waiting`).toBe(false); }
+  });
+
+  it("also after the connection was down", () => {
+    const t = show(0);
+    t.duel.serverActions.resyncing = true;
+    t.pass(5_000);
+    t.duel.serverActions.resyncing = false;
+    t.pass(1_000);
+    t.wait(12);
+    expect(!!t.button()).toBe(true);
+  });
+
+  it("an absence long over, or one that left nothing waiting, does not count", () => {
+    const t = behind(3);
+    for (let i = 0; i < 40; i++) t.wait(3);
+    t.wait(0); t.pass(6_000);
+    t.wait(12);
+    expect(!!t.button()).toBe(false);
+  });
+
+  it("while watching, only when the board stays behind for long, without a break", () => {
+    const t = show(12);
+    t.pass(BEHIND_MS - 1_000);
+    t.wait(SKIP_SHOW_MOVES - 1);
+    t.wait(12);
+    t.pass(BEHIND_MS - 1_000);
+    expect(!!t.button()).toBe(false);
+    t.pass(1_000);
+    expect(!!t.button()).toBe(true);
   });
 
   it("never skips by itself, and goes when the moves have played", () => {
-    const t = show(26);
-    for (let n = 25; n > 1; n--) { t.wait(n); expect(t.button()).toBeDefined(); }
+    const t = behind();
+    for (let n = 25; n > 1; n--) { t.wait(n); expect(!!t.button()).toBe(true); }
     t.wait(1);
-    expect(t.button()).toBeUndefined();
+    expect(!!t.button()).toBe(false);
+    expect(t.said()).toBe("");
     expect(t.duel.skipToNow).not.toHaveBeenCalled();
   });
 
   it("a faster game speed needs more of them", () => {
-    expect(skipShown(false, SKIP_SHOW_MOVES - 1, 1)).toBe(false);
-    expect(skipShown(false, SKIP_SHOW_MOVES, 1)).toBe(true);
-    expect(skipShown(false, SKIP_SHOW_MOVES, 2)).toBe(false);
-    expect(skipShown(false, SKIP_SHOW_MOVES * 2, 2)).toBe(true);
+    expect(behind(SKIP_SHOW_MOVES - 1).button()).toBeUndefined();
+    expect(!!behind(SKIP_SHOW_MOVES).button()).toBe(true);
+    const t = show(0);
+    t.duel.core.timeScale = 2;
+    t.hide(); t.comeBack(SKIP_SHOW_MOVES * 2 - 1);
+    expect(!!t.button()).toBe(false);
+    t.wait(SKIP_SHOW_MOVES * 2);
+    expect(!!t.button()).toBe(true);
   });
 
   it("not in a replay (it has its timeline) nor in a duel on one screen (it asks at 0 life points)", () => {
-    expect(show(26, { gameMode: "REPLAY" }).button()).toBeUndefined();
-    expect(show(26, { options: { zeroLpPrompt: true } }).button()).toBeUndefined();
+    for (const config of [{ gameMode: "REPLAY" }, { options: { zeroLpPrompt: true } }]) {
+      const t = show(26, config);
+      t.pass(BEHIND_MS + 1_000);
+      expect(!!t.button()).toBe(false);
+    }
   });
 
   it("its keys and clicks stay its own: Space on it does not pass, a click does not pick a card or take the focus", () => {
-    const t = show(26);
-    const props = propsOf(t.button());
-    for (const name of ["onKeyDown", "onPointerDown", "onMouseDown", "onMouseUp", "onMouseMove", "onClick"]) {
-      const e = event();
-      act(() => props[name](e));
-      expect(e.stopPropagation, name).toHaveBeenCalled();
-      expect(e.preventDefault).toHaveBeenCalledTimes(name === "onMouseDown" ? 1 : 0);
+    const t = behind();
+    // Also the second tap of a double tap, on the button that was pressed.
+    for (let tap = 1; tap <= 2; tap++) {
+      const props = propsOf(t.button());
+      for (const name of ["onKeyDown", "onPointerDown", "onMouseDown", "onMouseUp", "onMouseMove", "onClick"]) {
+        const e = event();
+        act(() => props[name](e));
+        expect(e.stopPropagation, name).toHaveBeenCalled();
+        expect(e.preventDefault).toHaveBeenCalledTimes(name === "onMouseDown" ? 1 : 0);
+      }
+      expect(t.duel.skipToNow).toHaveBeenCalledTimes(1);
+      expect(t.button().getAttribute("aria-disabled")).toBe("true");
+      t.wait(3);
     }
+  });
+
+  it("the focus of a keyboard press stays in the duel, unless something else took it", () => {
+    const t = behind();
+    t.button().focus();
+    act(() => propsOf(t.button()).onClick(event()));
+    expect((document as any).activeElement === t.button()).toBe(true);
+    t.pass(PRESSED_MS);
+    expect((document as any).activeElement === t.status()).toBe(true);
+    expect(t.status().getAttribute("tabindex")).toBe("-1");
+
+    t.hide(); t.comeBack(26);
+    t.button().focus();
+    act(() => propsOf(t.button()).onClick(event()));
+    dom.container.focus();
+    t.pass(PRESSED_MS);
+    expect((document as any).activeElement === dom.container).toBe(true);
   });
 
   it("is 44 px high for a finger", () => {

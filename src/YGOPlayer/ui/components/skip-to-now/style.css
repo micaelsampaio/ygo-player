@@ -22,6 +22,11 @@
   background: rgb(37, 99, 235);
 }
 
+.ygo-player-core .ygo-skip-to-now[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .ygo-player-core .ygo-skip-to-now:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;

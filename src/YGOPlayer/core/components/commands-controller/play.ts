@@ -12,8 +12,11 @@ export class Play extends BaseControllerCommand {
   exec(): void {
     this.duel.commands.clearRequestedPause()
 
-    if (this.duel.commands.isRecovering()) return;
-
+    if (this.duel.commands.isRecovering()) {
+      this.duel.ygo.goToCommand(this.commandId);
+      this.duel.ygo.redo();
+      return;
+    }
 
     if (this.duel.ygo.peek()?.commandId !== this.commandId) {
       if (!inRecover(this.duel, () => this.duel.ygo.goToCommand(this.commandId))) {

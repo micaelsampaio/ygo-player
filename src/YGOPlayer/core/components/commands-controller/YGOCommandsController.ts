@@ -30,6 +30,9 @@ export class YGOCommandsController extends YGOComponent {
   private commandsQueue: ControllerCommand[];
   private currentCommand: ControllerCommand | undefined;
 
+  /** A queued command failed since the last skip began (see clearCommandsState). */
+  private drainFailed = false;
+
   private pauseRequestedCommandId: boolean | number;
   private timerOnCompleteEvent: ReturnType<typeof setTimeout> | undefined;
   private timerToRequestNextCommand: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +98,10 @@ export class YGOCommandsController extends YGOComponent {
     if (this.recovering || !this.isBusy() || endsDuel(this.currentCommand)) return;
     const defeat = this.commandsQueue.findIndex(endsDuel);
     const rest = defeat === -1 ? [] : this.commandsQueue.splice(defeat);
-    inRecover(this.duel, () => { });
+    this.drainFailed = false;
+    const caughtUp = inRecover(this.duel, () => { });
+    // Nobody saw the move that failed go wrong: say so, with the button that reloads the duel.
+    if (caughtUp && this.drainFailed) this.duel.onBoardDesync?.(new Error("a skipped move failed"));
     this.commandsQueue.push(...rest);
     this.processNextCommand();
   }
@@ -341,6 +347,7 @@ export class YGOCommandsController extends YGOComponent {
       try {
         cmd?.exec();
       } catch (error) {
+        this.drainFailed = true;
         this.duel.logger.error("YGOCommandsController", "queued command failed while draining, skipping it", error, cmd);
       }
       try {
