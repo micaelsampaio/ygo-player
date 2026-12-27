@@ -5,7 +5,7 @@ import { YGOClientType, YGOCommands, YGOCore, YGODuelPhase } from "ygo-core";
 import { EventBus } from "../../scripts/event-bus";
 import type { YGODuel } from "../../core/YGODuel";
 import { findAll, installMiniDom, propsOf } from "../components/player-hud/mini-dom.test-helper";
-import { UndoButtons, useUndo } from "./undo-buttons";
+import { RedoButton, UndoButton, useUndo } from "./undo-buttons";
 
 /** The Redo button over a real core whose undo and redo come from the server, a round trip later. */
 
@@ -32,7 +32,8 @@ function open({ options = { botDuel: true, hiddenInfoClient: true }, client = YG
   function Buttons() {
     const [, setTick] = useState(0);
     useEffect(() => { events.on("render-ui", () => setTick((n) => n + 1)); }, []);
-    return <UndoButtons duel={duel} state={useUndo(duel)} />;
+    const state = useUndo(duel);
+    return <><RedoButton state={state} /><UndoButton duel={duel} state={state} /></>;
   }
   root = createRoot(dom.container as never);
   act(() => root.render(<Buttons />));

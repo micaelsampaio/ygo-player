@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { YGOClientType, type Card } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import { keepFocusOff, stopPropagationCallback } from "../../scripts/utils";
-import { UndoButtons, useUndo } from "./undo-buttons";
+import { RedoButton, UndoButton, useUndo } from "./undo-buttons";
 import { ChainStopsButton } from "./chain-stops-button";
 import { MobileMenuSheet } from "./mobile-menu-sheet";
 import { SurrenderDialog } from "./game-settings/surrender-dialog";
@@ -83,8 +83,9 @@ export function BottomRightActions({ duel, isMobileLayout, menuOpen, setMenuOpen
 
     return <>
         <div className="game-actions-bottom-right">
+            <RedoButton state={undo} />
             <ChainStopsButton duel={duel} />
-            <UndoButtons duel={duel} state={undo} />
+            <UndoButton duel={duel} state={undo} />
             {isReplay && <button type="button" className="ygo-floating-button" onMouseDown={keepFocusOff} onClick={toggleGameReplayControls} aria-label="Replay controls" title="Replay controls">
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#e3e3e3"><path d="M440-120v-240h80v80h320v80H520v80h-80Zm-320-80v-80h240v80H120Zm160-160v-80H120v-80h160v-80h80v240h-80Zm160-80v-80h400v80H440Zm160-160v-240h80v80h160v80H680v80h-80Zm-480-80v-80h400v80H120Z" /></svg>
             </button>}

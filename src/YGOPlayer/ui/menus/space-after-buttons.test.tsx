@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); dom.restore(); vi.unstubAllGlobals(); });
 
-function open(what: "buttons" | "controls" | "timeline", gameMode = "EDITOR") {
+function open(what: "buttons" | "controls" | "timeline", gameMode = "EDITOR", more: object = {}) {
   const controls = { previousCommand: vi.fn(), nextCommand: vi.fn(), play: vi.fn(), pause: vi.fn() };
   const continueRow = vi.fn(() => true);
   const move = { scope: YGOCommandScope.GAME };
@@ -40,6 +40,7 @@ function open(what: "buttons" | "controls" | "timeline", gameMode = "EDITOR") {
     assistController: { spaceAction: continueRow },
     serverActions: { controls },
     ygo: { options: { botDuel: true }, hasPrevCommand: () => true, hasNextCommand: () => true, commands: { index: 0, length: 2, at: () => move, toArray: () => [move, move] } },
+    ...more,
   });
   duel.createShortcuts();
   root = createRoot(dom.container as never);
@@ -66,6 +67,13 @@ const press = (key: " " | "Enter") => {
   const label = focused();
   if (label !== null) click(button(label));
 };
+
+it("the Redo button, which goes with the last redo, moves no other button when it goes", () => {
+  open("buttons", "EDITOR", { chainStops: { value: "auto", set: vi.fn() } });
+  // The row stands at the right edge: what is left of a button moves with it.
+  expect(buttons().map(name).indexOf("Redo")).toBe(0);
+  expect(buttons().length).toBeGreaterThan(3);
+});
 
 describe.each([["Undo", "previousCommand"], ["Redo", "nextCommand"]] as const)("%s", (label, command) => {
   it("clicked with the mouse leaves Space to Continue", () => {

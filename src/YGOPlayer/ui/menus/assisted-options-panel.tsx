@@ -71,7 +71,7 @@ export const HINTS_OFF_TEXT = "Hints are off. Turn them on again in Settings: Yo
 /** How long the human's Draw / Standby Phase shows before it passes by itself (the board settles). */
 export const AUTO_ADVANCE_MS = 600;
 /** How long an undo just asked for holds that back: its answer is on its way (or it is refused, and the phase passes after all). */
-export const UNDO_ANSWER_MS = 3000;
+export const UNDO_ANSWER_MS = 10_000;
 /** The bot duel chain window's countdown for players new to bot duels, in seconds. */
 export const AUTO_PASS_SECONDS = 10;
 const NOTICE_VISIBLE_MS = 6000;
@@ -671,7 +671,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         respondingTo={respondingTo}
         answering={answering}
         openWindow={chainWindow.open}
-        autoPassSeconds={newToBotDuels ? AUTO_PASS_SECONDS : undefined}
+        // Not on a window an undo went back to: letting it continue would drop what can be redone.
+        autoPassSeconds={newToBotDuels && !hasUndoneMoves(duel) ? AUTO_PASS_SECONDS : undefined}
         decisionId={resultSeq}
         countdownMemory={countdownMemoryRef}
         busy={busy}

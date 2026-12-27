@@ -24,7 +24,7 @@ afterEach(() => { act(() => root.unmount()); dom.restore(); vi.unstubAllGlobals(
 const wait = async (ms: number) => { for (let t = 0; t < ms; t += 50) await act(async () => { await vi.advanceTimersByTimeAsync(50); }); };
 
 /** The player's turn, in `phases` so far (one move each). `refuses`: the server has nothing to undo. */
-async function open({ phases = [Draw], options = { botDuel: true }, turnPlayer = 0, refuses = false }: { phases?: YGODuelPhase[]; options?: Record<string, unknown>; turnPlayer?: number; refuses?: boolean } = {}) {
+async function open({ phases = [Draw], options = { botDuel: true }, turnPlayer = 0, refuses = false, roundTrip = ROUND_TRIP_MS }: { phases?: YGODuelPhase[]; options?: Record<string, unknown>; turnPlayer?: number; refuses?: boolean; roundTrip?: number } = {}) {
   const moves = phases.map((phase) => ({ scope: YGOCommandScope.GAME, phase }));
   const commands = { index: moves.length - 1, get length() { return moves.length; }, at: (i: number) => moves[i] };
   const phase = () => moves[commands.index].phase;
@@ -46,7 +46,7 @@ async function open({ phases = [Draw], options = { botDuel: true }, turnPlayer =
     show(); send("enable-game-actions");
     resolve({ ok: true });
   }))) as never);
-  const step = (by: 1 | -1) => later(() => { commands.index += by; serverActions.undoAskedAt = 0; show(); send("assist-refresh"); });
+  const step = (by: 1 | -1) => setTimeout(() => { commands.index += by; serverActions.undoAskedAt = 0; show(); send("assist-refresh"); }, roundTrip);
   root = createRoot(dom.container as never);
   await act(async () => root.render(<AssistedOptionsPanel duel={duel as never} />));
   return {
@@ -84,10 +84,18 @@ describe("an empty Draw / Standby Phase", () => {
     expect(assist.choose).not.toHaveBeenCalled();
   });
 
+  it("stays when the answer to that undo takes long", async () => {
+    const { assist, phase, undo } = await open({ phases: [Draw, Standby], roundTrip: 8000 });
+    await wait(ROUND_TRIP_MS + 550);
+    undo(); await wait(15_000);
+    expect(phase()).toBe(Draw);
+    expect(assist.choose).not.toHaveBeenCalled();
+  });
+
   it("passes after all when the server has nothing to undo", async () => {
     const { phase, undo } = await open({ refuses: true });
     await wait(ROUND_TRIP_MS + 550);
-    undo(); await wait(10_000);
+    undo(); await wait(15_000);
     expect(phase()).toBe(Main1);
   });
 
@@ -121,4 +129,24 @@ describe("an empty Draw / Standby Phase", () => {
     undo(); await wait(5000);
     expect(assist.choose).not.toHaveBeenCalled();
   });
+});
+
+describe("the chain window of a player new to bot duels", () => {
+  const chainWindow = {
+    available: true, pending: "chain", botDuel: true, ygoPhase: "Main Phase 1",
+    respond: { activatable: [{ code: 7, ctrl: 0, loc: 8, seq: 0 }], canPass: true, forced: false, chainLength: 1, responding: true, chain: [{ code: 99, ctrl: 1, loc: 8, seq: 0 }] },
+  };
+  /** The window after `moves` moves, `undone` of them taken back. */
+  async function openWindow(undone: number) {
+    const moves = [{ scope: YGOCommandScope.GAME }, { scope: YGOCommandScope.GAME }];
+    const { duel, assist } = panelDuel({ answer: () => chainWindow, options: { botDuel: true } });
+    Object.assign(duel.ygo, { commands: { index: moves.length - 1 - undone, length: moves.length, at: (i: number) => moves[i] } });
+    root = createRoot(dom.container as never);
+    await act(async () => root.render(<AssistedOptionsPanel duel={duel as never} />));
+    await wait(30_000);
+    return assist.choose;
+  }
+
+  it("is answered by itself after a while", async () => { expect(await openWindow(0)).toHaveBeenCalled(); });
+  it("waits for the player when an undo went back to it", async () => { expect(await openWindow(1)).not.toHaveBeenCalled(); });
 });
