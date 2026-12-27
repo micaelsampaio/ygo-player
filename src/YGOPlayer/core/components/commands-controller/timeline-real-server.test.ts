@@ -148,4 +148,4 @@ it("random duels with undo, redo, play and jumps: the page ends where the server
     if (JSON.stringify(board(r.duel.ygo)) !== JSON.stringify(board(r.core)) || r.duel.commands.isAnimating() || r.duel.onBoardDesync.mock.calls.length) off.push(`${seed}: server ${board(r.core).at}, page ${board(r.duel.ygo).at}`);
   }
   expect(off).toEqual([]);
-});
+}, 30_000); // 300 duels take about 2 s, more than twice that on a busy computer
