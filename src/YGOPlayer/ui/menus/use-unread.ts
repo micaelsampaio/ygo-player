@@ -12,9 +12,10 @@ const NOT_DRAWN_MS = 1000;
  * nothing. Counted from the frame that showed the question to the tap itself, not to when the page
  * got round to it: a slow phone does both late. The same for a press that began before that frame (a
  * held key too), and for the second press of a slow double click that answered the question before
- * (press-memory.ts); `answered` tells that the tap being handled now answers.
+ * (press-memory.ts): the player hears of that one (`onSecond`), who may have meant it. `answered` tells
+ * that the tap being handled now answers, `refused` that its answer did not count.
  */
-export function useUnread(question: unknown, onScreen: boolean): { unread: () => boolean; answered: () => void } {
+export function useUnread(question: unknown, onScreen: boolean, onSecond: (at: { x: number; y: number }) => void): { unread: () => boolean; answered: () => void; refused: () => void } {
   const [presses] = useState(() => new PressMemory());
   useLayoutEffect(() => presses.listen(window), [presses]);
   const drawnAt = useRef(-Infinity);
@@ -28,8 +29,14 @@ export function useUnread(question: unknown, onScreen: boolean): { unread: () =>
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
   }, [question, onScreen]);
   return {
-    unread: () => (window.event?.timeStamp ?? performance.now()) - drawnAt.current < UNREAD_MS
-      || presses.isLeftOver(window.event, drawnAt.current),
+    unread: () => {
+      if ((window.event?.timeStamp ?? performance.now()) - drawnAt.current < UNREAD_MS || presses.beganBefore(window.event, drawnAt.current)) return true;
+      const second = presses.second(window.event);
+      if (!second) return false;
+      onSecond(second);
+      return true;
+    },
     answered: () => presses.answered(window.event),
+    refused: () => presses.refused(),
   };
 }

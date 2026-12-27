@@ -1,5 +1,5 @@
 import { hiddenPromptCard } from "../../domain/readable-card";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
 import { isNoAnswer } from "../../core/YGOAssistController";
 import type { YGODuel } from "../../core/YGODuel";
@@ -23,6 +23,7 @@ import { chainDialogFor } from "./chain-dialog-rule";
 import { HighlightTarget, promptTargets, rowHighlightTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
 import { useAskAgain } from "./use-ask-again";
 import { useUnread } from "./use-unread";
+import { PressAgain } from "./press-again";
 import { usePanelPlacement } from "./use-panel-placement";
 import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
@@ -115,6 +116,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const [error, setError] = useState<string | null>(null);
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
+  const [pressAgain, setPressAgain] = useState<{ x: number; y: number } | null>(null);
+  const closePressAgain = useCallback(() => setPressAgain(null), []);
   const [hover, setHover] = useState<HighlightTarget | null>(null);
   // The last move or answer was made with the keyboard: the question it raises takes the focus.
   // Only that one: a later question (the opponent's doing, say) leaves the focus where it is.
@@ -382,7 +385,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // Answered: the question on screen stays closed until the engine's next one is here (on the bot's
   // turn that can take a minute), or a second tap would answer the next one unseen.
   const busy = pendingKey !== null || held || controller.answered;
-  const { unread, answered } = useUnread(resultSeq, isActive && !busy);
+  const { unread, answered, refused } = useUnread(resultSeq, isActive && !busy, setPressAgain);
   answeredRef.current = answered;
   const hintPhase = turnState.phase;
   const autoRow = enabled && isActive ? autoAdvanceRow({
@@ -522,6 +525,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     forgetShown();
     setPendingKey(key);
     setError(null);
+    setPressAgain(null);
     setHover(null);
     controller.choose({ commandType, data })
       .then((res) => {
@@ -529,6 +533,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         if (Array.isArray(res?.notices) && res.notices.length) setNotice(res.notices.join(" · "));
       })
       .catch((err: unknown) => {
+        refused();
         setAnsweredPrompt(null);
         // Most commonly "stale options" — the real engine's state moved on
         // between query and click. Not fatal: refresh() below re-syncs.
@@ -681,6 +686,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
 
   return (
     <>
+    <PressAgain at={pressAgain} close={closePressAgain} />
     {chainDialog && (
       <ChainPromptDialog
         duel={duel}
