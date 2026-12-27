@@ -638,6 +638,13 @@ export class YGODuel {
     });
   }
 
+  /** The board was built again from the server's state, every move of it: a notice that shows is no longer true. */
+  public onBoardResynced() {
+    if (!this.boardDesynced) return;
+    this.boardDesynced = false;
+    this.events.dispatch("board-desync", { notice: null });
+  }
+
   public updateField() {
     for (let playerIndex = 0; playerIndex < this.fields.length; ++playerIndex) {
       const gameField = this.fields[playerIndex];

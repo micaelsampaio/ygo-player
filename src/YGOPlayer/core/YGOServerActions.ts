@@ -308,6 +308,8 @@ export class YGOServerActions extends YGOComponent {
     if (failed || threw) return this.giveUpRefresh();
     clearTimeout(this.refresh?.timer);
     this.refresh = null;
+    this.outOfSyncResynced = false;
+    this.duel.onBoardResynced();
     this.duel.events.dispatch("assist-refresh", {});
   }
 

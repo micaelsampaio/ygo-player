@@ -155,6 +155,84 @@ describe("a skipped move that fails", () => {
     expect(r.duel.onBoardDesync).not.toHaveBeenCalled();
   });
 
+  it.each(["a jump", "a redo", "a play step"])("%s earlier in the duel: the page ends on the server's board, and follows it from there", async (step) => {
+    const r = await room();
+    r.draw(); r.draw(); r.summon(1); r.draw();
+    await r.settle();
+    const { commandId } = r.core.peek();
+    if (step === "a jump") r.send("goto_command", { commandId: commandId - 2 });
+    else { r.send("previous", {}); r.send("previous", {}); r.send(step === "a redo" ? "next" : "play", {}); }
+    r.draw(); r.draw();
+    await r.settle();
+    same(r);
+    r.draw();
+    r.failNext("DrawFromDeckCommand", "refuses");
+    r.draw(); r.draw();
+    r.duel.skipToNow();
+    await r.settle();
+    same(r);
+    expect(r.asked).toHaveLength(2);
+    expect(r.duel.onBoardDesync).not.toHaveBeenCalled();
+    r.draw();
+    await r.settle();
+    same(r);
+  });
+
+  it("the last move of the answer throws: the notice, and later moves still play", async () => {
+    const r = await room({ answer: false });
+    r.draw();
+    r.failNext("NormalSummonCommand", "throws");
+    r.summon(1);
+    r.duel.skipToNow();
+    const build = r.duel.buildYGO;
+    r.duel.buildYGO = (...args: any[]) => { build.apply(r.duel, args); r.failNext("NormalSummonCommand", "throws"); };
+    r.late[0]();
+    await r.settle();
+    expect(r.duel.onBoardDesync).toHaveBeenCalledTimes(1);
+    const { hand } = r.duel.ygo.state.fields[0], before = hand.length;
+    r.draw();
+    await r.settle();
+    expect(hand).toHaveLength(before + 1);
+    expect(r.duel.commands.isBusy()).toBe(false);
+  });
+
+  it("a step of the answer that throws counts as failed too", async () => {
+    const r = await room({ answer: false });
+    r.draw(); r.draw(); r.send("previous", {});
+    await r.settle();
+    r.draw();
+    r.failNext("NormalSummonCommand", "throws");
+    r.summon(1);
+    r.duel.skipToNow();
+    const build = r.duel.buildYGO;
+    r.duel.buildYGO = (...args: any[]) => { build.apply(r.duel, args); r.duel.ygo.undo = () => { throw new Error("it can't"); }; };
+    r.duel.onBoardResynced = vi.fn();
+    r.late[0]();
+    await r.settle();
+    expect(r.duel.onBoardDesync).toHaveBeenCalled();
+    expect(r.duel.onBoardResynced).not.toHaveBeenCalled();
+  });
+
+  it("the notice goes when a later skip brought the server's board, not before, and can come back", async () => {
+    const r = await failed({ answer: false });
+    delete r.duel.onBoardDesync; // the duel's own
+    Object.assign(r.duel, { boardDesynced: false, assist: {} });
+    const shown: boolean[] = [];
+    r.duel.events.on("board-desync", ({ notice }: any) => shown.push(!!notice));
+    const skipFails = () => { r.draw(); r.failNext("DrawFromDeckCommand", "throws"); r.draw(); r.draw(); r.duel.skipToNow(); };
+    await r.settle();
+    expect(shown).toEqual([true]);
+    skipFails();
+    expect(shown).toEqual([true]);
+    r.late[1]();
+    await r.settle();
+    same(r);
+    expect(shown).toEqual([true, false]);
+    skipFails();
+    await r.settle();
+    expect(shown).toEqual([true, false, true]);
+  });
+
   it("no answer: the notice shows, and an answer that comes later is not used", async () => {
     const r = await failed({ answer: false });
     await vi.advanceTimersByTimeAsync(RESUME_TIMEOUT_MS - 100);
