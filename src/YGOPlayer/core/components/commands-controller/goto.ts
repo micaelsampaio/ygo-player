@@ -1,3 +1,4 @@
+import { stopsForMissingMove } from "./missing-move";
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
@@ -13,6 +14,7 @@ export class Goto extends BaseControllerCommand {
   }
 
   exec(): void {
+    if (stopsForMissingMove(this.duel, this.commandId)) return;
     if (this.duel.commands.isRecovering()) {
       this.duel.ygo.goToCommand(this.commandId)
       return;

@@ -105,7 +105,7 @@ describe("skipToNow", () => {
     const t = setup();
     let at = 6;
     Object.assign(t.duel.ygo, {
-      peek: () => ({ commandId: at }), goToCommand: vi.fn((id: number) => { at = id; }),
+      commands: { indexOfById: () => 0 }, peek: () => ({ commandId: at }), goToCommand: vi.fn((id: number) => { at = id; }),
       redo: vi.fn(() => { ++at; if (!t.commands.isRecovering()) t.duel.commands.processYGOLog({ type: "x", id: at }); }),
     });
     for (let id = 6; id < 15; id++) t.commands.play({ commandId: id });
