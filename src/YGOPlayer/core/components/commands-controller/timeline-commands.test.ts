@@ -23,6 +23,8 @@ function fakeDuel({ recovering = false, peekId = 1 }: { recovering?: boolean; pe
       endRecover: vi.fn(() => { isRecovering = false; log.push("endRecover"); }),
       setState: vi.fn((state: YGOCommandsControllerState) => log.push(`state:${state}`)),
       clearRequestedPause: vi.fn(() => log.push("clearRequestedPause")),
+      takeWaiting: () => [],
+      putBackWaiting: () => { },
     },
     ygo: {
       goToCommand: vi.fn((id: number) => log.push(`goTo:${id}`)),
@@ -98,10 +100,10 @@ describe("controller timeline commands", () => {
       expect(log).toEqual(["clearRequestedPause", "startRecover", "goTo:6", "endRecover", "updateField", `state:${YGOCommandsControllerState.PLAYING}`, "redo"]);
     });
 
-    it("does nothing but clear the pause while recovering", () => {
+    it("jumps and redoes without touching the state while recovering", () => {
       const { duel, log } = fakeDuel({ recovering: true });
       new Play(duel, 6).exec();
-      expect(log).toEqual(["clearRequestedPause"]);
+      expect(log).toEqual(["clearRequestedPause", "goTo:6", "redo"]);
     });
   });
 

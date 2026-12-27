@@ -1,7 +1,7 @@
 import { BaseControllerCommand } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
-import { inRecover } from "./recover";
+import { jumpInRecover } from "./recover";
 
 export class Play extends BaseControllerCommand {
   constructor(private duel: YGODuel, private commandId: number) {
@@ -12,11 +12,14 @@ export class Play extends BaseControllerCommand {
   exec(): void {
     this.duel.commands.clearRequestedPause()
 
-    if (this.duel.commands.isRecovering()) return;
-
+    if (this.duel.commands.isRecovering()) {
+      this.duel.ygo.goToCommand(this.commandId);
+      this.duel.ygo.redo();
+      return;
+    }
 
     if (this.duel.ygo.peek()?.commandId !== this.commandId) {
-      if (!inRecover(this.duel, () => this.duel.ygo.goToCommand(this.commandId))) {
+      if (!jumpInRecover(this.duel, this.commandId)) {
         this.duel.updateField();
         return;
       }
