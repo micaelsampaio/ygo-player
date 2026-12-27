@@ -525,8 +525,7 @@ export class YGOServerActions extends YGOComponent {
         const commandId = payload.data.commandId;
         this.duel.commands.play({ commandId });
       } else if (payload.type === "ygo:commands:pause") {
-        const commandId = payload.data.commandId;
-        this.duel.commands.pause({ commandId });
+        this.duel.commands.pause();
       } else if (payload.type === "ygo:commands:goto_command") {
         const eventData = payload.data;
         this.duel.commands.goToCommand({ commandId: eventData.commandId });

@@ -189,14 +189,15 @@ describe("YGOCommandsController", () => {
       expect(controller.isBusy()).toBe(false);
     });
 
-    it("a requested pause rewinds to the paused command once the queue drains", () => {
+    it("a pause stops the playing and leaves the board where it is", () => {
       const { duel } = createDuel();
       duel.ygo.peek.mockReturnValue({ commandId: 3 } as any);
       const controller = new YGOCommandsController(duel as any);
+      Object.assign(duel, { commands: controller });
       controller.setState(YGOCommandsControllerState.PLAYING);
-      controller.pause({ commandId: 5 });
-      controller.processNextCommand();
-      expect(duel.ygo.goToCommand).toHaveBeenCalledWith(5);
+      controller.pause();
+      vi.runAllTimers();
+      expect(duel.ygo.goToCommand).not.toHaveBeenCalled();
       expect(controller.isRecovering()).toBe(false);
       expect(controller.getState()).toBe(YGOCommandsControllerState.IDLE);
       expect(duel.serverActions.controls.play).not.toHaveBeenCalled();
