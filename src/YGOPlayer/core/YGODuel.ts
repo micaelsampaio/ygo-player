@@ -177,11 +177,13 @@ export class YGODuel {
     this.assets = new YGOAssets(this);
     const imageMode = resolveCardImageMode(config.cardImages);
     this.assets.smallCardImages = prefersSmallCardImages(imageMode, currentCardImageEnvironment());
-    // For the tallest the window can get on this screen: resizing it there never changes the files.
-    const smallIsEnough = (height: number) => smallImageIsEnough({ height, fov: this.core.camera.fov, pixelRatio: window.devicePixelRatio });
-    this.assets.smallMainDeckImages = imageMode === "auto" && smallIsEnough(window.screen?.height || canvas.height);
-    // Moved to a taller screen and made larger there: full files for the cards drawn from now on. Never back.
-    this.core.events.on("resize", () => { if (!smallIsEnough(window.innerHeight)) this.assets.smallMainDeckImages = false; });
+    // For the tallest the window can get on this screen: resizing or zooming it there never changes the files.
+    const smallIsEnough = () => smallImageIsEnough({
+      height: window.screen?.height || canvas.height, fov: this.core.camera.fov, pixelRatio: window.devicePixelRatio,
+    });
+    this.assets.smallMainDeckImages = imageMode === "auto" && smallIsEnough();
+    // Moved to a taller screen: full files for the cards drawn from now on. Never back.
+    this.core.events.on("resize", () => { if (!smallIsEnough()) this.assets.smallMainDeckImages = false; });
     this.assets.smallListImages = smallImageFitsLists(imageMode, window.devicePixelRatio);
     // The card back is on every pile and the opponent's hand, the icons sheet is the field stats' source:
     // start both before anything else (the WebP when the CDN has it, else the PNG).

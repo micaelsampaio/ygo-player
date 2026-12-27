@@ -62,19 +62,28 @@ describe("the card files of a duel", () => {
   });
 
   it("the choice stays when the window changes size", () => {
-    const low = open(900, 1080), tall = open(1300, 1440);
+    const low = open(900, 1080);
     low.resize(1080);
-    tall.resize(600);
     expect(low.file()).toBe(SMALL);
+    const tall = open(1300, 1440);
+    tall.resize(600);
     expect(tall.file()).toBe(FULL);
   });
 
-  it("full from then on when the window moves to a taller screen and grows there", () => {
+  it("full from then on when the window moves to a taller screen and changes size there", () => {
     const { resize, file } = open(900, 1080);
-    resize(1440);
+    Object.assign(window, { screen: { height: 1440 } });
+    resize(1300);
     expect(file()).toBe(FULL);
+    Object.assign(window, { screen: { height: 1080 } });
     resize(900);
     expect(file()).toBe(FULL);
+  });
+
+  it("small still when the browser is zoomed out: the window counts more pixels, the screen does not", () => {
+    const { resize, file } = open(900, 1080);
+    resize(1800);
+    expect(file()).toBe(SMALL);
   });
 
   it("a phone uses the small files for every card", () => {
