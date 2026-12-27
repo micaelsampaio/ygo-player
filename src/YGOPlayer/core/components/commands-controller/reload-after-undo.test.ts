@@ -1,0 +1,102 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the duel's parts are hand-rolled stubs */
+/** A page opened (or loaded again) after timeline moves, with the state a real YGOGameServer sends: it shows the server's board. */
+import { describe, expect, it, vi } from "vitest";
+import { YGOClientType, YGOGameServer } from "ygo-core";
+import { YGODuel } from "../../YGODuel";
+import { YGOPerspective } from "../../YGOPerspective";
+import { YGOPlayerLogger } from "../../YGOPlayerLogger";
+import { YGOServerActions } from "../../YGOServerActions";
+import { YGOCommandsController } from "./YGOCommandsController";
+
+const card = (id: number) => ({ id, name: `M${id}`, type: "Effect Monster", frameType: "effect", desc: "", race: "Fiend", atk: 1000, def: 1000, level: 4 });
+const ROOMS = { open: {}, "bot duel": { hiddenInfo: true, botDuel: true, assistedMode: true } };
+type RoomKind = keyof typeof ROOMS;
+
+function room(kind: RoomKind) {
+  let receive: (event: string, data: any) => void = () => { };
+  const clients = [0, 1].map((seat) => ({
+    username: `p${seat}`, seat, type: YGOClientType.PLAYER, connect() { }, disconnect() { }, onDisconnect() { },
+    say: (() => { }) as (event: string, data?: unknown) => void,
+    onMessage(cb: any) { this.say = cb; },
+    send(event: string, data: any) { if (seat === 0) receive(event, JSON.parse(JSON.stringify(data ?? null))); },
+  }));
+  const players = [0, 1].map((p) => ({ name: `p${p}`, mainDeck: Array.from({ length: 40 }, (_, i) => card(100 * p + i + 1)), extraDeck: [] }));
+  const server = new YGOGameServer({ players: clients, ygoCoreProps: { players, options: { shuffleDecks: false } }, rules: { ...ROOMS[kind] } } as any);
+  clients.forEach((c) => c.say("client:ready"));
+  const core: any = server.ygo;
+  const send = (type: string, data: object) => clients[0].say("server:exec", { type: `ygo:commands:${type}`, data });
+
+  /** The page of player 0, opened now. */
+  const open = async () => {
+    const duel: any = Object.create(YGODuel.prototype);
+    Object.assign(duel, {
+      started: true, boardBuilt: true, perspective: new YGOPerspective(),
+      client: { username: "p0", type: YGOClientType.PLAYER, send() { }, onMessage() { }, onDisconnect() { } },
+      config: { gameMode: "DUEL", options: {}, actions: { fetchCardsById: async (ids: number[]) => ids.map(card) } },
+      updateField() { }, requestRender() { }, clearActions() { }, preloadOpeningHand() { }, bindGameActionEvents() { }, passPriority() { }, onBoardDesync: vi.fn(),
+      loadingTask: { completeTask() { } }, events: { dispatch() { }, on() { } }, logger: new YGOPlayerLogger(vi.fn()),
+    });
+    duel.commands = new YGOCommandsController(duel);
+    duel.serverActions = new YGOServerActions(duel, duel.client);
+    let shown: Promise<void> | undefined;
+    receive = (event, data) => { if (event === "server:game-state") shown = duel.serverActions.processServerCommand(event, data); };
+    clients[0].say("server:game-state");
+    await shown;
+    return duel;
+  };
+  return {
+    core, send, open,
+    exec: (type: string, data: object) => send("exec", { command: { type, data } }),
+    draw: () => send("exec", { command: { type: "DrawFromDeckCommand", data: { player: 0, numberOfCards: 1 } } }),
+    at: (): number => core.peek().commandId,
+  };
+}
+type Room = ReturnType<typeof room>;
+
+const board = (core: any) => ({
+  at: core.peek()?.commandId, turn: [core.state.turn, core.state.turnPlayer, core.state.phase, core.state.turnPriority],
+  fields: core.state.fields.map((f: any) => [f.lp, f.hand.length, f.mainDeck.length, f.graveyard.map((c: any) => c.id), f.monsterZone.map((c: any) => c && `${c.id} ${c.position}`)]),
+});
+
+describe.each(Object.keys(ROOMS) as RoomKind[])("a page loaded again after timeline moves (%s)", (kind) => {
+  it.each<[string, (r: Room, after: number[]) => void]>([
+    ["a jump back, then new moves", (r, after) => { r.send("goto_command", { commandId: after[1] }); r.draw(); r.draw(); }],
+    ["two jumps back, then a new move", (r, after) => { r.send("goto_command", { commandId: after[2] }); r.send("goto_command", { commandId: after[0] }); r.draw(); }],
+    ["an undo, a redo and a new move", (r) => { r.send("previous", {}); r.send("previous", {}); r.send("next", {}); r.draw(); }],
+    ["an undo, a play step and a new move", (r) => { r.send("previous", {}); r.send("previous", {}); r.send("play", {}); r.draw(); }],
+    ["a play step last", (r) => { r.send("previous", {}); r.send("previous", {}); r.send("play", {}); }],
+  ])("%s: the server's board, with nothing left to play", async (_, moves) => {
+    const r = room(kind);
+    const after = [0, 1, 2, 3].map(() => { r.draw(); return r.at(); });
+    moves(r, after);
+    const duel = await r.open();
+    expect(duel.commands.isBusy()).toBe(false);
+    expect(board(duel.ygo)).toEqual(board(r.core));
+    expect(duel.onBoardDesync).not.toHaveBeenCalled();
+  });
+
+  it("random duels with undo, redo, play and jumps: the server's board", async () => {
+    const off: string[] = [];
+    for (let seed = 1; seed <= 100; seed++) {
+      let s = seed * 7919;
+      const rnd = (n: number) => { s = (s * 48271) % 2147483647; return s % n; };
+      const r = room(kind);
+      // With only a priority change ahead the server moves without telling anyone.
+      const ahead = () => r.core.commands.toArray().slice(r.core.commands.index + 1).some((c: any) => !r.core.commands.isUnremovable(c));
+      for (let n = 0; n < 40; n++) {
+        const player = rnd(2), z = player ? "2" : "", { hand, monsterZone } = r.core.state.fields[player];
+        const free = monsterZone.findIndex((c: any) => !c), back = r.core.commands.index - 1 - rnd(4), what = rnd(9);
+        if (what === 0 && back > 6) r.send("goto_command", { commandId: r.core.commands.at(back).commandId });
+        else if (what === 1 && r.core.commands.index > 8) r.send("previous", {});
+        else if (what === 2 && ahead()) r.send("next", {});
+        else if (what === 3 && ahead()) r.send("play", {});
+        else if (what === 4) r.exec("PlayerPriorityCommand", { player: 1 - r.core.state.turnPriority });
+        else if (what === 5 && player === 0 && hand.length && free >= 0) r.exec("NormalSummonCommand", { player, id: hand[0].id, originZone: `H${z}-1`, zone: `M${z}-${free + 1}` });
+        else r.exec("DrawFromDeckCommand", { player: 0, numberOfCards: 1 });
+      }
+      const duel = await r.open();
+      if (JSON.stringify(board(duel.ygo)) !== JSON.stringify(board(r.core)) || duel.commands.isBusy() || duel.onBoardDesync.mock.calls.length) off.push(`${seed}: server ${r.at()}, page ${duel.ygo.peek()?.commandId}`);
+    }
+    expect(off).toEqual([]);
+  });
+});
