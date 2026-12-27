@@ -532,6 +532,8 @@ export class YGOServerActions extends YGOComponent {
         this.duel.commands.goToCommand({ commandId: eventData.commandId });
       } else if (payload.type === "ygo:replay:start") {
         this.duel.events.dispatch("update-game-ui-config", { startReplay: true });
+        // Among the moves being caught up: the duel started before this page, and undone moves stay undone.
+        if (this.duel.commands.isRecovering()) return;
         this.timers.setTimeout(() => {
           this.duel.serverActions.controls.play();
         }, 500)
