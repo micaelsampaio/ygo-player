@@ -52,6 +52,7 @@ import { YGOCoachController } from "./YGOCoachController";
 import { YGOPlayerLogger } from "./YGOPlayerLogger";
 import { handleBoardDesync } from "../domain/board-desync";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
+import { keepChatBeforeItsPass } from "./chat-pass-order";
 import type { YGOEndGameInfo } from "../domain/end-game";
 import type { YGOAssistActions } from "../types";
 import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
@@ -245,6 +246,9 @@ export class YGODuel {
       options,
       cardPool: revealedCards,
     })
+    // An "ok" in the chat passes priority, but only on the server, which sends the pass as a move of
+    // its own. This copy of the duel would pass a second time when the chat line comes.
+    this.ygo.events.clear("chat-parse-message");
 
     this.perspective.set({
       playerIndex,
@@ -328,6 +332,8 @@ export class YGODuel {
       this.events.dispatch("render-ui");
       this.commands.processYGOLog(evenlLog);
     });
+
+    this.ygo.events.on("command-executed", ({ command }) => keepChatBeforeItsPass(this.ygo, command));
 
     this.ygo.events.on("update-logs", (data) => {
       this.events.dispatch("logs-updated", data);
