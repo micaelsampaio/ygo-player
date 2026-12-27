@@ -15,7 +15,7 @@ vi.mock("ygo-core", async (importOriginal) => {
       options: any;
       state = { turnPriority: 0 };
       handlers = new Map<string, (...args: any[]) => void>();
-      events = { on: (name: string, fn: any) => this.handlers.set(name, fn) };
+      events = { on: (name: string, fn: any) => this.handlers.set(name, fn), clear: (name: string) => this.handlers.delete(name) };
       constructor(public props: any) {
         this.options = props.options;
         h.cores.push(this);
