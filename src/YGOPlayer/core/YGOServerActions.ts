@@ -149,6 +149,9 @@ export class YGOServerActions extends YGOComponent {
     return this.lastCommandId;
   }
 
+  /** Moves and timeline steps the server sent, for the start of the duel (ygo:replay:start). */
+  private stepsReceived = 0;
+
   /** The socket is away or the resume after it isn't answered yet: no move can reach the engine. */
   get resyncing(): boolean {
     return this.resync !== null;
@@ -495,6 +498,7 @@ export class YGOServerActions extends YGOComponent {
 
     if (eventName === "server:exec") {
       const payload = data as YGOCommandPayload;
+      if (payload.type !== "ygo:replay:start") this.stepsReceived++;
       if (payload.type === "ygo:commands:exec") {
         // Held until the resume after a reconnect is answered (see resync).
         if (this.resync) {
@@ -536,8 +540,12 @@ export class YGOServerActions extends YGOComponent {
         this.duel.events.dispatch("update-game-ui-config", { startReplay: true });
         // Among the moves being caught up: the duel started before this page, and undone moves stay undone.
         if (this.duel.commands.isRecovering()) return;
+        // Only a duel opened with moves of its own (a saved replay, the editor) has some to play, and
+        // only as long as nobody moves it: a move that is undone meanwhile stays undone.
+        if (!this.duel.ygo.hasNextCommand()) return;
+        const steps = this.stepsReceived;
         this.timers.setTimeout(() => {
-          this.duel.serverActions.controls.play();
+          if (steps === this.stepsReceived) this.duel.serverActions.controls.play();
         }, 500)
       }
     }
