@@ -39,6 +39,7 @@ import { YGOPlayerSettingsAdapter } from "./YGOPlayerSettings";
 import { fieldTheme } from "./field-themes";
 import { recolorModel } from "./field-theme-scene";
 import { HotKeyManager } from "../scripts/hotkey-manager";
+import { focusAnswersSpace } from "../scripts/utils";
 import { SETTINGS_MODAL_TYPE } from "../domain/settings-modal";
 import { BattlePhaseController } from "../actions/BattlePhaseController";
 import { ActionAttackSelection } from "../actions/ActionAttackSelection";
@@ -884,6 +885,8 @@ export class YGODuel {
     });
 
     this.globalHotKeysManager.on("space", () => {
+      // Undo, reached with Tab: Space presses it, and must not play everything back as well.
+      if (focusAnswersSpace()) return;
       if (this.assistController.spaceAction?.()) return;
       if (this.commands.isPlaying()) {
         this.serverActions.controls.pause();

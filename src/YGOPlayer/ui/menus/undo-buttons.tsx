@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { YGOClientType } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
-import { stopPropagationCallback } from "../../scripts/utils";
+import { keepFocusOff, stopPropagationCallback } from "../../scripts/utils";
 import { timelineAllowed } from "../../core/timeline-allowed";
 import { hasUndoneMoves } from "../../core/undone-moves";
 import { undoTooltip } from "../duel-status";
@@ -38,10 +38,10 @@ export function UndoButtons({ duel, state }: { duel: YGODuel; state: UndoState |
   if (!state) return null;
   const press = (action: () => void) => (e: React.MouseEvent) => { stopPropagationCallback(e); action(); };
   return <>
-    {state.canRedo && <button type="button" className="ygo-floating-button" onClick={press(state.redo)} title="Redo (→)" aria-label="Redo">
+    {state.canRedo && <button type="button" className="ygo-floating-button" onMouseDown={keepFocusOff} onClick={press(state.redo)} title="Redo (→)" aria-label="Redo">
       <svg className="ygo-floating-button-icon ygo-undo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></svg>
     </button>}
-    <button type="button" className="ygo-floating-button" onClick={press(state.undo)} disabled={!state.canUndo} title={undoTooltip(duel.ygo.options) ?? "Undo (←)"} aria-label="Undo">
+    <button type="button" className="ygo-floating-button" onMouseDown={keepFocusOff} onClick={press(state.undo)} disabled={!state.canUndo} title={undoTooltip(duel.ygo.options) ?? "Undo (←)"} aria-label="Undo">
       <svg className="ygo-floating-button-icon ygo-undo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
     </button>
   </>;
