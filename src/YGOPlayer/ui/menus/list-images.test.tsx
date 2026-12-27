@@ -113,3 +113,35 @@ describe("the next question never shows the last card's picture while its own lo
     expect(images()[0] === first).toBe(false);
   });
 });
+
+/** Each picture on screen after its file failed `times` times. */
+const failed = (times: number) => images().map((el) => {
+  const img: any = { dataset: {}, src: propsOf(el).src, getAttribute: () => img.src };
+  for (let i = 0; i < times; i++) propsOf(el).onError({ currentTarget: img });
+  return decodeURIComponent(img.src);
+});
+
+it.each<[string, () => ReactElement]>([
+  ["the choice from a pile", () => <PileChoicePopup duel={duel} container={dom.container as never} prompt={prompt([1])} selected={[]} busy={false} pendingKey={null}
+    onToggle={act1} onPick={act1} onConfirm={act1} onClose={act1} />],
+  ["the deck view", () => <ViewDeckPopup duel={duel} deck={{ player: 0 } as never} visible />],
+  ["the Extra Deck view", () => <ExtraDeck duel={duel} player={0} visible hasAction={false} />],
+  ["the choice from the field", () => <SelectCardPopup player={0} visible filter={{ monsters: true, field: true, hand: false, mainDeck: false }} onSelectCards={act1} duel={duel} />],
+  ["the stats dialog", () => <CardStatsDialog duel={duel} card={card(1)} player={0} originZone={"M-1" as never} clearAction={act1} />],
+  ["a prompt's cards", () => promptView(prompt([1]))],
+  ["the card a question is about", () => promptView(prompt([], { kind: "yesNo", code: 1 }))],
+])("%s: a small file that is missing gives way to the full one, and that to the card's name", (_, view) => {
+  const small = show(view());
+  expect(small[0]).toBe(`${SMALL}1.jpg`);
+  expect(failed(1)).toEqual(small.map((url) => url.replace(SMALL, FULL)));
+  expect(failed(2)[0]).toContain("Card 1");
+});
+
+it("the deck search window and the chain window too", () => {
+  act(() => root.render(<DeckSearchPopup duel={duel} visible />));
+  act(() => duel.events.dispatch("deck-search-contents", { success: true, size: 1, cards: [{ id: 1, count: 1 }] }));
+  expect(failed(1)).toEqual([`${FULL}1.jpg`]);
+  const row = { key: "a", label: "Card 1", commandType: "Activate", data: { id: 1, ctrl: 0, loc: 2, seq: 0 }, code: 1, count: 1, highlight: true, tone: "quick" } as any;
+  show(<ChainPromptDialog duel={duel} title="Respond" rows={[row]} chainLength={1} respondingTo="X" busy={false} pendingKey={null} choose={act1} onHover={act1} />);
+  expect(failed(1)).toEqual([`${FULL}1.jpg`]);
+});

@@ -69,6 +69,14 @@ describe("the card files of a duel", () => {
     expect(tall.file()).toBe(FULL);
   });
 
+  it("full from then on when the window moves to a taller screen and grows there", () => {
+    const { resize, file } = open(900, 1080);
+    resize(1440);
+    expect(file()).toBe(FULL);
+    resize(900);
+    expect(file()).toBe(FULL);
+  });
+
   it("a phone uses the small files for every card", () => {
     (window as any).innerWidth = 390;
     expect(open(844, 844).file(extra)).toBe("https://cdn/images/cards_small/2.jpg");
