@@ -54,7 +54,9 @@ function commandIdOf(payload: unknown): number {
   return typeof id === "number" ? id : -1;
 }
 
-const isStep = (payload: unknown) => TIMELINE_MOVES.has((payload as ServerMessageFields | null | undefined)?.type ?? "");
+const typeOf = (payload: unknown) => (payload as ServerMessageFields | null | undefined)?.type ?? "";
+const isStep = (payload: unknown) => TIMELINE_MOVES.has(typeOf(payload));
+const isPause = (payload: unknown) => typeOf(payload) === "ygo:commands:pause";
 
 export class YGOServerActions extends YGOComponent {
   private timers: YGOTimerUtils;
@@ -241,12 +243,12 @@ export class YGOServerActions extends YGOComponent {
    * before the next held command.
    */
   private inOrder(missed: unknown[], live: unknown[]): unknown[] {
-    // A server that sends the missed steps has these among them.
+    // A server that sends the missed steps has these among them (a pause, which moves nothing, it never sends).
     const held = missed.some(isStep) ? live.filter((command) => !isStep(command)) : live;
     const places = new Map<unknown, number>();
     let next = Number.MAX_SAFE_INTEGER;
     for (const command of [...held].reverse()) {
-      if (isStep(command)) places.set(command, next - 0.5);
+      if (isStep(command) || isPause(command)) places.set(command, next - 0.5);
       else next = Math.min(next, commandIdOf(command));
     }
     const placeOf = (command: unknown) => places.get(command) ?? commandIdOf(command);
@@ -464,8 +466,8 @@ export class YGOServerActions extends YGOComponent {
       return;
     }
 
-    // Undo, redo, play and jump wait for the missed moves too: each starts from a move of the duel.
-    if (eventName === "server:exec" && this.resync && isStep(data)) {
+    // Undo, redo, play, jump and pause wait for the missed moves too: each starts from a move of the duel.
+    if (eventName === "server:exec" && this.resync && (isStep(data) || isPause(data))) {
       this.hold(data);
       return;
     }

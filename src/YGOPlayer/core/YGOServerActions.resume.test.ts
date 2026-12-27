@@ -191,6 +191,7 @@ describe("YGOServerActions — undo, redo, play and jumps while a reconnect is c
       nextCommand: ({ commandId }: any) => told.push(`redo ${commandId}`),
       play: ({ commandId }: any) => told.push(`play ${commandId}`),
       goToCommand: ({ commandId }: any) => told.push(`jump ${commandId}`),
+      pause: () => told.push("pause"),
     });
     const server = (...messages: unknown[]) => Promise.all(messages.map((m) => t.actions.processServerCommand("server:exec", m)));
     return { ...t, told, server };
@@ -219,6 +220,21 @@ describe("YGOServerActions — undo, redo, play and jumps while a reconnect is c
     t.disconnect();
     await t.actions.resumeAfterReconnect();
     expect(t.told).toEqual(["0", "1", "2", "undo 2", "play 1", "3", "4", "jump 0"]);
+  });
+
+  it.each([
+    ["moves only", [exec(1), exec(2), exec(3)]],
+    ["steps too, but never a pause", [exec(1), exec(2), step("previous", 2, 2.5), exec(3)]],
+  ])("a pause waits for the missed moves as well, and is not lost: the answer has %s", async (_, commands) => {
+    const t = board(async () => {
+      await t.server(step("pause", 2), exec(3));
+      expect(t.told).toEqual(["0"]);
+      return { success: true, commands };
+    });
+    await t.server(exec(0));
+    t.disconnect();
+    await t.actions.resumeAfterReconnect();
+    expect(t.told.filter((e) => e !== "undo 2")).toEqual(["0", "1", "2", "pause", "3"]);
   });
 
   it("no resume came: they play with the held moves after the hold limit", async () => {
