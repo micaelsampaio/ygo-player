@@ -127,59 +127,6 @@ export class YGOServerActions extends YGOComponent {
   /** The board resync was offered for an out-of-sync refusal (once per duel, no loop). */
   private outOfSyncResynced = false;
 
-  /** The whole duel, asked for again (refreshDuel), until it comes or is given up. */
-  private refresh: { error: unknown; timer: ReturnType<typeof setTimeout> } | null = null;
-  private refreshAsked = false;
-
-  /**
-   * A skipped move failed (YGODuel.skipToNow), so this board may differ from the server's: asks it once
-   * for the whole duel, as a loaded page does, and builds the board from it. When that is not possible
-   * the player is told, with the button that reloads the duel (YGODuel.onBoardDesync).
-   */
-  public refreshDuel(error: unknown): void {
-    if (this.refresh) return;
-    // The line is down, or the result is about to show.
-    if (this.resync || this.duel.commands.isEnding()) {
-      this.duel.onBoardDesync(error);
-      return;
-    }
-    this.refreshAsked = true;
-    this.refresh = { error, timer: setTimeout(() => this.giveUpRefresh(), RESUME_TIMEOUT_MS) };
-    this.client.send("server:game-state");
-  }
-
-  private giveUpRefresh(): void {
-    const { refresh } = this;
-    if (!refresh) return;
-    clearTimeout(refresh.timer);
-    this.refresh = null;
-    this.duel.onBoardDesync(refresh.error);
-  }
-
-  /**
-   * The answer to refreshDuel. It holds every move the server sent before it, so what still waits here
-   * ends with the old board, and what comes later plays on the new one.
-   */
-  private async takeRefresh(gameState: YGOServerGameStateData): Promise<void> {
-    if (!this.refresh) return; // given up
-    if (this.duel.commands.isEnding()) return this.giveUpRefresh();
-    // The start of the duel is long past.
-    const moves = gameState.commands.filter(({ type }) => type !== "ygo:replay:start");
-    let played: Promise<void>[] = [];
-    const rebuilt = this.duel.rebuild(gameState, () => {
-      this.duel.commands.drainFailed = false;
-      this.playedIds.clear();
-      this.lastCommandId = -1;
-      played = moves.map((move) => this.processServerCommand("server:exec", move));
-    });
-    const failed = !rebuilt || this.duel.commands.drainFailed;
-    const threw = await Promise.all(played).then(() => false, () => true);
-    if (failed || threw) return this.giveUpRefresh();
-    clearTimeout(this.refresh?.timer);
-    this.refresh = null;
-    this.duel.events.dispatch("assist-refresh", {});
-  }
-
   /** The newest ygo:commands:exec id this client played (-1: none yet). */
   private lastCommandId = -1;
   /** The ids played, so a command the resume and the live socket both deliver plays once. */
@@ -307,6 +254,59 @@ export class YGOServerActions extends YGOComponent {
     } finally {
       this.resync = resync;
     }
+  }
+
+  /** The whole duel, asked for again (refreshDuel), until it comes or is given up. */
+  private refresh: { error: unknown; timer: ReturnType<typeof setTimeout> } | null = null;
+  private refreshAsked = false;
+
+  /**
+   * A skipped move failed (YGODuel.skipToNow), so this board may differ from the server's: asks it once
+   * for the whole duel, as a loaded page does, and builds the board from it. When that is not possible
+   * the player is told, with the button that reloads the duel (YGODuel.onBoardDesync).
+   */
+  public refreshDuel(error: unknown): void {
+    if (this.refresh) return;
+    // The line is down, or the result is about to show.
+    if (this.resync || this.duel.commands.isEnding()) {
+      this.duel.onBoardDesync(error);
+      return;
+    }
+    this.refreshAsked = true;
+    this.refresh = { error, timer: setTimeout(() => this.giveUpRefresh(), RESUME_TIMEOUT_MS) };
+    this.client.send("server:game-state");
+  }
+
+  private giveUpRefresh(): void {
+    const { refresh } = this;
+    if (!refresh) return;
+    clearTimeout(refresh.timer);
+    this.refresh = null;
+    this.duel.onBoardDesync(refresh.error);
+  }
+
+  /**
+   * The answer to refreshDuel. It holds every move the server sent before it, so what still waits here
+   * ends with the old board, and what comes later plays on the new one.
+   */
+  private async takeRefresh(gameState: YGOServerGameStateData): Promise<void> {
+    if (!this.refresh) return; // given up
+    if (this.duel.commands.isEnding()) return this.giveUpRefresh();
+    // The start of the duel is long past.
+    const moves = gameState.commands.filter(({ type }) => type !== "ygo:replay:start");
+    let played: Promise<void>[] = [];
+    const rebuilt = this.duel.rebuild(gameState, () => {
+      this.duel.commands.drainFailed = false;
+      this.playedIds.clear();
+      this.lastCommandId = -1;
+      played = moves.map((move) => this.processServerCommand("server:exec", move));
+    });
+    const failed = !rebuilt || this.duel.commands.drainFailed;
+    const threw = await Promise.all(played).then(() => false, () => true);
+    if (failed || threw) return this.giveUpRefresh();
+    clearTimeout(this.refresh?.timer);
+    this.refresh = null;
+    this.duel.events.dispatch("assist-refresh", {});
   }
 
   private replayRequests: { resolve: (replay: YGOReplayData) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }[] = [];
