@@ -567,6 +567,7 @@ export class YGODuel {
     if (this.started) return;
     this.started = true;
     this.serverActions.playEarly();
+    if (this.desyncBeforeStart) this.onBoardDesync(this.desyncBeforeStart);
     this.showEndIfAlreadyOver();
   }
 
@@ -601,6 +602,8 @@ export class YGODuel {
   }
 
   private boardDesynced = false;
+  /** A move the duel was opened with failed: told once the UI is there to show it (startDuel). */
+  private desyncBeforeStart: unknown = null;
 
   /**
    * A timeline move couldn't be applied to this board (core/components/commands-controller/recover.ts):
@@ -608,6 +611,10 @@ export class YGODuel {
    */
   public onBoardDesync(error: unknown) {
     this.logger.error("YGODuel", "board out of sync with the server", error);
+    if (this.started === false) {
+      this.desyncBeforeStart = error;
+      return;
+    }
     if (this.boardDesynced) return;
     this.boardDesynced = true;
     const notify = (message: string) => {

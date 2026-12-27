@@ -110,7 +110,8 @@ export class YGOServerActions extends YGOComponent {
 
   /**
    * Plays them. What came before the board was built is caught up at once, as the moves the duel was
-   * opened with; the rest (the opening of a duel that waited for this board) and a defeat play as usual.
+   * opened with, the start of the duel too (undone moves stay undone). The rest (the opening of a duel
+   * that waited for this board) and a defeat play as usual.
    */
   public playEarly(): void {
     const early = this.early;
@@ -118,7 +119,8 @@ export class YGOServerActions extends YGOComponent {
     for (const { payload, boardBuilt } of early) {
       const { type, data } = payload as { type?: string; data?: { command?: { type?: string } } };
       const play = () => { void this.processServerCommand("server:exec", payload); };
-      if (!boardBuilt && type === "ygo:commands:exec" && data?.command?.type !== "AdmitDefeatCommand") inRecover(this.duel, play);
+      const caughtUp = type === "ygo:replay:start" || (type === "ygo:commands:exec" && data?.command?.type !== "AdmitDefeatCommand");
+      if (!boardBuilt && caughtUp) inRecover(this.duel, play);
       else play();
     }
     if (early.length) this.duel.updateField();
@@ -588,6 +590,8 @@ export class YGOServerActions extends YGOComponent {
         this.duel.commands.goToCommand({ commandId: eventData.commandId });
       } else if (payload.type === "ygo:replay:start") {
         this.duel.events.dispatch("update-game-ui-config", { startReplay: true });
+        // Among the moves being caught up: the duel started before this page, and undone moves stay undone.
+        if (this.duel.commands.isRecovering()) return;
         this.timers.setTimeout(() => {
           this.duel.serverActions.controls.play();
         }, 500)

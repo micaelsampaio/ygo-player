@@ -1,4 +1,4 @@
-import { BaseControllerCommand } from "./commands";
+import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
 import { inRecover } from "./recover";
@@ -7,6 +7,8 @@ export class Play extends BaseControllerCommand {
   constructor(private duel: YGODuel, private commandId: number) {
     super();
     this.type = "PLAY";
+    // Catching up: in its place among the moves, not after them all.
+    if (duel.commands.isRecovering()) this.addTag(ControllerCommandTag.EXEC_IMMEDIATLY);
   }
 
   exec(): void {

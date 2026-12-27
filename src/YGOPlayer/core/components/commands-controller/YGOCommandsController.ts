@@ -148,7 +148,14 @@ export class YGOCommandsController extends YGOComponent {
       }
 
       this.currentCommand = command;
-      command.exec();
+      try {
+        command.exec();
+      } catch (error) {
+        // Among the moves being caught up: the rest still plays, and a jump that failed is told.
+        if (!this.recovering) throw error;
+        this.duel.logger.error("YGOCommandsController", "command failed while catching up, skipping it", error, command);
+        if (!(command instanceof Exec)) this.duel.onBoardDesync?.(error);
+      }
 
       if (!command.handler) {
         this.finishCurrentCommand();
