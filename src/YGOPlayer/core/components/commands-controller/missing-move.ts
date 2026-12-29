@@ -22,12 +22,13 @@ export function moveAlreadySo({ ygo }: YGODuel, commandId: number): void {
 
 /**
  * Where a step that names this move starts from here. One that was already so: the nearest move before it
- * that is still in the list (a new move cuts off the undone ones), or the start of the duel.
+ * that is still in the list (a new move cuts off the undone ones), or the start of the duel. The pass of a
+ * chat "ok" comes before its chat line, the move before it in the duel.
  */
 export function placeOf({ ygo }: YGODuel, commandId: number): number {
   const has = (id: number) => ygo.commands.indexOfById(id) !== -1;
   const before = has(commandId) ? undefined : alreadyThere.get(ygo)?.get(commandId);
-  return before ? before.filter(has).at(-1) ?? -1 : commandId;
+  return before ? [...before, commandId - 1].filter(has).at(-1) ?? -1 : commandId;
 }
 
 /**

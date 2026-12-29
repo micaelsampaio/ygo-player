@@ -140,6 +140,15 @@ describe("a move of the server that fails here as it plays", () => {
     expect(told(r)).toBe(0);
   });
 
+  it("the duel ends and no answer comes: no notice over the result", async () => {
+    const r = await room({ answer: false });
+    fails(r);
+    await vi.advanceTimersByTimeAsync(100);
+    r.duel.isGameActive = false;
+    await vi.advanceTimersByTimeAsync(RESUME_TIMEOUT_MS + 1000);
+    expect(told(r)).toBe(0);
+  });
+
   it.each([["ended", { isGameActive: false }], ["is gone on the server", { connectionLost: true }]])("a question still to be sent when the duel %s is not", async (_, now) => {
     const r = await room();
     fails(r);
@@ -219,6 +228,22 @@ it("a pass that was already so, said with undone moves ahead: its place is after
     expect(page).toEqual(server);
     expect(r.asked).toHaveLength(1);
   }
+});
+
+it("the pass of a chat \"ok\" that was already so: its place is after the chat line", async () => {
+  const r = await room();
+  const undo = () => r.send("previous", {}), redo = () => r.send("next", {});
+  r.draw(); r.draw();
+  await r.settle();
+  r.exec("PlayerPriorityCommand", { player: 1 });
+  await r.settle();
+  r.duel.ygo.state.turnPriority = 0; // as if this page had passed already
+  r.exec("ChatCommand", { username: "p1", message: "ok" }, 1);
+  undo(); redo(); undo();
+  await r.settle();
+  expect(r.core.commands.toArray().slice(-2).map((c: any) => c.baseType)).toEqual(["ChatCommand", "PlayerPriorityCommand"]);
+  const [page, server] = [r.duel.ygo, r.core].map((core) => board(core).fields);
+  expect(page).toEqual(server);
 });
 
 /** More by hand: DUELS=2000 npx vitest run failed-live-move. */

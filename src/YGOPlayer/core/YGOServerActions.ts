@@ -124,13 +124,25 @@ export class YGOServerActions extends YGOComponent {
     const early = this.early;
     this.early = [];
     this.duel.commands.drainFailed = false;
+    let toCatchUp: (() => void)[] = [];
+    // All that follow each other at once, in one go.
+    const catchUp = () => {
+      const plays = toCatchUp;
+      toCatchUp = [];
+      if (plays.length) inRecover(this.duel, () => plays.forEach((play) => play()));
+    };
     for (const { payload, boardBuilt } of early) {
       const { type, data } = payload as { type?: string; data?: { command?: { type?: string } } };
       const play = () => { void this.processServerCommand("server:exec", payload); };
       const caughtUp = type === "ygo:replay:start" || (type === "ygo:commands:exec" && data?.command?.type !== "AdmitDefeatCommand");
-      if (!boardBuilt && caughtUp) inRecover(this.duel, play);
-      else play();
+      if (!boardBuilt && caughtUp) {
+        toCatchUp.push(play);
+        continue;
+      }
+      catchUp();
+      play();
     }
+    catchUp();
     if (early.length) this.duel.updateField();
     if (this.duel.commands.drainFailed) this.askAfterFailedMove(new Error("a move that came while the page loaded failed"));
   }
@@ -370,12 +382,16 @@ export class YGOServerActions extends YGOComponent {
     if (this.refresh || this.askingForMove || this.failedMoveTimer) return;
     const ask = () => {
       this.failedMoveTimer = undefined;
-      // The result shows, or is about to; or the server no longer has the duel.
-      if (this.duel.commands.isEnding() || !this.duel.isGameActive || this.duel.connectionLost) return;
+      if (this.overOrEnding()) return;
       if (this.resync) this.failedMoveTimer = setTimeout(ask, 1000);
       else this.refreshDuel(error);
     };
     this.failedMoveTimer = setTimeout(ask, Math.max(1, this.lastRefreshAt + FAILED_MOVE_GAP_MS - Date.now()));
+  }
+
+  /** The result shows, or is about to; or the server no longer has the duel. No board is asked for then. */
+  private overOrEnding(): boolean {
+    return this.duel.commands.isEnding() || this.duel.isGameActive === false || !!this.duel.connectionLost;
   }
 
   private giveUpRefresh(): void {
@@ -384,7 +400,7 @@ export class YGOServerActions extends YGOComponent {
     clearTimeout(refresh.timer);
     this.refresh = null;
     this.refreshFailed = true;
-    this.duel.onBoardDesync(refresh.error);
+    if (!this.overOrEnding()) this.duel.onBoardDesync(refresh.error);
   }
 
   /**

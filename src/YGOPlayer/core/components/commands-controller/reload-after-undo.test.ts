@@ -169,6 +169,22 @@ describe.each(Object.keys(ROOMS) as RoomKind[])("undone moves stay undone when t
     expect(board(duel.ygo)).toEqual(board(r.core));
   });
 
+  it("passes that came while the page loaded: an automatic pass looks at where they end", async () => {
+    const r = room(kind);
+    const duel = await r.open();
+    Object.assign(duel, { started: false, boardBuilt: false, isGameActive: true, showEndIfAlreadyOver() { }, passPriority: vi.fn(), continuousAccept: true });
+    const pass = (player: number) => duel.serverActions.processServerCommand("server:exec", { type: "ygo:commands:exec", data: { command: { type: "PlayerPriorityCommand", data: { player }, commandId: 100 + id++ } } });
+    let id = 0;
+    const me = duel.perspective.playerIndex, first = duel.ygo.state.turnPriority;
+    // It goes back and forth and ends with the other player.
+    for (let player = 1 - first, i = 0; i < 6 || player !== me; i++, player = 1 - player) pass(player);
+    duel.boardBuilt = true;
+    duel.startDuel();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(duel.ygo.state.turnPriority).toBe(1 - me);
+    expect(duel.passPriority).not.toHaveBeenCalled();
+  });
+
   it("a move that fails among those that came while the page loaded: the duel is asked for again", async () => {
     const r = room(kind);
     const duel = await r.open();
