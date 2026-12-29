@@ -329,6 +329,15 @@ export class YGOCommandsController extends YGOComponent {
     this.currentCommand?.handler?.update(dt);
   }
 
+  /** Takes what waits out of the queue, for putBackWaiting (see jumpInRecover). */
+  public takeWaiting(): ControllerCommand[] {
+    return this.commandsQueue.splice(0);
+  }
+
+  public putBackWaiting(commands: ControllerCommand[]) {
+    this.commandsQueue.unshift(...commands);
+  }
+
   public clearRequestedPause() {
     this.pauseRequestedCommandId = false;
   }

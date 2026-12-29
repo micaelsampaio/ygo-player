@@ -23,6 +23,8 @@ function fakeDuel({ recovering = false, peekId = 1 }: { recovering?: boolean; pe
       endRecover: vi.fn(() => { isRecovering = false; log.push("endRecover"); }),
       setState: vi.fn((state: YGOCommandsControllerState) => log.push(`state:${state}`)),
       clearRequestedPause: vi.fn(() => log.push("clearRequestedPause")),
+      takeWaiting: () => [],
+      putBackWaiting: () => { },
     },
     ygo: {
       goToCommand: vi.fn((id: number) => log.push(`goTo:${id}`)),

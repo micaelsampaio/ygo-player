@@ -1,7 +1,7 @@
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
-import { inRecover } from "./recover";
+import { jumpInRecover } from "./recover";
 
 export class Redo extends BaseControllerCommand {
   constructor(private duel: YGODuel, private commandId: number) {
@@ -19,7 +19,7 @@ export class Redo extends BaseControllerCommand {
     }
 
     if (this.duel.ygo.peek()?.commandId !== this.commandId) {
-      if (!inRecover(this.duel, () => this.duel.ygo.goToCommand(this.commandId))) {
+      if (!jumpInRecover(this.duel, this.commandId)) {
         this.duel.updateField();
         return;
       }

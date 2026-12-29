@@ -8,6 +8,17 @@ export type RecoverDuel = Pick<YGODuel, "commands"> & {
 };
 
 /**
+ * Jumps to a command for a timeline move whose turn has come in the queue. What still waits came after
+ * that move, so it keeps waiting: inRecover alone would apply it first, and the jump would then lose it.
+ */
+export function jumpInRecover(duel: YGODuel, commandId: number): boolean {
+  const later = duel.commands.takeWaiting();
+  const ok = inRecover(duel, () => duel.ygo.goToCommand(commandId));
+  duel.commands.putBackWaiting(later);
+  return ok;
+}
+
+/**
  * Runs a timeline move (undo / redo / goto / play) inside a recover, and always ends the recover.
  * A move that throws (a hidden-information board: undoing a command of a card this client never
  * saw, "card not found in S2-1") used to leave the controller recovering for good: every later
