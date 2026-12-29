@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { YGOServerActions } from "./YGOServerActions";
 
-function setup() {
+function setup({ recovering = true } = {}) {
   const client: any = { send: vi.fn(), onMessage: () => {}, onDisconnect: () => {} };
   const commands = {
     exec: vi.fn(),
-    isRecovering: () => true,
+    isRecovering: () => recovering,
     previousCommand: vi.fn(),
     nextCommand: vi.fn(),
     play: vi.fn(),
@@ -50,15 +50,16 @@ describe("YGOServerActions — server:exec payloads", () => {
     expect(queued.command.timestamp).toBe(11);
   });
 
-  it("ygo:replay:start flags the UI config and starts playback", async () => {
+  // A saved replay sends it once its page is ready (live); in the moves a page is opened with, the duel already runs.
+  it.each([["live: starts playback", false, 1], ["among the moves caught up: plays nothing", true, 0]] as const)("ygo:replay:start flags the UI config; %s", async (_, recovering, plays) => {
     vi.useFakeTimers();
-    const { actions, dispatch } = setup();
+    const { actions, dispatch } = setup({ recovering });
     const play = vi.spyOn(actions.controls, "play").mockImplementation(() => {});
     (actions as any).duel.serverActions = actions;
     await actions.processServerCommand("server:exec", { type: "ygo:replay:start", data: {} });
     expect(dispatch).toHaveBeenCalledWith("update-game-ui-config", { startReplay: true });
-    vi.advanceTimersByTime(500);
-    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3000);
+    expect(play).toHaveBeenCalledTimes(plays);
   });
 
   it("ignores unknown payload types", async () => {
