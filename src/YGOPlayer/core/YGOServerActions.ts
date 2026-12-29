@@ -38,6 +38,9 @@ export const RESYNC_LIMIT_MS = 30_000;
 /** Live commands held after a drop play anyway when no resume started within this long. */
 export const HOLD_LIMIT_MS = 10_000;
 
+/** A page on which move after move fails asks for the whole duel this often at most. */
+export const FAILED_MOVE_GAP_MS = 10_000;
+
 /** Shown when the server sent only part of what this client missed. */
 export const RESUME_TRUNCATED_MESSAGE = "Some of the duel's moves could not be caught up after the reconnect: reload the page to see the board as it is.";
 
@@ -310,6 +313,9 @@ export class YGOServerActions extends YGOComponent {
       this.duel.onBoardDesync(error);
       return;
     }
+    clearTimeout(this.failedMoveTimer);
+    this.failedMoveTimer = undefined;
+    this.lastRefreshAt = Date.now();
     this.refreshAsked = true;
     this.refresh = { error, timer: setTimeout(() => this.giveUpRefresh(), RESUME_TIMEOUT_MS) };
     this.client.send("server:game-state");
@@ -335,11 +341,38 @@ export class YGOServerActions extends YGOComponent {
     this.movesAskedFor.add(commandId);
     if (this.refresh || this.askingForMove) return;
     this.askingForMove = true;
+    clearTimeout(this.failedMoveTimer); // one question for both
+    this.failedMoveTimer = undefined;
     // Not from inside the server's own message: a duel on this device answers at once, and takes the step into its list after telling it.
     this.timers.setTimeout(() => {
       this.askingForMove = false;
       this.refreshDuel(error);
     }, 1);
+  }
+
+  private failedMoveTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastRefreshAt = -Infinity;
+
+  /**
+   * A move of the server failed here as it played, so the board is wrong from now on: asks for the whole
+   * duel, without waiting for an undo or a skip to come across it. At most once in FAILED_MOVE_GAP_MS, and
+   * once the line is back. Not for a replay, which has no other board to ask for.
+   */
+  public askAfterFailedMove(error: unknown): void {
+    if (this.duel.config?.gameMode === "REPLAY") return;
+    if (this.refreshFailed) {
+      this.duel.onBoardDesync(error);
+      return;
+    }
+    // The answer to a question that is on its way has this move too.
+    if (this.refresh || this.askingForMove || this.failedMoveTimer) return;
+    const ask = () => {
+      this.failedMoveTimer = undefined;
+      if (this.duel.commands.isEnding()) return; // the result is about to show
+      if (this.resync) this.failedMoveTimer = setTimeout(ask, 1000);
+      else this.refreshDuel(error);
+    };
+    this.failedMoveTimer = setTimeout(ask, Math.max(1, this.lastRefreshAt + FAILED_MOVE_GAP_MS - Date.now()));
   }
 
   private giveUpRefresh(): void {
@@ -684,6 +717,7 @@ export class YGOServerActions extends YGOComponent {
     this.timers.clear();
     clearTimeout(this.refresh?.timer);
     this.refresh = null;
+    clearTimeout(this.failedMoveTimer);
     this.offReconnect?.();
     this.offReconnect = null;
     this.replayRequests.forEach(({ reject, timer }) => {

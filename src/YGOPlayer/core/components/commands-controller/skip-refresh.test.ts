@@ -214,13 +214,14 @@ describe("a skipped move that fails", () => {
     expect(r.asked).toHaveLength(3);
   });
 
-  it("without a skip nothing is asked", async () => {
+  it("without a skip the page asks too, once", async () => {
     const r = await room();
     r.draw();
     r.duel.ygo.state.fields[0].hand.shift();
     r.summon(1); r.draw();
     await r.settle();
-    expect(r.asked).toHaveLength(1);
+    expect(r.asked).toHaveLength(2);
+    same(r);
     expect(r.duel.onBoardDesync).not.toHaveBeenCalled();
   });
 

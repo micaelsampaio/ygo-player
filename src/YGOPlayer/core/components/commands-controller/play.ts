@@ -1,4 +1,4 @@
-import { stopsForMissingMove } from "./missing-move";
+import { placeOf, stopsForMissingMove } from "./missing-move";
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
@@ -15,14 +15,15 @@ export class Play extends BaseControllerCommand {
   exec(): void {
     if (this.duel.commands.isRecovering()) {
       if (stopsForMissingMove(this.duel, this.commandId)) return;
-      this.duel.ygo.goToCommand(this.commandId);
+      this.duel.ygo.goToCommand(placeOf(this.duel, this.commandId));
       this.duel.ygo.redo();
       return;
     }
 
     if (stopsForMissingMove(this.duel, this.commandId)) return;
-    if (this.duel.ygo.peek()?.commandId !== this.commandId) {
-      if (!jumpInRecover(this.duel, this.commandId)) {
+    const from = placeOf(this.duel, this.commandId);
+    if (this.duel.ygo.peek()?.commandId !== from) {
+      if (!jumpInRecover(this.duel, from)) {
         this.duel.updateField();
         return;
       }
