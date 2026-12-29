@@ -14,7 +14,7 @@ function setup({ recovering = true } = {}) {
   };
   const dispatch = vi.fn();
   const duel: any = {
-    ygo: { state: { registerCardData: vi.fn() }, peek: () => null, options: {} },
+    ygo: { state: { registerCardData: vi.fn() }, peek: () => null, hasNextCommand: () => true, options: {} },
     commands,
     events: { dispatch },
   };
