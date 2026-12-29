@@ -29,13 +29,18 @@ describe("YGOServerActions — server:exec payloads", () => {
     ["ygo:commands:previous", "previousCommand"],
     ["ygo:commands:next", "nextCommand"],
     ["ygo:commands:play", "play"],
-    ["ygo:commands:pause", "pause"],
     ["ygo:commands:goto_command", "goToCommand"],
   ] as const)("%s moves the timeline with its commandId", async (type, method) => {
     const { actions, commands } = setup();
     await actions.processServerCommand("server:exec", { type, data: { commandId: 7 } });
     expect(commands[method]).toHaveBeenCalledWith({ commandId: 7 });
     expect(commands.exec).not.toHaveBeenCalled();
+  });
+
+  it("ygo:commands:pause stops the playing", async () => {
+    const { actions, commands } = setup();
+    await actions.processServerCommand("server:exec", { type: "ygo:commands:pause", data: { commandId: 7 } });
+    expect(commands.pause).toHaveBeenCalledWith();
   });
 
   it("queues an executed command with its id and timestamp", async () => {

@@ -8,10 +8,11 @@ import { YGOCommandsControllerState } from "./state";
 import { Exec } from "./exec";
 import { ExecCommandHandler } from "./exec-command-handler";
 import { Goto } from "./goto";
+import { Pause } from "./pause";
 import { Play } from "./play";
 import { Redo } from "./redo";
 import { Undo } from "./undo";
-import { inRecover, type RecoverDuel } from "./recover";
+import { inRecover } from "./recover";
 
 export { YGOCommandsControllerState };
 
@@ -33,7 +34,6 @@ export class YGOCommandsController extends YGOComponent {
   /** A move failed, or was refused, while catching up, since the last skip or refresh began. */
   public drainFailed = false;
 
-  private pauseRequestedCommandId: boolean | number;
   private timerOnCompleteEvent: ReturnType<typeof setTimeout> | undefined;
   private timerToRequestNextCommand: ReturnType<typeof setTimeout> | undefined;
   private timerOnNextCommand: ReturnType<typeof setTimeout> | undefined;
@@ -47,7 +47,6 @@ export class YGOCommandsController extends YGOComponent {
     this.state = YGOCommandsControllerState.IDLE;
     this.currentCommand = undefined;
     this.recovering = false;
-    this.pauseRequestedCommandId = false;
 
     this.timerOnCompleteEvent = undefined;
     this.timerOnNextCommand = undefined;
@@ -123,8 +122,8 @@ export class YGOCommandsController extends YGOComponent {
     this.exec(new Play(this.duel, commandId));
   }
 
-  public pause({ commandId }: { commandId: number }) {
-    this.pauseRequestedCommandId = commandId;
+  public pause() {
+    this.exec(new Pause(this.duel));
   }
 
   public nextCommand({ commandId }: { commandId: number }) {
@@ -226,16 +225,6 @@ export class YGOCommandsController extends YGOComponent {
   }
 
   onProcessesCompleted() {
-    if (Number.isInteger(this.pauseRequestedCommandId)) {
-      if (this.duel.ygo.peek()?.commandId !== this.pauseRequestedCommandId) {
-        const nextCommandId = this.pauseRequestedCommandId as number;
-        // start recovers clear pause command id
-        inRecover({ commands: this, logger: this.duel.logger, onBoardDesync: (error: unknown) => this.duel.onBoardDesync?.(error) } as unknown as RecoverDuel, () => this.duel.ygo.goToCommand(nextCommandId as number));
-      }
-      this.setState(YGOCommandsControllerState.IDLE);
-      this.pauseRequestedCommandId = false;
-    }
-
     if (this.state === YGOCommandsControllerState.PLAYING && this.duel.ygo.hasNextCommand()) {
       clearTimeout(this.timerToRequestNextCommand)
       this.timerToRequestNextCommand = setTimeout(() => {
@@ -338,10 +327,6 @@ export class YGOCommandsController extends YGOComponent {
     this.commandsQueue.unshift(...commands);
   }
 
-  public clearRequestedPause() {
-    this.pauseRequestedCommandId = false;
-  }
-
   private clearTimers() {
     clearTimeout(this.timerOnCompleteEvent);
     clearTimeout(this.timerOnNextCommand);
@@ -389,19 +374,16 @@ export class YGOCommandsController extends YGOComponent {
 
   public setRecoverState(state: boolean) {
     this.recovering = state;
-    this.pauseRequestedCommandId = false;
   }
 
   public startRecover() {
     this.recovering = true;
-    this.pauseRequestedCommandId = false;
     this.clearCommandsState();
     this.setState(YGOCommandsControllerState.IDLE);
   }
 
   public endRecover() {
     this.recovering = false;
-    this.pauseRequestedCommandId = false;
   }
 
   public clearCommandsQueue() {
