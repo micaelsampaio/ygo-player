@@ -106,8 +106,8 @@ export class AttackEventHandler extends YGOCommandHandler {
     const { duel, startTask, onCompleted } = this.props;
     const { event } = this.props;
     // Both logs route here; read them field by field, an attack on a monster
-    // being the one that carries `attackedId`.
-    const { attackingZone, attackedId, attackedZone, attackedPosition } = event as Partial<YGODuelEvents.Attack>;
+    // being the one that carries `attackedZone` (its id is 0 while the target is Set and unknown here).
+    const { attackingZone, attackedZone, attackedPosition } = event as Partial<YGODuelEvents.Attack>;
     const { originZone } = event as Partial<YGODuelEvents.AttackDirectly>;
 
     const originZoneData = YGOGameUtils.getZoneData((attackingZone || originZone)!);
@@ -126,15 +126,15 @@ export class AttackEventHandler extends YGOCommandHandler {
     // Warm the cache so the hit's sprites are ready by the impact.
     for (const name of ["circle_03", "star_07", "trace_01", "light_01"]) particleTexture(duel, name);
 
-    if (attackedId) {
-      const attackedZoneData = YGOGameUtils.getZoneData(attackedZone!);
+    if (attackedZone) {
+      const attackedZoneData = YGOGameUtils.getZoneData(attackedZone);
       const attackedCardZone = getGameZone(duel, attackedZoneData)!;
       const attackedCard = attackedCardZone.getGameCard();
-      // A face-down monster is turned up by the attack.
+      // A free attack turns a face-down monster up; one by the engine leaves it Set until its own flip.
       attackedCard?.syncFaces?.();
       const targetAttackedPosition = attackedCard.gameObject.position.clone();
 
-      if (attackedPosition?.includes("facedown")) {
+      if (attackedPosition?.includes("facedown") && !attackedCard.cardReference?.position?.includes("facedown")) {
         const startPosition: THREE.Vector3 = attackedCard.gameObject.position.clone();
         const targetRotation = getCardRotationFromFieldZoneData(
           duel,

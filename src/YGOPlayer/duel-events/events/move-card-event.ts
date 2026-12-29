@@ -109,7 +109,8 @@ export function isBattleDestruction(logs: readonly YGODuelEvents.DuelLog[] | und
     const log = logs[i];
     if (log.type === YGODuelEvents.LogType.Attack) {
       const attack = log as YGODuelEvents.Attack;
-      return (attack.attackedZone === origin && attack.attackedId === event.id)
+      // A target that was Set when attacked has id 0 for who didn't know it: its zone names it.
+      return (attack.attackedZone === origin && (!attack.attackedId || attack.attackedId === event.id))
         || (attack.attackingZone === origin && attack.attackingId === event.id);
     }
     if (log.type === YGODuelEvents.LogType.AttackDirectly || log.type === YGODuelEvents.LogType.DuelPhase || log.type === YGODuelEvents.LogType.DuelTurn) {
