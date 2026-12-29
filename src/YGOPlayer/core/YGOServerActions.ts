@@ -165,6 +165,7 @@ export class YGOServerActions extends YGOComponent {
    * actions are bound to the duel after the UI mounted.
    */
   public onConnectionDropped(): void {
+    this.giveUpRefresh();
     const assist = this.duel.assist;
     if (!assist?.resume || !assist.onReconnect) return;
     this.drops++;
@@ -258,6 +259,61 @@ export class YGOServerActions extends YGOComponent {
     } finally {
       this.resync = resync;
     }
+  }
+
+  /** The whole duel, asked for again (refreshDuel), until it comes or is given up. */
+  private refresh: { error: unknown; timer: ReturnType<typeof setTimeout> } | null = null;
+  private refreshAsked = false;
+
+  /**
+   * A skipped move failed (YGODuel.skipToNow), so this board may differ from the server's: asks it once
+   * for the whole duel, as a loaded page does, and builds the board from it. When that is not possible
+   * the player is told, with the button that reloads the duel (YGODuel.onBoardDesync).
+   */
+  public refreshDuel(error: unknown): void {
+    if (this.refresh) return;
+    // The line is down, or the result is about to show.
+    if (this.resync || this.duel.commands.isEnding()) {
+      this.duel.onBoardDesync(error);
+      return;
+    }
+    this.refreshAsked = true;
+    this.refresh = { error, timer: setTimeout(() => this.giveUpRefresh(), RESUME_TIMEOUT_MS) };
+    this.client.send("server:game-state");
+  }
+
+  private giveUpRefresh(): void {
+    const { refresh } = this;
+    if (!refresh) return;
+    clearTimeout(refresh.timer);
+    this.refresh = null;
+    this.duel.onBoardDesync(refresh.error);
+  }
+
+  /**
+   * The answer to refreshDuel. It holds every move the server sent before it, so what still waits here
+   * ends with the old board, and what comes later plays on the new one.
+   */
+  private async takeRefresh(gameState: YGOServerGameStateData): Promise<void> {
+    if (!this.refresh) return; // given up
+    if (this.duel.commands.isEnding()) return this.giveUpRefresh();
+    // The start of the duel is long past.
+    const moves = gameState.commands.filter(({ type }) => type !== "ygo:replay:start");
+    let played: Promise<void>[] = [];
+    const rebuilt = this.duel.rebuild(gameState, () => {
+      this.duel.commands.drainFailed = false;
+      this.playedIds.clear();
+      this.lastCommandId = -1;
+      played = moves.map((move) => this.processServerCommand("server:exec", move));
+    });
+    const failed = !rebuilt || this.duel.commands.drainFailed;
+    const threw = await Promise.all(played).then(() => false, () => true);
+    if (failed || threw) return this.giveUpRefresh();
+    clearTimeout(this.refresh?.timer);
+    this.refresh = null;
+    this.outOfSyncResynced = false;
+    this.duel.onBoardResynced();
+    this.duel.events.dispatch("assist-refresh", {});
   }
 
   private replayRequests: { resolve: (replay: YGOReplayData) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }[] = [];
@@ -444,7 +500,7 @@ export class YGOServerActions extends YGOComponent {
 
     if (eventName === "server:exec" && TIMELINE_MOVES.has(message?.type ?? "")) {
       // After the move is queued below.
-      this.timers.setTimeout(() => this.onTimelineMoved(), 1);
+      if (!this.duel.rebuilding) this.timers.setTimeout(() => this.onTimelineMoved(), 1);
     }
 
     // Private duels: the server refused a command (e.g. acting on the other
@@ -475,6 +531,8 @@ export class YGOServerActions extends YGOComponent {
       });
       return;
     }
+
+    if (eventName === "server:game-state" && this.refreshAsked) return this.takeRefresh(data as YGOServerGameStateData);
 
     if (eventName === "server:game-state") {
       const gameState = data as YGOServerGameStateData;
@@ -553,6 +611,8 @@ export class YGOServerActions extends YGOComponent {
 
   public onDestroy() {
     this.timers.clear();
+    clearTimeout(this.refresh?.timer);
+    this.refresh = null;
     this.offReconnect?.();
     this.offReconnect = null;
     this.replayRequests.forEach(({ reject, timer }) => {

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BOARD_DESYNC_AGAIN_MESSAGE, BOARD_DESYNC_MESSAGE, BOARD_DESYNC_RELOAD_GUARD_MS, BOARD_DESYNC_RELOAD_LABEL, handleBoardDesync, type BoardDesyncDeps } from "./board-desync";
-import { BoardDesyncBannerView } from "../ui/components/board-desync/BoardDesyncBanner";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { EventBus } from "../scripts/event-bus";
+import { findAll, installMiniDom } from "../ui/components/player-hud/mini-dom.test-helper";
+import { BoardDesyncBanner, BoardDesyncBannerView } from "../ui/components/board-desync/BoardDesyncBanner";
 
 function deps(over: Partial<BoardDesyncDeps> = {}, store = new Map<string, string>()) {
   const d: BoardDesyncDeps = {
@@ -63,4 +67,20 @@ describe("handleBoardDesync: the board lost the server's state (item 25d)", () =
     expect(replay.d.show).not.toHaveBeenCalled();
     expect(handleBoardDesync(deps({ storage: null }).d)!.reload()).toBe("reload");
   });
+});
+
+it("the banner goes when the board was brought back", () => {
+  const dom = installMiniDom(), root = createRoot(dom.container as never);
+  try {
+    const events = new EventBus<any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
+    act(() => root.render(<BoardDesyncBanner duel={{ events } as never} />));
+    const banners = () => findAll(dom.container, (el) => el.className === "ygo-board-desync").length;
+    act(() => events.dispatch("board-desync", { notice: { message: "m", reloadLabel: "r", reload: () => "told" } }));
+    expect(banners()).toBe(1);
+    act(() => events.dispatch("board-desync", { notice: null }));
+    expect(banners()).toBe(0);
+  } finally {
+    act(() => root.unmount());
+    dom.restore();
+  }
 });

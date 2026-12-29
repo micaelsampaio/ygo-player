@@ -15,6 +15,12 @@ import { inRecover, type RecoverDuel } from "./recover";
 
 export { YGOCommandsControllerState };
 
+/** The defeat, waiting or on its way to the screen: it opens the result, which a skipped move does not. */
+function endsDuel(command: ControllerCommand | undefined): boolean {
+  return command?.handler?.name === "admit_defeat_command"
+    || (command instanceof Exec && command.commandType === "AdmitDefeatCommand");
+}
+
 export class YGOCommandsController extends YGOComponent {
   private state: YGOCommandsControllerState;
   private recovering: boolean;
@@ -23,6 +29,9 @@ export class YGOCommandsController extends YGOComponent {
 
   private commandsQueue: ControllerCommand[];
   private currentCommand: ControllerCommand | undefined;
+
+  /** A move failed, or was refused, while catching up, since the last skip or refresh began. */
+  public drainFailed = false;
 
   private pauseRequestedCommandId: boolean | number;
   private timerOnCompleteEvent: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +85,32 @@ export class YGOCommandsController extends YGOComponent {
     return !!this.currentCommand?.handler;
   }
 
+  /** How many entries wait behind the one that plays: up to about a second each at normal speed. */
+  get waiting() {
+    return this.commandsQueue.length;
+  }
+
+  /**
+   * Catches the board up with everything that waits, at once and without animations or sounds. A
+   * defeat still plays as usual. Nothing waits (a second click): nothing happens.
+   */
+  public skipToNow() {
+    if (this.recovering || !this.isBusy() || endsDuel(this.currentCommand)) return;
+    const defeat = this.commandsQueue.findIndex(endsDuel);
+    const rest = defeat === -1 ? [] : this.commandsQueue.splice(defeat);
+    this.drainFailed = false;
+    const caughtUp = inRecover(this.duel, () => { });
+    this.commandsQueue.push(...rest);
+    // Nobody saw the move that failed go wrong, and the board may not be the server's any more.
+    if (caughtUp && this.drainFailed) this.duel.serverActions.refreshDuel(new Error("a skipped move failed"));
+    this.processNextCommand();
+  }
+
+  /** The defeat plays now, or waits. */
+  public isEnding() {
+    return endsDuel(this.currentCommand) || this.commandsQueue.some(endsDuel);
+  }
+
   getState() {
     return this.state;
   }
@@ -119,6 +154,7 @@ export class YGOCommandsController extends YGOComponent {
         // Among the moves being caught up: the rest still plays, and a jump that failed is told.
         if (!this.recovering) throw error;
         this.duel.logger.error("YGOCommandsController", "command failed while catching up, skipping it", error, command);
+        this.drainFailed = true;
         if (!(command instanceof Exec)) this.duel.onBoardDesync?.(error);
       }
 
@@ -184,6 +220,7 @@ export class YGOCommandsController extends YGOComponent {
   }
 
   finishCurrentCommand() {
+    if (this.currentCommand instanceof Exec && this.currentCommand.missing) this.drainFailed = true;
     this.currentCommand?.finish();
     this.currentCommand = undefined;
   }
@@ -230,6 +267,8 @@ export class YGOCommandsController extends YGOComponent {
       isCommandCompleted = true;
 
       if (this.isRecovering()) return;
+      // Late, from an animation that was cut short: the one that plays now is not its own to end.
+      if (this.currentCommand?.handler !== handlerInstance) return;
 
       this.clearTimers();
 
@@ -255,6 +294,8 @@ export class YGOCommandsController extends YGOComponent {
       loop?: boolean;
       onComplete?: () => void;
     }) => {
+      // An animation cut short runs to its end in one go: not all its sounds at once.
+      if (this.isRecovering()) return;
       // TODO SAVE CURRENT SOUNDS PLAYING
       this.duel.soundController.playSound(options);
     }
@@ -305,10 +346,13 @@ export class YGOCommandsController extends YGOComponent {
     this.currentCommand?.finish();
     this.currentCommand = undefined;
 
-    if (this.tasks.length > 0) {
-      this.tasks.forEach((task) => this.duel.tasks.completeTask(task));
+    // The end of one task can start others (a card that moves, then activates).
+    for (let round = 0; this.tasks.length > 0 && round < 10; ++round) {
+      const tasks = this.tasks;
       this.tasks = [];
+      tasks.forEach((task) => this.duel.tasks.completeTask(task));
     }
+    this.tasks = [];
 
     while (this.commandsQueue.length > 0) {
       const cmd = this.commandsQueue.shift(); // FIFO — keep server order
@@ -316,7 +360,12 @@ export class YGOCommandsController extends YGOComponent {
       // a recover that called this half-started (item 25d).
       try {
         cmd?.exec();
+        if (cmd instanceof Exec && cmd.missing) {
+          this.drainFailed = true;
+          this.duel.logger.error("YGOCommandsController", "queued command refused while draining", cmd.commandType);
+        }
       } catch (error) {
+        this.drainFailed = true;
         this.duel.logger.error("YGOCommandsController", "queued command failed while draining, skipping it", error, cmd);
       }
       try {
