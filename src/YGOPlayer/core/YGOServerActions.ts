@@ -54,6 +54,10 @@ function commandIdOf(payload: unknown): number {
   return typeof id === "number" ? id : -1;
 }
 
+const typeOf = (payload: unknown) => (payload as ServerMessageFields | null | undefined)?.type ?? "";
+const isStep = (payload: unknown) => TIMELINE_MOVES.has(typeOf(payload));
+const isPause = (payload: unknown) => typeOf(payload) === "ygo:commands:pause";
+
 export class YGOServerActions extends YGOComponent {
   private timers: YGOTimerUtils;
   private nextPlayerActionCooldown: number;
@@ -227,9 +231,7 @@ export class YGOServerActions extends YGOComponent {
         return "gone";
       }
       const missed = res?.success && Array.isArray(res.commands) ? res.commands : [];
-      const pending = [...missed, ...resync.live]
-        .filter((command) => !this.playedIds.has(commandIdOf(command)))
-        .sort((x, y) => commandIdOf(x) - commandIdOf(y));
+      const pending = this.inOrder(missed, resync.live);
       this.resync = null;
       for (const command of pending) await this.playExec(command);
       if (res?.truncated) this.duel.events.dispatch("system-chat-message", { message: RESUME_TRUNCATED_MESSAGE });
@@ -241,13 +243,40 @@ export class YGOServerActions extends YGOComponent {
     }
   }
 
+  /**
+   * The commands the resume brought and those held meanwhile, each once, in the duel's order. A
+   * timeline step has no id of its own: the server gives a missed one its place, a held one goes
+   * before the next held command.
+   */
+  private inOrder(missed: unknown[], live: unknown[]): unknown[] {
+    // A server that sends the missed steps has these among them (a pause, which moves nothing, it never sends).
+    const held = missed.some(isStep) ? live.filter((command) => !isStep(command)) : live;
+    const places = new Map<unknown, number>();
+    let next = Number.MAX_SAFE_INTEGER;
+    for (const command of [...held].reverse()) {
+      if (isStep(command) || isPause(command)) places.set(command, next - 0.5);
+      else next = Math.min(next, commandIdOf(command));
+    }
+    const placeOf = (command: unknown) => places.get(command) ?? commandIdOf(command);
+    return [...missed, ...held]
+      .filter((command) => !this.playedIds.has(commandIdOf(command)))
+      .sort((x, y) => placeOf(x) - placeOf(y));
+  }
+
+  /** Holds a live command until the resume after a reconnect is answered (see resync). */
+  private hold(command: unknown): void {
+    if (!this.resync) return;
+    this.resync.live.push(command);
+    // No resume started (the reconnect hook never came): never hold the duel forever.
+    if (!this.resuming && this.resync.live.length === 1) this.timers.setTimeout(() => void this.flushHeld(), HOLD_LIMIT_MS);
+  }
+
   /** Plays the held live commands when no resume took them over (see HOLD_LIMIT_MS). */
   private async flushHeld(): Promise<void> {
     const resync = this.resync;
     if (!resync || this.resuming) return;
     this.resync = null;
-    const held = resync.live.filter((c) => !this.playedIds.has(commandIdOf(c))).sort((x, y) => commandIdOf(x) - commandIdOf(y));
-    for (const command of held) await this.playExec(command);
+    for (const command of this.inOrder([], resync.live)) await this.playExec(command);
   }
 
   /** Plays a held or missed server:exec payload (never held again). */
@@ -498,7 +527,13 @@ export class YGOServerActions extends YGOComponent {
       return;
     }
 
-    if (eventName === "server:exec" && TIMELINE_MOVES.has(message?.type ?? "")) {
+    // Undo, redo, play, jump and pause wait for the missed moves too: each starts from a move of the duel.
+    if (eventName === "server:exec" && this.resync && (isStep(data) || isPause(data))) {
+      this.hold(data);
+      return;
+    }
+
+    if (eventName === "server:exec" && isStep(data)) {
       // After the move is queued below.
       if (!this.duel.rebuilding) this.timers.setTimeout(() => this.onTimelineMoved(), 1);
     }
@@ -560,9 +595,7 @@ export class YGOServerActions extends YGOComponent {
       if (payload.type === "ygo:commands:exec") {
         // Held until the resume after a reconnect is answered (see resync).
         if (this.resync) {
-          this.resync.live.push(payload);
-          // No resume started (the reconnect hook never came): never hold the duel forever.
-          if (!this.resuming && this.resync.live.length === 1) this.timers.setTimeout(() => void this.flushHeld(), HOLD_LIMIT_MS);
+          this.hold(payload);
           return;
         }
         if (this.playedIds.has(commandIdOf(payload))) return;
