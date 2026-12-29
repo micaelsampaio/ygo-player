@@ -123,6 +123,7 @@ export class YGOServerActions extends YGOComponent {
   public playEarly(): void {
     const early = this.early;
     this.early = [];
+    this.duel.commands.drainFailed = false;
     for (const { payload, boardBuilt } of early) {
       const { type, data } = payload as { type?: string; data?: { command?: { type?: string } } };
       const play = () => { void this.processServerCommand("server:exec", payload); };
@@ -131,6 +132,7 @@ export class YGOServerActions extends YGOComponent {
       else play();
     }
     if (early.length) this.duel.updateField();
+    if (this.duel.commands.drainFailed) this.askAfterFailedMove(new Error("a move that came while the page loaded failed"));
   }
 
   /** The board resync was offered for an out-of-sync refusal (once per duel, no loop). */
@@ -368,7 +370,8 @@ export class YGOServerActions extends YGOComponent {
     if (this.refresh || this.askingForMove || this.failedMoveTimer) return;
     const ask = () => {
       this.failedMoveTimer = undefined;
-      if (this.duel.commands.isEnding()) return; // the result is about to show
+      // The result shows, or is about to; or the server no longer has the duel.
+      if (this.duel.commands.isEnding() || !this.duel.isGameActive || this.duel.connectionLost) return;
       if (this.resync) this.failedMoveTimer = setTimeout(ask, 1000);
       else this.refreshDuel(error);
     };
@@ -390,7 +393,12 @@ export class YGOServerActions extends YGOComponent {
    */
   private async takeRefresh(gameState: YGOServerGameStateData): Promise<void> {
     if (!this.refresh) return; // given up
-    if (this.duel.commands.isEnding()) return this.giveUpRefresh();
+    // The result is about to show: this board stays.
+    if (this.duel.commands.isEnding()) {
+      clearTimeout(this.refresh.timer);
+      this.refresh = null;
+      return;
+    }
     // The start of the duel is long past.
     const moves = gameState.commands.filter(({ type }) => type !== "ygo:replay:start");
     let played: Promise<void>[] = [];
@@ -642,6 +650,7 @@ export class YGOServerActions extends YGOComponent {
 
     if (eventName === "server:game-state") {
       const gameState = data as YGOServerGameStateData;
+      this.early = []; // the state has all that came before it: an undo would play twice
       await this.duel.createYGO(gameState);
 
       if (gameState.commands.length > 0) {

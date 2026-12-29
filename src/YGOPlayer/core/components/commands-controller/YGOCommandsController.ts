@@ -386,6 +386,7 @@ export class YGOCommandsController extends YGOComponent {
 
   public endRecover() {
     this.recovering = false;
+    this.duel.onCaughtUp?.();
   }
 
   public clearCommandsQueue() {

@@ -10,18 +10,24 @@ export function moveFailed({ ygo }: YGODuel, commandId: number): void {
   failedMoves.set(ygo, failed.add(commandId));
 }
 
-/** The moves not in this page's list because the board was already where they lead, each with the move before it. */
-const alreadyThere = new WeakMap<YGODuel["ygo"], Map<number, number>>();
+/** The moves not in this page's list because the board was already where they lead, each with the
+ * moves before it: ygo-core puts a pass at the end of the list, after undone moves too. */
+const alreadyThere = new WeakMap<YGODuel["ygo"], Map<number, number[]>>();
 
 /** The core refused a move of the server, and the board is where the move leads anyway. */
 export function moveAlreadySo({ ygo }: YGODuel, commandId: number): void {
   const moves = alreadyThere.get(ygo) ?? new Map();
-  alreadyThere.set(ygo, moves.set(commandId, ygo.peek()?.commandId ?? -1));
+  alreadyThere.set(ygo, moves.set(commandId, ygo.commands.map((command) => command.commandId)));
 }
 
-/** Where a step that names this move starts from here: the move before it when that one was already so. */
+/**
+ * Where a step that names this move starts from here. One that was already so: the nearest move before it
+ * that is still in the list (a new move cuts off the undone ones), or the start of the duel.
+ */
 export function placeOf({ ygo }: YGODuel, commandId: number): number {
-  return ygo.commands.indexOfById(commandId) === -1 ? alreadyThere.get(ygo)?.get(commandId) ?? commandId : commandId;
+  const has = (id: number) => ygo.commands.indexOfById(id) !== -1;
+  const before = has(commandId) ? undefined : alreadyThere.get(ygo)?.get(commandId);
+  return before ? before.filter(has).at(-1) ?? -1 : commandId;
 }
 
 /**

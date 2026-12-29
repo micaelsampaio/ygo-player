@@ -153,6 +153,36 @@ describe.each(Object.keys(ROOMS) as RoomKind[])("undone moves stay undone when t
     expect(duel.events.dispatch).toHaveBeenCalledWith("update-game-ui-config", { startReplay: true });
   });
 
+  it("an undo that came before the state, which has it and a move after it, is not played again", async () => {
+    const r = room(kind);
+    const duel = await r.open();
+    Object.assign(duel, { started: false, boardBuilt: false, showEndIfAlreadyOver() { } });
+    r.draw(); r.draw(); r.draw();
+    r.send("previous", {});
+    r.draw();
+    duel.serverActions.playedIds.clear();
+    await duel.serverActions.server.getGameState();
+    await vi.advanceTimersByTimeAsync(10);
+    duel.boardBuilt = true;
+    duel.startDuel();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(board(duel.ygo)).toEqual(board(r.core));
+  });
+
+  it("a move that fails among those that came while the page loaded: the duel is asked for again", async () => {
+    const r = room(kind);
+    const duel = await r.open();
+    Object.assign(duel, { started: false, boardBuilt: false, isGameActive: true, showEndIfAlreadyOver() { } });
+    r.draw(); r.draw();
+    const { exec } = duel.ygo;
+    duel.ygo.exec = (command: any) => { duel.ygo.exec = exec; return { command, success: false }; };
+    duel.boardBuilt = true;
+    duel.startDuel();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(board(duel.ygo)).toEqual(board(r.core));
+    expect(duel.onBoardDesync).not.toHaveBeenCalled();
+  });
+
   it.each([100, 400, 499])("draws and undos %i ms after a live start", async (wait) => {
     const r = room(kind, { started: false });
     const duel = await r.open();

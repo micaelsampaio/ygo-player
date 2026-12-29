@@ -18,6 +18,7 @@ import { YGODuel } from "../../YGODuel";
 import { YGOPlayerLogger } from "../../YGOPlayerLogger";
 import { YGODuelScene } from "../../YGODuelScene";
 import { Exec } from "./exec";
+import { inRecover } from "./recover";
 import { YGOCommandsController } from "./YGOCommandsController";
 
 const command = (id: number, type = "DuelPhaseCommand") => {
@@ -223,6 +224,23 @@ describe("YGODuel.skipToNow", () => {
     t.duel.skipToNow();
     expect(t.duel.passPriority).toHaveBeenCalledTimes(2);
   });
+});
+
+it("a load, an undo or a jump passes once at its end too, and only when priority is with this player then", () => {
+  const t = setup();
+  const on: Record<string, any> = {};
+  t.duel.ygo.events = { on: (name: string, cb: any) => { on[name] = cb; } };
+  t.duel.bindCoreEvents();
+  t.duel.continuousAccept = true;
+  t.duel.passPriority = vi.fn();
+  const mine = t.duel.ygo.state.turnPriority;
+  const goesBy = (...priorities: number[]) => inRecover(t.duel, () => priorities.forEach((p) => { t.duel.ygo.state.turnPriority = p; on["set-duel-turn-priority"](); }));
+  goesBy(mine, 1 - mine, mine, 1 - mine);
+  expect(t.duel.passPriority).not.toHaveBeenCalled();
+  goesBy(mine, 1 - mine, mine);
+  expect(t.duel.passPriority).toHaveBeenCalledTimes(1);
+  goesBy();
+  expect(t.duel.passPriority).toHaveBeenCalledTimes(1);
 });
 
 describe("the opponent's \"Keep going\" sign after a skip", () => {

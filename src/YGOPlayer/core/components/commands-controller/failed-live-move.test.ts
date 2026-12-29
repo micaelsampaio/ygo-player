@@ -130,6 +130,30 @@ describe("a move of the server that fails here as it plays", () => {
     expect(told(r)).toBe(0);
   });
 
+  it("the defeat comes before the answer: the result shows, without the notice", async () => {
+    const r = await room({ answer: false });
+    fails(r);
+    await vi.advanceTimersByTimeAsync(100);
+    r.exec("AdmitDefeatCommand", { player: 0 });
+    r.late[0]();
+    await r.settle();
+    expect(told(r)).toBe(0);
+  });
+
+  it.each([["ended", { isGameActive: false }], ["is gone on the server", { connectionLost: true }]])("a question still to be sent when the duel %s is not", async (_, now) => {
+    const r = await room();
+    fails(r);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(r.asked).toHaveLength(2);
+    r.failLive("NormalSummonCommand", "refuses"); // within the gap: it waits
+    r.summon(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    Object.assign(r.duel, now);
+    await r.settle();
+    expect(r.asked).toHaveLength(2);
+    expect(told(r)).toBe(0);
+  });
+
   it("a step forward that fails", async () => {
     const r = await room();
     r.draw(); r.draw(); r.send("previous", {});
@@ -177,6 +201,24 @@ describe("a pass the core refuses because priority is with that player already",
     expect(r.asked).toHaveLength(1);
     expect(told(r)).toBe(0);
   });
+});
+
+it("a pass that was already so, said with undone moves ahead: its place is after them, until a new move cuts them off", async () => {
+  for (const cut of [false, true]) {
+    const r = await room();
+    const undo = () => r.send("previous", {}), redo = () => r.send("next", {});
+    r.draw(); r.draw(); undo();
+    await r.settle();
+    const player = 1 - r.core.state.turnPriority;
+    r.duel.ygo.state.turnPriority = player;
+    r.exec("PlayerPriorityCommand", { player }, 1 - player);
+    if (cut) { r.draw(1); undo(); undo(); redo(); } else redo();
+    undo();
+    await r.settle();
+    const [page, server] = [r.duel.ygo, r.core].map((core) => board(core).fields);
+    expect(page).toEqual(server);
+    expect(r.asked).toHaveLength(1);
+  }
 });
 
 /** More by hand: DUELS=2000 npx vitest run failed-live-move. */
