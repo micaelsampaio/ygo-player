@@ -373,7 +373,7 @@ export class YGOServerActions extends YGOComponent {
    * once the line is back. Not for a replay, which has no other board to ask for.
    */
   public askAfterFailedMove(error: unknown): void {
-    if (this.duel.config?.gameMode === "REPLAY") return;
+    if (this.duel.config?.gameMode === "REPLAY" || this.overOrEnding()) return;
     if (this.refreshFailed) {
       this.duel.onBoardDesync(error);
       return;

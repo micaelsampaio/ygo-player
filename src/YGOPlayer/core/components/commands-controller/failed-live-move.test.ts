@@ -147,6 +147,10 @@ describe("a move of the server that fails here as it plays", () => {
     r.duel.isGameActive = false;
     await vi.advanceTimersByTimeAsync(RESUME_TIMEOUT_MS + 1000);
     expect(told(r)).toBe(0);
+    r.failLive("NormalSummonCommand", "refuses"); // one more, after the end
+    r.summon(2);
+    await r.settle();
+    expect(told(r)).toBe(0);
   });
 
   it.each([["ended", { isGameActive: false }], ["is gone on the server", { connectionLost: true }]])("a question still to be sent when the duel %s is not", async (_, now) => {
