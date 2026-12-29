@@ -53,6 +53,7 @@ import { YGOPlayerLogger } from "./YGOPlayerLogger";
 import { handleBoardDesync } from "../domain/board-desync";
 import { inRecover } from "./components/commands-controller/recover";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
+import { keepChatBeforeItsPass } from "./chat-pass-order";
 import type { YGOEndGameInfo } from "../domain/end-game";
 import type { YGOAssistActions } from "../types";
 import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
@@ -390,6 +391,8 @@ export class YGODuel {
       this.events.dispatch("render-ui");
       this.commands.processYGOLog(evenlLog);
     });
+
+    this.ygo.events.on("command-executed", ({ command }) => keepChatBeforeItsPass(this.ygo, command));
 
     this.ygo.events.on("update-logs", (data) => {
       this.events.dispatch("logs-updated", data);

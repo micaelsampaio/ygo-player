@@ -64,7 +64,7 @@ describe("YGODuel.createYGO", () => {
     expect(core.props.options.shuffleDecks).toBe(false);
     expect(core.props.cdnUrl).toBe("cdn");
     expect([duel.config.options.showCards, duel.config.autoChangePlayer]).toEqual([true, true]);
-    expect([...core.handlers.keys()]).toEqual(["new-log", "update-logs", "set-duel-turn", "set-duel-turn-priority", "player-remote-action"]);
+    expect([...core.handlers.keys()]).toEqual(["new-log", "command-executed", "update-logs", "set-duel-turn", "set-duel-turn-priority", "player-remote-action"]);
     expect(log).toEqual(["events.on enable-game-actions", "events.on disable-game-actions", "loadingTask.complete"]);
 
     log.length = 0;
