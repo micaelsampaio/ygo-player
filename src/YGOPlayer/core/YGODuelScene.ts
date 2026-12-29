@@ -210,22 +210,39 @@ export class YGODuelScene {
         this.createFieldButtons();
 
 
-        this.duel.ygo.events.on("player-remote-action", data => {
-            if (this.duel.commands.isRecovering()) return;
-            if (data.action === YGOPlayerRemoteActions.CancelContinuousOK) {
-                const prev = this.persistentActionSprite.get(data.player);
-                if (prev) { prev.visible = false; this.persistentActionSprite.set(data.player, null); }
-                return;
-            }
-            if (data.action === YGOPlayerRemoteActions.RevealExtraDeck || data.action === YGOPlayerRemoteActions.PickExtraDeckCard) {
-                return;
-            }
-            this.processPlayerAction(data);
-        })
+        this.duel.ygo.events.on("player-remote-action", data => this.onRemoteAction(data));
 
         this.duel.ygo.events.on("set-duel-turn", () => {
             this.clearPersistentActionSprites();
         })
+    }
+
+    private onRemoteAction(data: Parameters<YGODuelScene["processPlayerAction"]>[0]) {
+        if (data.action === YGOPlayerRemoteActions.CancelContinuousOK) {
+            this.hidePersistentActionSprite(data.player);
+            return;
+        }
+        if (data.action === YGOPlayerRemoteActions.RevealExtraDeck || data.action === YGOPlayerRemoteActions.PickExtraDeckCard) {
+            return;
+        }
+        // While catching up only the sign that stays on the board counts: the last action says whether it is there.
+        if (this.duel.commands.isRecovering() && !this.isPersistentAction(data)) {
+            this.hidePersistentActionSprite(data.player);
+            return;
+        }
+        this.processPlayerAction(data);
+    }
+
+    /** The opponent's "Keep going" sign stays until they do something else. */
+    private isPersistentAction({ player, action }: { player: number, action: YGOPlayerRemoteActions }) {
+        return action === YGOPlayerRemoteActions.ContinuousOK && !this.duel.perspective.isPlayerPOV(player);
+    }
+
+    private hidePersistentActionSprite(player: number) {
+        const sprite = this.persistentActionSprite.get(player);
+        if (!sprite) return;
+        sprite.visible = false;
+        this.persistentActionSprite.set(player, null);
     }
 
     private createEffects() {
@@ -299,16 +316,18 @@ export class YGODuelScene {
     private processPlayerAction({ player, action }: { player: number, action: YGOPlayerRemoteActions }) {
 
         // Clear any persistent ContinuousOK sprite when a new action comes in
-        const prevPersistent = this.persistentActionSprite.get(player);
-        if (prevPersistent) {
-            prevPersistent.visible = false;
-            this.persistentActionSprite.set(player, null);
-        }
+        this.hidePersistentActionSprite(player);
 
         const pool = this.playerActionsPool.get(player)!;
         const actionPool = pool.get(action);
         let obj = actionPool?.find(obj => !obj.visible);
         let position = new THREE.Vector3(-1, 0, 7.5);
+        // Every use, not only a new sprite's: a reused one must not keep the default height.
+        if (this.duel.perspective.isPlayerPOV(player)) {
+            position.y = this.duel.fields[this.duel.perspective.localSide].hand.getCardHandPivot() + 4
+        } else {
+            position.y = this.duel.fields[1 - this.duel.perspective.localSide].hand.getCardHandPivot() - 4
+        }
 
         if (!obj) {
             const coords = ATLAS_1_COORDS[action] || ATLAS_1_COORDS.ok;
@@ -326,14 +345,12 @@ export class YGODuelScene {
             this.duel.core.scene.add(spriteBg);
 
             obj = spriteBg;
-
-            if (this.duel.perspective.isPlayerPOV(player)) {
-                position.y = this.duel.fields[this.duel.perspective.localSide].hand.getCardHandPivot() + 4
-            } else {
-                position.y = this.duel.fields[1 - this.duel.perspective.localSide].hand.getCardHandPivot() - 4
-            }
+            // Kept for the next action of this kind once it is hidden (nothing filled the pool before).
+            if (actionPool) actionPool.push(obj);
+            else pool.set(action, [obj]);
         }
 
+        obj.visible = true;
         obj.scale.set(0.2, 0.2, 0.2);
         obj.position.copy(position);
 
@@ -356,7 +373,7 @@ export class YGODuelScene {
             this.duel.soundController.playSound({ key: soundPath, volume: 0.4 });
         }
 
-        const isContinuous = action === YGOPlayerRemoteActions.ContinuousOK && !this.duel.perspective.isPlayerPOV(player);
+        const isContinuous = this.isPersistentAction({ player, action });
 
         if (isContinuous) {
             this.persistentActionSprite.set(player, obj);

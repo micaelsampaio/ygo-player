@@ -136,6 +136,10 @@ export class TargetCardEventHandler extends YGOCommandHandler {
 
         duel.core.scene.remove(cardSelectionMesh);
         duel.core.scene.remove(cardSelectionMesh2);
+        // Created for this target alone (the two meshes share the geometry).
+        cardSelection.dispose();
+        material.dispose();
+        material2.dispose();
         this.props.onCompleted();
       })
     );

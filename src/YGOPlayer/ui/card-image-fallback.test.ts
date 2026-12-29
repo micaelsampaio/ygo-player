@@ -61,4 +61,15 @@ describe("card image fallbacks (item 38)", () => {
     expect(cardImageFallbacks(duel, { id: 0, name: "Unknown Card", type: "Unknown", frameType: "unknown" })).toEqual(back);
     expect(cardImageFallbacks(duel, { id: 7, name: " " })).toEqual(back);
   });
+
+  it("an <img> that shows another card later gets that card's chain from the start", () => {
+    const img = fakeImg("https://cdn.test/images/cards/1.jpg");
+    const fail = (card: object) => onCardImageError(duel, card)({ currentTarget: img } as never);
+    const known = (name: string) => ({ id: 1, name, type: "Normal Monster", frameType: "normal", typeline: [], atk: 1, def: 1 });
+    fail(known("One"));
+    expect(img.src).toMatch(/^data:image\/svg\+xml/);
+    img.src = "https://cdn.test/images/cards/2.jpg"; // React gives the same node a new card
+    fail(known("Two"));
+    expect(decodeURIComponent(img.src)).toContain("Two");
+  });
 });

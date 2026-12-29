@@ -153,6 +153,32 @@ describe.each(Object.keys(ROOMS) as RoomKind[])("undone moves stay undone when t
     expect(duel.events.dispatch).toHaveBeenCalledWith("update-game-ui-config", { startReplay: true });
   });
 
+  it.each([100, 400, 499])("draws and undos %i ms after a live start", async (wait) => {
+    const r = room(kind, { started: false });
+    const duel = await r.open();
+    r.start();
+    await vi.advanceTimersByTimeAsync(wait);
+    const hand = r.core.state.fields[0].hand.length;
+    r.draw();
+    r.draw();
+    r.send("previous", {});
+    r.send("previous", {});
+    const before = board(r.core);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(board(r.core)).toEqual(before);
+    expect(board(duel.ygo)).toEqual(before);
+    expect(r.core.state.fields[0].hand).toHaveLength(hand);
+  });
+
+  it("a duel that starts without moves asks for no \"play\"", async () => {
+    const r = room(kind, { started: false });
+    const duel = await r.open();
+    const play = vi.spyOn(duel.serverActions.controls, "play");
+    r.start();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it("a plain move that fails among them is only logged, and the moves after it still play", async () => {
     const r = room(kind);
     r.draw(); r.draw();
@@ -202,31 +228,51 @@ describe("the notice of a board out of step", () => {
   });
 });
 
-describe("a saved replay", () => {
+/** A duel opened on this page alone with the moves of another one, as a saved replay or in the editor. */
+function openWithMoves(gameMode: "REPLAY" | "EDITOR") {
+  const live = room("open");
+  live.draw(); live.draw(); live.draw();
+  const { commands } = live.core.getReplayData();
+  const client = new LocalYGOPlayerClient("p0", YGOClientType.PLAYER);
+  const players = [0, 1].map((p) => ({ name: `p${p}`, mainDeck: Array.from({ length: 40 }, (_, i) => card(100 * p + i + 1)), extraDeck: [] }));
+  const { ygo } = new LocalYGOPlayerServer(client, { players, commands, options: { shuffleDecks: false } } as any).game;
+  const duel = pageOf((event, data) => client.send(event, data), gameMode);
+  Object.assign(duel, { started: false, boardBuilt: false, showEndIfAlreadyOver() { } });
+  client.onMessage((event, data) => { void duel.serverActions.processServerCommand(event, data); });
+  client.send("server:game-state");
+  return { live: live.core, client, ygo, duel };
+}
+
+describe.each(["REPLAY", "EDITOR"] as const)("a duel opened with moves of its own (%s)", (gameMode) => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
   it("plays by itself to its end once its page is up", async () => {
-    const live = room("open");
-    live.draw(); live.draw(); live.draw();
-    const { commands } = live.core.getReplayData();
-    const client = new LocalYGOPlayerClient("p0", YGOClientType.PLAYER);
-    const players = [0, 1].map((p) => ({ name: `p${p}`, mainDeck: Array.from({ length: 40 }, (_, i) => card(100 * p + i + 1)), extraDeck: [] }));
-    const server = new LocalYGOPlayerServer(client, { players, commands, options: { shuffleDecks: false } } as any).game;
-    const duel = pageOf((event, data) => client.send(event, data), "REPLAY");
-    Object.assign(duel, { started: false, boardBuilt: false });
-    client.onMessage((event, data) => { void duel.serverActions.processServerCommand(event, data); });
-    client.send("server:game-state");
+    const { live, ygo, duel } = openWithMoves(gameMode);
     // A slow page: its board takes ten seconds, its screen two more.
     await vi.advanceTimersByTimeAsync(10000);
     duel.boardBuilt = true;
     duel.serverActions.server.setClientReady();
     await vi.advanceTimersByTimeAsync(2000);
     duel.startDuel();
-    expect(server.ygo.state.fields[0].hand).toHaveLength(0);
+    expect(ygo.state.fields[0].hand).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(20000);
-    expect(server.ygo.hasNextCommand()).toBe(false);
-    expect(board(server.ygo)).toEqual(board(live.core));
-    expect(board(duel.ygo)).toEqual(board(live.core));
+    expect(ygo.hasNextCommand()).toBe(false);
+    expect(board(ygo)).toEqual(board(live));
+    expect(board(duel.ygo)).toEqual(board(live));
+  });
+
+  it("does not play by itself when somebody moved it right after the start", async () => {
+    const { client, ygo, duel } = openWithMoves(gameMode);
+    await vi.advanceTimersByTimeAsync(1);
+    duel.boardBuilt = true;
+    duel.serverActions.server.setClientReady();
+    duel.startDuel();
+    client.send("server:exec", { type: "ygo:commands:goto_command", data: { commandId: duel.ygo.commands.at(3).commandId } });
+    const before = board(ygo);
+    expect(ygo.hasNextCommand()).toBe(true);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(board(ygo)).toEqual(before);
+    expect(board(duel.ygo)).toEqual(before);
   });
 });

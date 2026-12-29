@@ -32,7 +32,7 @@ export class BattlePhaseController extends YGOComponent {
         this.enabled = true;
       } else {
         this.enabled = false;
-        this.attackButtons.values().forEach(attackButton => attackButton.hide());
+        this.attackButtons.forEach(attackButton => attackButton.hide());
       }
     })
 
@@ -71,7 +71,7 @@ export class BattlePhaseController extends YGOComponent {
   }
 
   private hideBattlePhaseIcons() {
-    this.attackButtons.values().forEach(button => button.hide());
+    this.attackButtons.forEach(button => button.hide());
   }
 
   private showBattlePhaseIcons(turnPlayer: number) {
@@ -79,7 +79,7 @@ export class BattlePhaseController extends YGOComponent {
     const rotation = new THREE.Euler(0, 0, rotationOffset);
     const engineOnly = this.duel.gameActions.attacksThroughEngineOnly();
 
-    this.attackButtons.values().forEach(attackButton => {
+    this.attackButtons.forEach(attackButton => {
       const isVisible = attackButton.cardZone.hasCard() && attackButton.cardZone.zoneData.player === turnPlayer && YGOGameUtils.isFaceUp(attackButton.cardZone.getCardReference()!)
         // Assisted Mode: only the monsters the engine lists as attackers now.
         && (!engineOnly || this.duel.gameActions.canAttackThroughEngine(attackButton.cardZone.zone));

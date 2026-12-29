@@ -19,7 +19,7 @@ export function BoardDesyncBannerView({ notice, onReload }: { notice: BoardDesyn
 export function BoardDesyncBanner({ duel }: { duel: YGODuel }) {
   const [notice, setNotice] = useState<BoardDesyncNotice | null>(null);
   useEffect(() => {
-    const onDesync = (payload: { notice: BoardDesyncNotice }) => setNotice(payload.notice);
+    const onDesync = (payload: { notice: BoardDesyncNotice | null }) => setNotice(payload.notice);
     duel.events.on("board-desync", onDesync);
     return () => duel.events.off("board-desync", onDesync);
   }, [duel]);

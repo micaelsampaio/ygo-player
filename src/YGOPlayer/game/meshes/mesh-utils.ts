@@ -38,6 +38,16 @@ function getUnitPlaneGeometry(): THREE.PlaneGeometry {
 }
 
 /**
+ * Frees the shared unit plane's GPU copy and lets go of the renderer that drew it (three keeps a
+ * dispose listener on the geometry that points back at the renderer, so a module-level plane kept
+ * every closed board's renderer alive). The plane stays usable: another open board draws it again
+ * and three uploads it anew.
+ */
+export function disposeSharedUnitPlane() {
+    unitPlaneGeometry?.dispose();
+}
+
+/**
  * Take a one-shot effect mesh out of the scene and free its material (and its own
  * geometry, unless it uses the shared unit plane). Textures come from the asset cache
  * and are left alone.

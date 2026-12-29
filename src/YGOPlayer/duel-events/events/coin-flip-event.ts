@@ -129,6 +129,8 @@ export class CoinFlipEventHandler extends YGOCommandHandler {
             ),
             new CallbackTransition(() => {
               duel.core.scene.remove(particle);
+              geometry.dispose();
+              material.dispose();
             })
           );
 
@@ -143,6 +145,7 @@ export class CoinFlipEventHandler extends YGOCommandHandler {
       new CallbackTransition(() => {
         coin.visible = false;
         coin.position.set(0, 0, -10);
+        particleTexture.dispose();
         this.props.onCompleted();
       })
     );

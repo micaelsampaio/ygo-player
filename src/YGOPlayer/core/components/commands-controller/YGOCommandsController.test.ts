@@ -201,14 +201,15 @@ describe("YGOCommandsController", () => {
       expect(controller.isBusy()).toBe(false);
     });
 
-    it("a requested pause rewinds to the paused command once the queue drains", () => {
+    it("a pause stops the playing and leaves the board where it is", () => {
       const { duel } = createDuel();
       duel.ygo.peek.mockReturnValue({ commandId: 3 } as any);
       const controller = new YGOCommandsController(duel as any);
+      Object.assign(duel, { commands: controller });
       controller.setState(YGOCommandsControllerState.PLAYING);
-      controller.pause({ commandId: 5 });
-      controller.processNextCommand();
-      expect(duel.ygo.goToCommand).toHaveBeenCalledWith(5);
+      controller.pause();
+      vi.runAllTimers();
+      expect(duel.ygo.goToCommand).not.toHaveBeenCalled();
       expect(controller.isRecovering()).toBe(false);
       expect(controller.getState()).toBe(YGOCommandsControllerState.IDLE);
       expect(duel.serverActions.controls.play).not.toHaveBeenCalled();
@@ -231,7 +232,7 @@ describe("YGOCommandsController", () => {
       const { duel, dispatched } = createDuel();
       const hidden = () => { throw new Error('card "0 - undefined" not found in "S2-1"'); };
       const d: any = { ...duel, clearActions: vi.fn(), onBoardDesync: vi.fn() };
-      d.ygo = { ...duel.ygo, goToCommand: vi.fn(hidden), undo: vi.fn(), redo: vi.fn() };
+      d.ygo = { ...duel.ygo, goToCommand: vi.fn(hidden), undo: vi.fn(), redo: vi.fn(), commands: { indexOfById: () => 0 } };
       const controller = new YGOCommandsController(d);
       d.commands = controller;
       return { d, controller, dispatched };

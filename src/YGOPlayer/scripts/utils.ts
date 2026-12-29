@@ -62,6 +62,17 @@ export function removeFocusFromActiveElement() {
     }
 }
 
+/** onMouseDown of a button: a mouse click doesn't leave the focus on it, so Space keeps its own job. Tab still reaches it. */
+export function keepFocusOff(e: { preventDefault(): void }) {
+    e.preventDefault();
+}
+
+/** The focus is on a button or a list, which answers Space itself. */
+export function focusAnswersSpace(): boolean {
+    const focused = document.activeElement;
+    return focused instanceof HTMLButtonElement || focused instanceof HTMLSelectElement;
+}
+
 export function chunkRandomly<T>(arr: T[], maxGroups: number): T[][] {
     if (arr.length === 0) return [];
     if (maxGroups <= 1) return [arr];

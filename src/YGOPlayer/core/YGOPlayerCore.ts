@@ -5,6 +5,7 @@ import { PostFx, PostFxOptions } from './render/post-fx';
 import { Font, FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { EventBus } from '../scripts/event-bus';
 import { getResolutionInfo } from '../scripts/use-device-resolution-info';
+import { disposeSharedUnitPlane } from '../game/meshes/mesh-utils';
 
 export interface YGOPlayerCoreEvents {
     resize: () => void;
@@ -238,6 +239,7 @@ export class YGOPlayerCore {
         this.eventsController.abort();
         this.destroyScene(this.scene);
         this.destroyScene(this.sceneOverlay);
+        disposeSharedUnitPlane();
         if (releaseGpu) {
             this.renderer.dispose();
             this.renderer.forceContextLoss();

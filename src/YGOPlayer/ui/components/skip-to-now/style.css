@@ -1,0 +1,33 @@
+/* Under the notices at the top, over the board: the phase, turn and waiting banners stay clear of it. */
+.ygo-player-core .ygo-skip-to-now {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 107;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ygo-player-core .ygo-skip-to-now:hover {
+  background: rgb(37, 99, 235);
+}
+
+.ygo-player-core .ygo-skip-to-now[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ygo-player-core .ygo-skip-to-now:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}

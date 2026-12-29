@@ -14,7 +14,7 @@ function setup({ recovering = true } = {}) {
   };
   const dispatch = vi.fn();
   const duel: any = {
-    ygo: { state: { registerCardData: vi.fn() }, peek: () => null, options: {} },
+    ygo: { state: { registerCardData: vi.fn() }, peek: () => null, hasNextCommand: () => true, options: {} },
     commands,
     events: { dispatch },
   };
@@ -29,13 +29,18 @@ describe("YGOServerActions — server:exec payloads", () => {
     ["ygo:commands:previous", "previousCommand"],
     ["ygo:commands:next", "nextCommand"],
     ["ygo:commands:play", "play"],
-    ["ygo:commands:pause", "pause"],
     ["ygo:commands:goto_command", "goToCommand"],
   ] as const)("%s moves the timeline with its commandId", async (type, method) => {
     const { actions, commands } = setup();
     await actions.processServerCommand("server:exec", { type, data: { commandId: 7 } });
     expect(commands[method]).toHaveBeenCalledWith({ commandId: 7 });
     expect(commands.exec).not.toHaveBeenCalled();
+  });
+
+  it("ygo:commands:pause stops the playing", async () => {
+    const { actions, commands } = setup();
+    await actions.processServerCommand("server:exec", { type: "ygo:commands:pause", data: { commandId: 7 } });
+    expect(commands.pause).toHaveBeenCalledWith();
   });
 
   it("queues an executed command with its id and timestamp", async () => {
@@ -60,6 +65,17 @@ describe("YGOServerActions — server:exec payloads", () => {
     expect(dispatch).toHaveBeenCalledWith("update-game-ui-config", { startReplay: true });
     vi.advanceTimersByTime(3000);
     expect(play).toHaveBeenCalledTimes(plays);
+  });
+
+  it("remembers an undo it asked for until the server moves the timeline", async () => {
+    vi.useFakeTimers();
+    const { actions } = setup();
+    (actions as any).duel.ygo.hasPrevCommand = () => true;
+    actions.controls.previousCommand();
+    expect(actions.undoAskedAt).toBe(Date.now());
+    await actions.processServerCommand("server:exec", { type: "ygo:commands:goto_command", data: { commandId: 1 } });
+    vi.advanceTimersByTime(1);
+    expect(actions.undoAskedAt).toBe(0);
   });
 
   it("ignores unknown payload types", async () => {

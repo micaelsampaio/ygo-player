@@ -21,6 +21,18 @@ function setup(resume?: (lastCommandId: number) => Promise<unknown>) {
 
 const playedIds = (commands: { exec: ReturnType<typeof vi.fn> }) => commands.exec.mock.calls.map(([e]) => e.command.commandId);
 
+describe("YGOServerActions — moves received", () => {
+  it("counts each move the server sends, also one held during a resume", async () => {
+    const { actions, disconnect } = setup(async () => ({ success: true, commands: [] }));
+    await actions.processServerCommand("server:exec", exec(0));
+    await actions.processServerCommand("server:exec", exec(1));
+    expect(actions.movesReceived).toBe(2);
+    disconnect();
+    await actions.processServerCommand("server:exec", exec(2));
+    expect(actions.movesReceived).toBe(3);
+  });
+});
+
 describe("YGOServerActions — resuming after a reconnect", () => {
   it("asks from the newest command played before the drop and plays the missed ones, then the live ones, once and in order", async () => {
     let actions!: YGOServerActions;
@@ -175,5 +187,82 @@ describe("YGOServerActions — resuming after a reconnect", () => {
     expect(await refused.actions.resumeAfterReconnect()).toBe("failed");
     expect(refused.duel.connectionLost).toBe(false);
     expect(await setup().actions.resumeAfterReconnect()).toBe("failed");
+  });
+});
+
+describe("YGOServerActions — undo, redo, play and jumps while a reconnect is caught up", () => {
+  const step = (type: string, commandId: number, place?: number) => ({ type: `ygo:commands:${type}`, data: { commandId, ...(place === undefined ? {} : { command: { commandId: place } }) } });
+
+  /** The board's side: what it is told, in order. */
+  function board(resume: () => Promise<unknown>) {
+    const t = setup(resume);
+    const told: string[] = [];
+    Object.assign(t.commands, {
+      exec: (e: any) => told.push(`${e.command.commandId}`),
+      previousCommand: ({ commandId }: any) => told.push(`undo ${commandId}`),
+      nextCommand: ({ commandId }: any) => told.push(`redo ${commandId}`),
+      play: ({ commandId }: any) => told.push(`play ${commandId}`),
+      goToCommand: ({ commandId }: any) => told.push(`jump ${commandId}`),
+      pause: () => told.push("pause"),
+    });
+    const server = (...messages: unknown[]) => Promise.all(messages.map((m) => t.actions.processServerCommand("server:exec", m)));
+    return { ...t, told, server };
+  }
+
+  it("wait for the answer; one that is among the missed ones plays once, at its place", async () => {
+    const t = board(async () => {
+      await t.server(exec(4), step("previous", 4), step("goto_command", 1));
+      expect(t.told).toEqual(["0", "1", "2"]);
+      return { success: true, commands: [step("previous", 2, 2.5), exec(3), exec(4), step("previous", 4, 4.5), step("goto_command", 1, 4.5)] };
+    });
+    await t.server(exec(0), exec(1), exec(2));
+    t.disconnect();
+    expect(await t.actions.resumeAfterReconnect()).toBe("resumed");
+    expect(t.told).toEqual(["0", "1", "2", "undo 2", "3", "4", "undo 4", "jump 1"]);
+    await t.server(step("next", 1));
+    expect(t.told.at(-1)).toBe("redo 1");
+  });
+
+  it("an answer with moves only: the held ones play between the moves they came between", async () => {
+    const t = board(async () => {
+      await t.server(step("previous", 2), step("play", 1), exec(4), exec(3), step("goto_command", 0));
+      return { success: true, commands: [exec(1), exec(2), exec(4), exec(3)] };
+    });
+    await t.server(exec(0));
+    t.disconnect();
+    await t.actions.resumeAfterReconnect();
+    expect(t.told).toEqual(["0", "1", "2", "undo 2", "play 1", "3", "4", "jump 0"]);
+  });
+
+  it.each([
+    ["moves only", [exec(1), exec(2), exec(3)]],
+    ["steps too, but never a pause", [exec(1), exec(2), step("previous", 2, 2.5), exec(3)]],
+  ])("a pause waits for the missed moves as well, and is not lost: the answer has %s", async (_, commands) => {
+    const t = board(async () => {
+      await t.server(step("pause", 2), exec(3));
+      expect(t.told).toEqual(["0"]);
+      return { success: true, commands };
+    });
+    await t.server(exec(0));
+    t.disconnect();
+    await t.actions.resumeAfterReconnect();
+    expect(t.told.filter((e) => e !== "undo 2")).toEqual(["0", "1", "2", "pause", "3"]);
+  });
+
+  it("no resume came: they play with the held moves after the hold limit", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = board(async () => ({ success: true, commands: [] }));
+      await t.server(exec(0), exec(1));
+      t.disconnect();
+      await t.server(step("previous", 1), exec(2), step("previous", 2));
+      expect(t.told).toEqual(["0", "1"]);
+      expect(t.dispatch).not.toHaveBeenCalledWith("assist-refresh", {});
+      await vi.advanceTimersByTimeAsync(HOLD_LIMIT_MS + 1);
+      expect(t.told).toEqual(["0", "1", "undo 1", "2", "undo 2"]);
+      expect(t.dispatch).toHaveBeenCalledWith("assist-refresh", {});
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

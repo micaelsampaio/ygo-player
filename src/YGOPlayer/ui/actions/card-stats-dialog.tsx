@@ -22,6 +22,11 @@ const levelOptions = [
     { label: "12", value: "12" },
 ]
 
+/** The numbers the dialog shows for a card: a missing ATK / DEF reads 0, a missing level 1. */
+export function shownStats(card: Pick<Card, "currentAtk" | "currentDef" | "currentLevel">) {
+    return { atk: card.currentAtk || 0, def: card.currentDef || 0, level: card.currentLevel || 1 };
+}
+
 export function CardStatsDialog({ duel, card, player, originZone, clearAction }: { duel: YGODuel, card: Card, originZone: FieldZone, player: number, clearAction: () => void; }) {
 
     // A challenge's hidden card, on a board where one person plays both sides.
@@ -37,7 +42,8 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
         const newLevel = isNaN(Number(level)) ? undefined : Number(level);
 
         if (typeof newAtk !== "undefined" || typeof newDef !== "undefined") {
-            if (newAtk !== card.currentAtk || newDef !== card.currentDef) {
+            const shown = shownStats(card);
+            if ((typeof newAtk !== "undefined" && newAtk !== shown.atk) || (typeof newDef !== "undefined" && newDef !== shown.def)) {
                 duel.serverActions.ygo.exec({
                     command: new YGOCommands.ChangeCardAtkDefCommand({
                         player,
@@ -50,7 +56,7 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
             }
         }
 
-        if (typeof newLevel !== "undefined" && newLevel !== card.currentLevel) {
+        if (typeof newLevel !== "undefined" && newLevel !== shownStats(card).level) {
             duel.serverActions.ygo.exec({
                 command: new YGOCommands.ChangeCardLevelCommand({
                     player,
@@ -64,9 +70,10 @@ export function CardStatsDialog({ duel, card, player, originZone, clearAction }:
     }, [card, atk, def, level]);
 
     useEffect(() => {
-        setAtk((card.currentAtk || "0").toString());
-        setDef((card.currentDef || "0").toString());
-        setLevel((card.currentLevel || "1").toString());
+        const shown = shownStats(card);
+        setAtk(shown.atk.toString());
+        setDef(shown.def.toString());
+        setLevel(shown.level.toString());
     }, [card]);
 
     const isLink = YGOGameUtils.isLinkMonster(card);

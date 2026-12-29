@@ -39,10 +39,11 @@ import { YGOPlayerSettingsAdapter } from "./YGOPlayerSettings";
 import { fieldTheme } from "./field-themes";
 import { recolorModel } from "./field-theme-scene";
 import { HotKeyManager } from "../scripts/hotkey-manager";
+import { focusAnswersSpace } from "../scripts/utils";
 import { SETTINGS_MODAL_TYPE } from "../domain/settings-modal";
 import { BattlePhaseController } from "../actions/BattlePhaseController";
 import { ActionAttackSelection } from "../actions/ActionAttackSelection";
-import { YGOClient } from "ygo-core";
+import { YGOClient, type CardData } from "ygo-core";
 import { PromiseTask } from "../scripts/promise-task";
 import { YGOServerActions } from "./YGOServerActions";
 import { YGOPerspective, setActivePerspective } from "./YGOPerspective";
@@ -51,7 +52,9 @@ import { YGOAssistController } from "./YGOAssistController";
 import { YGOCoachController } from "./YGOCoachController";
 import { YGOPlayerLogger } from "./YGOPlayerLogger";
 import { handleBoardDesync } from "../domain/board-desync";
+import { inRecover } from "./components/commands-controller/recover";
 import { canDriveTurn, endTurn, goToNextPhase } from "../domain/phase-navigation";
+import { keepChatBeforeItsPass } from "./chat-pass-order";
 import type { YGOEndGameInfo } from "../domain/end-game";
 import type { YGOAssistActions } from "../types";
 import { currentCardImageEnvironment, prefersSmallCardImages, resolveCardImageMode } from "./card-images";
@@ -225,14 +228,18 @@ export class YGODuel {
   }
 
   public async createYGO(gameState: YGOServerGameStateData) {
-    const { playerIndex, otherPlayerIndex } = resolveLocalPlayer(gameState, this.client.username, this.client.type);
     const { ids, revealedCards, cardsData } = collectCardIds(gameState);
     await fetchCardsInto(cardsData, ids, {
       fetchCardsById: this.config.actions?.fetchCardsById?.bind(this.config.actions),
       apiUrl: this.config.apiUrl,
       onError: (error) => this.logger.error("YGODuel.createYGO", "could not download the duel's card data", error),
     });
+    this.buildYGO(gameState, cardsData, revealedCards);
+    this.openYGO(gameState);
+  }
 
+  /** This page's copy of the duel, before its first move. */
+  private buildYGO(gameState: YGOServerGameStateData, cardsData: Map<number, CardData>, revealedCards: CardData[]) {
     const players = buildCorePlayers(gameState, cardsData);
     const props = gameState.ygoCoreProps;
     const options = props.options || {};
@@ -245,7 +252,16 @@ export class YGODuel {
       options,
       cardPool: revealedCards,
     })
+    // An "ok" in the chat passes priority, but only on the server, which sends the pass as a move of
+    // its own. This copy of the duel would pass a second time when the chat line comes.
+    this.ygo.events.clear("chat-parse-message");
 
+    this.bindCoreEvents();
+  }
+
+  /** Who looks at it from where, and what they may see. */
+  private openYGO(gameState: YGOServerGameStateData) {
+    const { playerIndex, otherPlayerIndex } = resolveLocalPlayer(gameState, this.client.username, this.client.type);
     this.perspective.set({
       playerIndex,
       otherPlayerIndex,
@@ -259,11 +275,59 @@ export class YGODuel {
     this.config.options.showCards = cardsAreVisible;
     this.config.autoChangePlayer = cardsAreVisible;
 
-    this.bindCoreEvents();
     this.bindGameActionEvents();
     this.preloadOpeningHand();
 
     this.loadingTask.completeTask();
+  }
+
+  /** The duel is being built again: what plays then happened before, so nobody is told again. */
+  public rebuilding = false;
+
+  /**
+   * The duel again from the server's full state (YGOServerActions.refreshDuel), as a loaded page builds
+   * it: `play` plays its moves. Everyone who listens to the old copy then listens to the new one. False
+   * when it can't be built from the cards this page knows; the board then stays as it is.
+   */
+  public rebuild(gameState: YGOServerGameStateData, play: () => void): boolean {
+    const { ids, revealedCards, cardsData } = collectCardIds(gameState);
+    for (const id of ids) {
+      const card = this.ygo.state.getCardData(id);
+      if (!card) return false;
+      cardsData.set(id, card);
+    }
+
+    const priorityBefore = this.ygo.state.turnPriority;
+    this.skipping = { priorityMoved: false };
+    const ok = inRecover(this, () => {
+      const old = this.ygo;
+      const { turn, phase, turnPriority } = old.state;
+      const keepGoing = this.continuousAccept;
+      this.rebuilding = true;
+      try {
+        this.buildYGO(gameState, cardsData, revealedCards);
+        this.ygo.events.clear("chat-parse-message");
+        play();
+      } finally {
+        this.rebuilding = false;
+        [old.events, this.ygo.events] = [this.ygo.events, old.events];
+        // The old copy's own listener: it would pass priority on the old copy.
+        this.ygo.events.clear("chat-parse-message");
+      }
+
+      const now = this.ygo.state;
+      this.continuousAccept = keepGoing;
+      if (now.turn !== turn) this.ygo.events.dispatch("set-duel-turn", { turn: now.turn, turnPlayer: now.turnPlayer, turnPriority: now.turnPriority });
+      if (now.phase !== phase) this.ygo.events.dispatch("set-duel-phase", { turn: now.turn, phase: now.phase, turnPlayer: now.turnPlayer });
+      if (now.turnPriority !== turnPriority) this.ygo.events.dispatch("set-duel-turn-priority", { turnPriority: now.turnPriority });
+    });
+    this.skipping = null;
+
+    this.clearActions();
+    this.events.dispatch("logs-updated", this.ygo.duelLog.logs);
+    this.commands.processNextCommand(); // nothing waits: draws the board
+    if (this.ygo.state.turnPriority !== priorityBefore) this.autoPassHeldPriority();
+    return ok;
   }
 
   /** The card back: card_back.webp when the CDN has it, else card_back.png (see pickUiImage). */
@@ -329,6 +393,8 @@ export class YGODuel {
       this.commands.processYGOLog(evenlLog);
     });
 
+    this.ygo.events.on("command-executed", ({ command }) => keepChatBeforeItsPass(this.ygo, command));
+
     this.ygo.events.on("update-logs", (data) => {
       this.events.dispatch("logs-updated", data);
     });
@@ -340,12 +406,28 @@ export class YGODuel {
 
     this.ygo.events.on("set-duel-turn-priority", () => {
       this.events.dispatch("render-ui");
-      this.autoPassHeldPriority();
+      if (this.skipping) this.skipping.priorityMoved = true;
+      else this.autoPassHeldPriority();
     });
 
     this.ygo.events.on("player-remote-action", remoteData => {
+      if (this.rebuilding) return;
       this.serverActions.ygo.setPlayerRemoteAction(remoteData);
     })
+  }
+
+  private skipping: { priorityMoved: boolean } | null = null;
+
+  /** Shows the board as it is now: what waits is caught up at once (YGOCommandsController.skipToNow). */
+  public skipToNow() {
+    const skipping = this.skipping = { priorityMoved: false };
+    try {
+      this.commands.skipToNow();
+    } finally {
+      this.skipping = null;
+    }
+    // One pass for where the duel stands, not one for each priority that went by.
+    if (skipping.priorityMoved) this.autoPassHeldPriority();
   }
 
   /**
@@ -561,6 +643,13 @@ export class YGODuel {
       now: () => Date.now(),
       storage,
     });
+  }
+
+  /** The board was built again from the server's state, every move of it: a notice that shows is no longer true. */
+  public onBoardResynced() {
+    if (!this.boardDesynced) return;
+    this.boardDesynced = false;
+    this.events.dispatch("board-desync", { notice: null });
   }
 
   public updateField() {
@@ -891,6 +980,8 @@ export class YGODuel {
     });
 
     this.globalHotKeysManager.on("space", () => {
+      // Undo, reached with Tab: Space presses it, and must not play everything back as well.
+      if (focusAnswersSpace()) return;
       if (this.assistController.spaceAction?.()) return;
       if (this.commands.isPlaying()) {
         this.serverActions.controls.pause();

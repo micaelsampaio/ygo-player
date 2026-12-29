@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+import { GameModalOverlayMesh } from "../game/meshes/mesh-utils";
 import { YGOPlayerCore } from "./YGOPlayerCore";
 
 /** A core with stub parts: destroy() only touches the renderer, post-fx, events controller and the two scenes. */
@@ -29,5 +31,18 @@ describe("YGOPlayerCore.destroy", () => {
     core.destroy(true);
     expect(renderer.dispose).toHaveBeenCalledTimes(1);
     expect(renderer.forceContextLoss).toHaveBeenCalledTimes(1);
+  });
+
+  it("frees the shared unit plane (its dispose listener holds the renderer) and leaves it usable for another open board", () => {
+    const plane = GameModalOverlayMesh().geometry;
+    const onDispose = vi.fn();
+    plane.addEventListener("dispose", onDispose);
+    const { core } = fakeCore();
+    core.destroy();
+    expect(onDispose).toHaveBeenCalledTimes(1);
+    // A second board still gets the same plane with its vertices.
+    expect(GameModalOverlayMesh().geometry).toBe(plane);
+    expect(plane.getAttribute("position")).toBeDefined();
+    expect(plane).toBeInstanceOf(THREE.PlaneGeometry);
   });
 });
