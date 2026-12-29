@@ -462,6 +462,9 @@ export class YGOServerActions extends YGOComponent {
     return timelineAllowed(this.duel.ygo?.options as Record<string, unknown> | undefined);
   }
 
+  /** When this player asked for the undo the server has yet to answer (0: none). */
+  public undoAskedAt = 0;
+
   public controls = {
     play: () => {
       if (!this.timelineAllowed()) return;
@@ -482,6 +485,7 @@ export class YGOServerActions extends YGOComponent {
     previousCommand: () => {
       if (!this.timelineAllowed()) return;
       if (!this.duel.ygo.hasPrevCommand()) return;
+      this.undoAskedAt = Date.now();
       const currentCommandId = this.duel.ygo.peek()?.commandId ?? -1;
       this.client.send("server:exec", { type: "ygo:commands:previous", data: { currentCommandId } } satisfies YGOServerCommandRequest)
     },
@@ -658,6 +662,7 @@ export class YGOServerActions extends YGOComponent {
    * in a bot duel its rules engine was rebuilt to that point, so the
    * assisted panel asks it again for the options there. */
   private onTimelineMoved() {
+    this.undoAskedAt = 0;
     this.duel.events.dispatch("assist-refresh", {});
   }
 }
