@@ -42,7 +42,7 @@ export function createAssistedHandDropProvider(duel: YGODuel): HandDropProvider 
       }
       if (plan.kind !== "row") return;
       const { row, intent } = plan;
-      duel.events.dispatch("assist-choose-row", { key: row.key, commandType: row.commandType, data: row.data, drop: intent });
+      duel.events.dispatch("assist-choose-row", { key: row.key, commandType: row.commandType, data: row.data, drop: intent, dragged: true });
     },
   };
 }

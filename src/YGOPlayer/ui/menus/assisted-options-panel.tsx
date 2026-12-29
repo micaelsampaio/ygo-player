@@ -1,5 +1,5 @@
 import { hiddenPromptCard } from "../../domain/readable-card";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSIST_SLOW_TEXT, assistFeedback } from "./assist-feedback";
 import { isNoAnswer } from "../../core/YGOAssistController";
 import { hasUndoneMoves } from "../../core/undone-moves";
@@ -12,6 +12,7 @@ import { assistErrorMessage, assistUnavailableReason, phaseLabel } from "../duel
 import { useDuelTurnState } from "../use-duel-turn-state";
 import { assistPanelTitle, mustStayOpen, opponentWaitingText, yourChainLinkText } from "../assist-respond";
 import { AnimationGate, createAnimationGate } from "./animation-gate";
+import { endsSettle } from "./choice-settle";
 import { GROUP_COLLAPSE_AT } from "./special-summon-groups";
 import { canSummonFromExtraDeck, offeredPileCodes } from "./extra-deck-highlight";
 import { useChainStops } from "./duel-preferences";
@@ -23,6 +24,7 @@ import { chainDialogFor } from "./chain-dialog-rule";
 import { HighlightTarget, promptTargets, rowHighlightTargets, TONE_CSS, useCardHighlights, useExtraDeckHighlight, usePileHighlight } from "./assist-highlights";
 import { useAskAgain } from "./use-ask-again";
 import { useUnread } from "./use-unread";
+import { PressAgain } from "./press-again";
 import { usePanelPlacement } from "./use-panel-placement";
 import { PromptView } from "./assist-prompt-view";
 import { isMasterDuelStyle } from "../assist-card-actions";
@@ -53,7 +55,7 @@ import { shownByOpp } from "./use-coach-now";
 /** The longest a chain question waits for its activation to reach the board. */
 const CHAIN_AHEAD_MAX_MS = 3000;
 
-/** How long the panel waits after a choice for the moves it caused to start. */
+/** How long the panel waits after a choice for the moves it caused to start (unless its answer says there are none: choice-settle.ts). */
 const CHOICE_SETTLE_MS = 700;
 
 /** Mouse clicks don't focus the panel's own controls: Space stays the panel's Continue / Next Phase. */
@@ -117,6 +119,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const [error, setError] = useState<string | null>(null);
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
+  const [pressAgain, setPressAgain] = useState<{ x: number; y: number } | null>(null);
+  const closePressAgain = useCallback(() => setPressAgain(null), []);
   const [hover, setHover] = useState<HighlightTarget | null>(null);
   // The last move or answer was made with the keyboard: the question it raises takes the focus.
   // Only that one: a later question (the opponent's doing, say) leaves the focus where it is.
@@ -147,9 +151,15 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // caused (the bot's response, paced on the server): the board is still
   // for a moment, then animates. Hold the next options through that gap.
   const settleUntilRef = useRef(0);
+  /** The answer the gate was offered last: the one it may be holding. */
+  const offeredRef = useRef<AssistQueryResult | null>(null);
   const holdAfterChoice = () => { settleUntilRef.current = Date.now() + CHOICE_SETTLE_MS; };
   if (!gateRef.current) {
-    gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || Date.now() < settleUntilRef.current, (next: AssistQueryResult) => {
+    // Whose turn it is counts when the answer is let through, not when it came: the choice's own moves
+    // may still be playing then, and the turn change behind them.
+    const settling = () => Date.now() < settleUntilRef.current
+      && !endsSettle(offeredRef.current, duel.ygo?.state?.turnPlayer === duel.perspective.playerIndex);
+    gateRef.current = createAnimationGate(() => !!duel.commands?.isBusy?.() || settling(), (next: AssistQueryResult) => {
       shownKeyRef.current = decisionKey(next);
       setResult(next);
       setResultSeq((n) => n + 1);
@@ -157,6 +167,17 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     });
   }
   const gate = gateRef.current;
+  // The server's moves received when the newest answer came: a held answer older than a later move
+  // may be about a window that is gone by the time the board is still.
+  const answeredAtMoveRef = useRef(0);
+  const movesReceived = () => duel.serverActions?.movesReceived ?? 0;
+  /** Drops a held answer a later move made outdated (the panel stays held). Returns whether it did: ask again. */
+  const dropOutdated = () => {
+    if (!gate.holding || answeredAtMoveRef.current === movesReceived()) return false;
+    gate.drop();
+    setHeld(true);
+    return true;
+  };
 
   // The engine's options live in duel.assistController (card menus route
   // through them at once, pile viewers frame what they offer); the panel asks
@@ -171,6 +192,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     void controller.refresh();
   };
   // A choice is being sent for the decision on screen: whatever the engine answers next is new.
+  const answeredRef = useRef<() => void>(() => {});
   const forgetShown = () => { shownKeyRef.current = null; };
 
   useEffect(() => {
@@ -180,6 +202,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       // The zone / position of the move just chosen: the engine asks before anything of it plays
       // and nothing comes in between, so it shows at once instead of after the choice's settle.
       if (isOwnMovePrompt(options)) settleUntilRef.current = 0;
+      answeredAtMoveRef.current = movesReceived();
       // A chain question about a link the board hasn't shown yet waits (re-asked on the next
       // enable-game-actions, when that activation has played).
       // Never longer than CHAIN_AHEAD_MAX_MS: a board that doesn't track that chain still gets asked.
@@ -205,7 +228,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         gate.drop();
         setResult(options);
         setHeld(false);
-      } else if (!gate.offer(options ?? { available: false })) setHeld(true);
+      } else {
+        offeredRef.current = options;
+        if (!gate.offer(options ?? { available: false })) setHeld(true);
+      }
       setLoading(false);
     });
     refresh();
@@ -213,9 +239,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     // clearing on "disable" would flicker the panel (and rebuild every
     // frame) on each one. The re-query on "enable" replaces the result
     // anyway, and a click on a now-stale row is safely rejected server-side.
-    const onEnable = () => { gate.flush(); refresh(); };
+    const onEnable = () => { if (!dropOutdated()) gate.flush(); refresh(); };
     // A card's own menu can make an assisted move too (YGOGameActions.routeAssisted).
     const onMenuStart = () => {
+      answeredRef.current();
       forgetShown();
       setPendingKey("menu");
       setError(null);
@@ -260,7 +287,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
 
   // Master Duel style card menus hand their engine move to the panel, which sends it like its own rows.
   // A drop from the hand does too, with where it went (its zone / position answer what the engine asks next).
-  const chooseRowRef = useRef<(row: { key: string; commandType: string; data: Record<string, unknown>; drop?: AssistChooseRowEvent["drop"] }) => void>(() => {});
+  const chooseRowRef = useRef<(row: { key: string; commandType: string; data: Record<string, unknown>; drop?: AssistChooseRowEvent["drop"]; dragged?: boolean }) => void>(() => {});
   useEffect(() => {
     if (!enabled) return;
     const onChooseRow = ({ data, ...row }: AssistChooseRowEvent) => { if (isCommandData(data)) chooseRowRef.current({ ...row, data }); };
@@ -285,6 +312,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         if (!duel.commands?.isBusy?.() && duel.assistController.inFlight === 0) void controller.refresh();
         return;
       }
+      if (!duel.commands?.isBusy?.() && dropOutdated()) { void controller.refresh(); return; }
       if (!gate.flush() && !gate.holding && !duel.commands?.isBusy?.() && duel.assistController.inFlight === 0) setHeld(false);
     }, 250);
     return () => clearInterval(timer);
@@ -360,7 +388,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // Answered: the question on screen stays closed until the engine's next one is here (on the bot's
   // turn that can take a minute), or a second tap would answer the next one unseen.
   const busy = pendingKey !== null || held || controller.answered;
-  const unread = useUnread(resultSeq, isActive && !busy);
+  const { unread, answered, refused } = useUnread(resultSeq, isActive && !busy, setPressAgain);
+  answeredRef.current = answered;
   const hintPhase = turnState.phase;
   // Not after an undo: passing the phase would be a new move, which drops what was undone and brings
   // the player back to where the undo started. Their own next move, or a redo to the end, ends that.
@@ -501,9 +530,11 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   const send = (key: string, commandType: string, data: Record<string, unknown>) => {
     if (busy || !duel.assist) return;
     turnHint.commandSent();
+    answered();
     forgetShown();
     setPendingKey(key);
     setError(null);
+    setPressAgain(null);
     setHover(null);
     controller.choose({ commandType, data })
       .then((res) => {
@@ -511,6 +542,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         if (Array.isArray(res?.notices) && res.notices.length) setNotice(res.notices.join(" · "));
       })
       .catch((err: unknown) => {
+        refused();
         setAnsweredPrompt(null);
         // Most commonly "stale options" — the real engine's state moved on
         // between query and click. Not fatal: refresh() below re-syncs.
@@ -535,6 +567,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   chooseRowRef.current = (row) => {
     // send() ignores clicks while a move is still playing out: say so instead of doing nothing.
     if (busy) { setNotice("Wait for the current move to finish, then pick again."); return; }
+    // A double-click on a card or a pick from its menu answers only a question that could be read, like
+    // the rows and dialogs here. A drag is no second tap: it takes longer and says where it goes.
+    if (!row.dragged && unread()) return;
     if (row.drop) controller.setDropIntent({ ...row.drop, at: Date.now() });
     byKeyboardRef.current = false;
     send(`card:${row.key}`, row.commandType, row.data);
@@ -660,6 +695,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
 
   return (
     <>
+    <PressAgain at={pressAgain} close={closePressAgain} />
     {chainDialog && (
       <ChainPromptDialog
         duel={duel}

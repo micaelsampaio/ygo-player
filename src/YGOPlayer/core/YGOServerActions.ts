@@ -133,6 +133,9 @@ export class YGOServerActions extends YGOComponent {
   /** The board resync was offered for an out-of-sync refusal (once per duel, no loop). */
   private outOfSyncResynced = false;
 
+  /** Moves the server sent so far: an answer it gave before a later one may be outdated. */
+  public movesReceived = 0;
+
   /** The newest ygo:commands:exec id this client played (-1: none yet). */
   private lastCommandId = -1;
   /** The ids played, so a command the resume and the live socket both deliver plays once. */
@@ -597,6 +600,7 @@ export class YGOServerActions extends YGOComponent {
       const payload = data as YGOCommandPayload;
       if (payload.type !== "ygo:replay:start") this.stepsReceived++;
       if (payload.type === "ygo:commands:exec") {
+        this.movesReceived++;
         // Held until the resume after a reconnect is answered (see resync).
         if (this.resync) {
           this.hold(payload);

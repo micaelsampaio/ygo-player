@@ -39,7 +39,7 @@ describe("createAssistedHandDropProvider", () => {
     const targets = s.provider.targets(card, zones)!;
     s.provider.drop(card, { kind: "zone", zone: "M-1" }, { shift: false, event, targets });
     expect(s.dispatch).toHaveBeenCalledWith("assist-choose-row", {
-      key: "Normal Summon:100", commandType: "Normal Summon", data: { id: 100 }, drop: { code: 100, zone: "M-1", faceDown: false },
+      key: "Normal Summon:100", commandType: "Normal Summon", data: { id: 100 }, drop: { code: 100, zone: "M-1", faceDown: false }, dragged: true,
     });
     s.provider.drop(card, { kind: "set" }, { shift: false, event, targets });
     expect(s.dispatch).toHaveBeenLastCalledWith("assist-choose-row", expect.objectContaining({ commandType: "Set Monster", drop: { code: 100, zone: null, faceDown: true } }));
