@@ -164,3 +164,23 @@ describe("hand layers and glow (item 53)", () => {
     expect(rim.renderOrder).toBe(10);
   });
 });
+
+describe("hand lookups and the raised card's direction", () => {
+  it("finds a card by id when the zone has no index (zoneIndex below 0)", () => {
+    const { cards, hand } = handOf(3);
+    hand.cards = cards;
+    expect(hand.getCardFromCardIdAnZoneIndex(2, -2)).toBe(cards[1]);
+    expect(hand.getCardFromCardIdAnZoneIndex(2, 1)).toBe(cards[1]);
+  });
+
+  it("raises the card up for the player at the bottom, whichever seat that is", () => {
+    const { duel, cards } = handOf(1);
+    (duel.perspective as { isPlayerPOV: (p: number) => boolean }).isPlayerPOV = (p) => p === 1;
+    const c = cards[0];
+    (c.card as { owner: number; originalOwner: number }).owner = 1;
+    (c.card as { owner: number; originalOwner: number }).originalOwner = 1;
+    const y = c.position.y;
+    c.setActive(true);
+    expect(c.gameObject.position.y).toBeCloseTo(y + 0.3);
+  });
+});

@@ -265,7 +265,7 @@ export class GameCardHand extends YGOEntity implements YGOUiElement {
       this.isActive = status;
       this.gameObject.position.copy(this.position);
       this.raiseLayer();
-      this.gameObject.position.y += this.card.originalOwner === 0 ? 0.3 : -0.3;
+      this.gameObject.position.y += this.duel.perspective.isPlayerPOV(this.card.owner) ? 0.3 : -0.3;
     } else {
       this.isActive = status;
       this.resetLayer();
