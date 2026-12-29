@@ -118,6 +118,18 @@ describe("YGOCommandsController", () => {
     expect(log).toEqual(["exec:current", "finish:current", "exec:now", "finish:now"]);
   });
 
+  it("an EXEC_IMMEDIATLY command that throws tells its caller, except while catching up", () => {
+    const { duel } = createDuel({ onError: vi.fn() });
+    const controller = new YGOCommandsController(duel as any);
+    const log: string[] = [];
+    const failing = () => new TestCommand("bad", log, { tags: [ControllerCommandTag.EXEC_IMMEDIATLY], throws: true });
+    expect(() => controller.exec(failing())).toThrow("boom:bad");
+    controller.startRecover();
+    expect(() => controller.exec(failing())).not.toThrow();
+    controller.endRecover();
+    expect(controller.isBusy()).toBe(false);
+  });
+
   it("skips a command that throws, logs it and goes on with the next one", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
     const onError = vi.fn();
