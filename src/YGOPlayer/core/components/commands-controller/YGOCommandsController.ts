@@ -206,6 +206,8 @@ export class YGOCommandsController extends YGOComponent {
       // control in the UI with it — forever.
       // Reported through the host's onError hook too, so a skipped command (a desync) is visible.
       this.duel.logger.error("YGOCommandsController", "command exec failed, skipping it", error, this.currentCommand);
+      // A step forward that failed: the board stays behind the server's. (A failed move asks by itself, an animation moves nothing.)
+      if (this.currentCommand instanceof Redo || this.currentCommand instanceof Play) this.duel.serverActions.askAfterFailedMove(error);
       this.finishCurrentCommand();
       setTimeout(() => this.processNextCommand());
       return;
@@ -384,6 +386,7 @@ export class YGOCommandsController extends YGOComponent {
 
   public endRecover() {
     this.recovering = false;
+    this.duel.onCaughtUp?.();
   }
 
   public clearCommandsQueue() {

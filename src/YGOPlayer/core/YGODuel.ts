@@ -407,6 +407,7 @@ export class YGODuel {
     this.ygo.events.on("set-duel-turn-priority", () => {
       this.events.dispatch("render-ui");
       if (this.skipping) this.skipping.priorityMoved = true;
+      else if (this.commands.isRecovering()) this.priorityMovedCatchingUp = true;
       else this.autoPassHeldPriority();
     });
 
@@ -414,6 +415,15 @@ export class YGODuel {
       if (this.rebuilding) return;
       this.serverActions.ygo.setPlayerRemoteAction(remoteData);
     })
+  }
+
+  private priorityMovedCatchingUp = false;
+
+  /** A load, an undo or a jump is done: one pass for where the duel stands, not one for each priority that went by. */
+  public onCaughtUp() {
+    if (!this.priorityMovedCatchingUp) return;
+    this.priorityMovedCatchingUp = false;
+    this.autoPassHeldPriority();
   }
 
   private skipping: { priorityMoved: boolean } | null = null;

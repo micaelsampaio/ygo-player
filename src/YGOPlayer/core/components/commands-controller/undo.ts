@@ -1,4 +1,4 @@
-import { lacksMove, stopsForMissingMove } from "./missing-move";
+import { lacksMove, placeOf, stopsForMissingMove } from "./missing-move";
 import type { YGODuel } from "../../YGODuel";
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import { inRecover } from "./recover";
@@ -25,7 +25,8 @@ export class Undo extends BaseControllerCommand {
       // Now that what waited has been applied: the move can have been among it.
       missing = lacksMove(this.duel, this.commandId);
       if (missing) return;
-      this.duel.ygo.goToCommand(this.commandId)
+      // A pass is never undone alone but with the move before it, so this holds for one that was already so too.
+      this.duel.ygo.goToCommand(placeOf(this.duel, this.commandId))
       this.duel.ygo.undo();
     });
     if (missing) stopsForMissingMove(this.duel, this.commandId);

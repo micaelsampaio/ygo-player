@@ -80,7 +80,7 @@ describe("the server moves to a move that failed on this page", () => {
     r.summon(2);
     r.failLive("NormalSummonCommand", "refuses");
     r.summon(3);
-    await r.settle();
+    await vi.advanceTimersByTimeAsync(3000);
     undo(r);
     await vi.advanceTimersByTimeAsync(200);
     undo(r);
@@ -95,7 +95,7 @@ describe("the server moves to a move that failed on this page", () => {
 
   it("an open choice: what is open closes as at every undo, and the options are asked for again after the answer", async () => {
     const r = await summonFailed({ answer: false });
-    await r.settle();
+    await vi.advanceTimersByTimeAsync(3000);
     const refresh = vi.fn();
     r.duel.clearActions.mockClear();
     undo(r);
