@@ -204,7 +204,7 @@ export class ActionAttackSelection extends YGOComponent implements YGOAction {
   }
 
   private hideCardSelection() {
-    this.selectionZones.values().forEach(({ cardSelection: gameObject }) => {
+    this.selectionZones.forEach(({ cardSelection: gameObject }) => {
       gameObject.visible = false;
     })
     this.selectionZones.get("P0")!.cardSelection.parent!.visible = false;
