@@ -298,7 +298,8 @@ export class YGOServerActions extends YGOComponent {
   private refreshAsked = false;
 
   /**
-   * A skipped move failed (YGODuel.skipToNow), so this board may differ from the server's: asks it once
+   * A skipped move failed (YGODuel.skipToNow), or the server moved to one that failed here (askForMove),
+   * so this board may differ from the server's: asks it once
    * for the whole duel, as a loaded page does, and builds the board from it. When that is not possible
    * the player is told, with the button that reloads the duel (YGODuel.onBoardDesync).
    */
@@ -314,11 +315,39 @@ export class YGOServerActions extends YGOComponent {
     this.client.send("server:game-state");
   }
 
+  /** The moves asked for that this page still lacks, and the question about to be sent. */
+  private movesAskedFor = new Set<number>();
+  private askingForMove = false;
+  /** The last answer did not come, or could not be used: from then on only a skip asks. */
+  private refreshFailed = false;
+
+  /**
+   * An undo or a jump names a move that failed here (missing-move.ts): asks for the whole duel, once
+   * for each such move. One that failed in the answer too, or an answer that did not come, is told instead.
+   */
+  public askForMove(commandId: number): void {
+    const error = new Error(`the duel has no move ${commandId}`);
+    if (this.refreshFailed || this.movesAskedFor.has(commandId)) {
+      // Asked already, and the answer is still to come: it holds this step too.
+      if (!this.refresh && !this.askingForMove) this.duel.onBoardDesync(error);
+      return;
+    }
+    this.movesAskedFor.add(commandId);
+    if (this.refresh || this.askingForMove) return;
+    this.askingForMove = true;
+    // Not from inside the server's own message: a duel on this device answers at once, and takes the step into its list after telling it.
+    this.timers.setTimeout(() => {
+      this.askingForMove = false;
+      this.refreshDuel(error);
+    }, 1);
+  }
+
   private giveUpRefresh(): void {
     const { refresh } = this;
     if (!refresh) return;
     clearTimeout(refresh.timer);
     this.refresh = null;
+    this.refreshFailed = true;
     this.duel.onBoardDesync(refresh.error);
   }
 
@@ -343,6 +372,8 @@ export class YGOServerActions extends YGOComponent {
     if (failed || threw) return this.giveUpRefresh();
     clearTimeout(this.refresh?.timer);
     this.refresh = null;
+    this.refreshFailed = false;
+    for (const id of this.movesAskedFor) if (this.duel.ygo.commands.indexOfById(id) !== -1) this.movesAskedFor.delete(id);
     this.outOfSyncResynced = false;
     this.duel.onBoardResynced();
     this.duel.events.dispatch("assist-refresh", {});

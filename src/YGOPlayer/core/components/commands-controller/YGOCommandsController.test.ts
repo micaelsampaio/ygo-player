@@ -232,7 +232,7 @@ describe("YGOCommandsController", () => {
       const { duel, dispatched } = createDuel();
       const hidden = () => { throw new Error('card "0 - undefined" not found in "S2-1"'); };
       const d: any = { ...duel, clearActions: vi.fn(), onBoardDesync: vi.fn() };
-      d.ygo = { ...duel.ygo, goToCommand: vi.fn(hidden), undo: vi.fn(), redo: vi.fn() };
+      d.ygo = { ...duel.ygo, goToCommand: vi.fn(hidden), undo: vi.fn(), redo: vi.fn(), commands: { indexOfById: () => 0 } };
       const controller = new YGOCommandsController(d);
       d.commands = controller;
       return { d, controller, dispatched };

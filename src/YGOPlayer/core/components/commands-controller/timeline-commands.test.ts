@@ -31,6 +31,7 @@ function fakeDuel({ recovering = false, peekId = 1 }: { recovering?: boolean; pe
       redo: vi.fn(() => log.push("redo")),
       exec: vi.fn(() => log.push("exec")),
       peek: () => ({ commandId: peekId }),
+      commands: { indexOfById: () => 0 },
     },
     updateField: vi.fn(() => log.push("updateField")),
     clearActions: vi.fn(() => log.push("clearActions")),

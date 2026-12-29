@@ -2,6 +2,7 @@ import { Command, YGOCommandScope } from "ygo-core";
 import { BaseControllerCommand, ControllerCommandTag } from "./commands";
 import type { YGODuel } from "../../YGODuel";
 import { YGOCommandsControllerState } from "./state";
+import { moveFailed } from "./missing-move";
 
 /**
  * The core refused a move the server made, so this board already differed from the server's. No harm
@@ -34,11 +35,21 @@ export class Exec extends BaseControllerCommand {
   }
 
   exec(): void {
+    try {
+      const result = this.apply();
+      if (result?.success === false && !alreadySo(this.duel, this.command)) moveFailed(this.duel, this.command.commandId);
+    } catch (error) {
+      moveFailed(this.duel, this.command.commandId);
+      throw error;
+    }
+  }
+
+  private apply() {
     if (this.duel.commands.isRecovering()) {
       this.missing = true; // unless it goes through
       const result = this.duel.ygo.exec(this.command);
       this.missing = result?.success === false && !alreadySo(this.duel, this.command);
-      return;
+      return result;
     }
 
     if (this.command.scope !== YGOCommandScope.GAME) {
@@ -47,6 +58,6 @@ export class Exec extends BaseControllerCommand {
       this.duel.commands.setState(YGOCommandsControllerState.PLAYING);
     }
 
-    this.duel.ygo.exec(this.command);
+    return this.duel.ygo.exec(this.command);
   }
 }
