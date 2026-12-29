@@ -243,6 +243,13 @@ describe("isBattleDestruction", () => {
     expect(isBattleDestruction([attack, attacker] as never, attacker)).toBe(true);
   });
 
+  it("is the monster in the attacked zone when the attack named no id (it was Set)", () => {
+    const set = { ...attack, attackedId: 0 };
+    const destroyed = move(20, "M2-3"), other = move(20, "M2-2");
+    expect(isBattleDestruction([set, destroyed] as never, destroyed)).toBe(true);
+    expect(isBattleDestruction([set, other] as never, other)).toBe(false);
+  });
+
   it("finds a copied log by its command", () => {
     const destroyed = move(20, "M2-3");
     expect(isBattleDestruction([attack, destroyed] as never, { ...(destroyed as object) } as never)).toBe(true);

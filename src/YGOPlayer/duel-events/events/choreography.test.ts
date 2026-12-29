@@ -233,6 +233,22 @@ describe("duel-event choreography", () => {
     expect(run(AttackEventHandler, { player: 0, originZone: "M-1", attackedZone: "M2-4", attackedId: 9, attackedPosition: "facedown-defense" })).toMatchSnapshot();
   });
 
+  it("attack on a monster that stays Set, its id unknown: no flip, and not a direct attack", () => {
+    const attack = (id: number, position: string) => {
+      h.log.length = 0;
+      h.zones.clear();
+      const { run } = setup();
+      zone("M:0:1", zoneCard("attacker", new THREE.Vector3(1, -4, 0)));
+      const attacked = zoneCard("attacked", new THREE.Vector3(4, 4, 0), new THREE.Euler(0, Math.PI, Math.PI));
+      attacked.cardReference = { id, position } as typeof attacked.cardReference;
+      zone("M:1:4", attacked);
+      return run(AttackEventHandler, { player: 0, attackingZone: "M-1", attackedZone: "M2-4", attackedId: id, attackedPosition: position });
+    };
+    const set = attack(0, "facedown-defense");
+    expect(set.log).toContain("dispatch(battle-impact)");
+    expect(set).toEqual(attack(9, "faceup-attack"));
+  });
+
   it("direct attack", () => {
     const { run } = setup();
     zone("M:1:3", zoneCard("attacker", new THREE.Vector3(3, 4, 0), new THREE.Euler(0, 0, Math.PI)));
