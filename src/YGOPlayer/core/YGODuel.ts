@@ -250,6 +250,9 @@ export class YGODuel {
       options,
       cardPool: revealedCards,
     })
+    // An "ok" in the chat passes priority, but only on the server, which sends the pass as a move of
+    // its own. This copy of the duel would pass a second time when the chat line comes.
+    this.ygo.events.clear("chat-parse-message");
 
     this.bindCoreEvents();
   }
