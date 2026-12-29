@@ -113,4 +113,15 @@ describe("DestroyCardEventHandler", () => {
     expect(h.created[0].destroy).toHaveBeenCalledTimes(1);
     expect(s.props.onCompleted).toHaveBeenCalledTimes(1);
   });
+
+  it("builds a temporary card when the zone exists but holds no game card", () => {
+    const s = setup({});
+    h.zones.set("M:0:2", { position: new THREE.Vector3(2, -4, 0), getGameCard: () => null, setCard: vi.fn() });
+
+    new DestroyCardEventHandler(s.props).start();
+    s.run();
+
+    expect(h.created).toHaveLength(1);
+    expect(s.props.onCompleted).toHaveBeenCalledTimes(1);
+  });
 });

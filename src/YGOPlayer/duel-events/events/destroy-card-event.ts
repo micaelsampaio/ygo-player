@@ -43,9 +43,9 @@ export class DestroyCardEventHandler extends YGOCommandHandler {
     let cardReference: Card | undefined;
     let startPosition!: THREE.Vector3;
 
-    if (cardZone) {
+    if (cardZone && card) {
       startPosition = cardZone.position.clone();
-      gy = duel.fields[card!.cardReference.originalOwner].graveyard;
+      gy = duel.fields[card.cardReference.originalOwner].graveyard;
     }
 
     if (!card) {
