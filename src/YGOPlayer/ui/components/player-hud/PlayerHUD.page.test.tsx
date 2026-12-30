@@ -130,6 +130,17 @@ describe("PlayerHUD pills, page level (item 65)", () => {
     expect(plateOf("opponent-deciding")).toBe(1);
   });
 
+  it("PvP, the opponent declares a card name: short on their plate, the full sentence for a screen reader", () => {
+    const f = fakeDuel({ botDuel: false });
+    mount(f.duel);
+    act(() => f.ui("opponent-deciding", { deciding: true, about: "cardName" }));
+    expect(pills()).toEqual(["opponent-deciding:Choosing a card"]);
+    expect(plateOf("opponent-deciding")).toBe(1);
+    expect(dom.container.textContent).toContain("Opponent is choosing a card name…");
+    act(() => f.ui("opponent-deciding", { deciding: true }));
+    expect(pills()).toEqual(["opponent-deciding:Opponent is thinking"]);
+  });
+
   it("(bluff) a window answered on the bot's turn: 'Bot is thinking' while the bot searches, though the next query waits on its lock", async () => {
     const f = fakeDuel();
     mount(f.duel);

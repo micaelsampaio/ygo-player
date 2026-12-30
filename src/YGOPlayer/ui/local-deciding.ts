@@ -34,7 +34,9 @@ import { reportsZoneViewing } from "./components/player-hud/zone-viewing";
 export const DECIDING_DELAY_MS = 500;
 export const LOCAL_DECIDING_TEXT = "Thinking…";
 export const OPPONENT_DECIDING_TEXT = "Opponent is thinking…";
+/** What a screen reader hears; the pill hangs on their own plate, so it is shorter there and leaves their name more room. */
 export const OPPONENT_NAMING_TEXT = "Opponent is choosing a card name…";
+export const OPPONENT_NAMING_PILL_TEXT = "Choosing a card…";
 
 export interface LocalDecisionInputs {
   /** The options panel runs (Assisted Mode, a seated player). */

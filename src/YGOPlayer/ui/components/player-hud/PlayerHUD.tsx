@@ -10,7 +10,7 @@ import { LifePointsPopover } from "./LifePointsPopover";
 import { formatLifePoints, playerInitial } from "./hud-format";
 import { useBotThinking } from "../../bot-thinking";
 import { StatusPill } from "./BotThinking";
-import { LOCAL_DECIDING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
+import { LOCAL_DECIDING_TEXT, OPPONENT_NAMING_PILL_TEXT, OPPONENT_NAMING_TEXT, useLocalDeciding, useOpponentDeciding } from "../../local-deciding";
 import { useOpponentZoneView } from "./ZoneViewing";
 import { zoneViewingLabel, zoneViewingText } from "./zone-viewing";
 import { plateClass, plateStyle, usePlatePlacement } from "./use-plate-placement";
@@ -120,7 +120,7 @@ export function PlayerHUD({ duel, player, visible }: { duel: YGODuel, player: nu
                         {showBotThinking && (zoneView
                             ? <StatusPill state={{ shown: true, announcement: zoneViewingText(zoneView) }} label={zoneViewingLabel(zoneView)} />
                             : opponentDeciding.shown
-                                ? <StatusPill state={opponentDeciding} text={opponentDeciding.announcement} testId="opponent-deciding" />
+                                ? <StatusPill state={opponentDeciding} text={opponentDeciding.announcement === OPPONENT_NAMING_TEXT ? OPPONENT_NAMING_PILL_TEXT : opponentDeciding.announcement} testId="opponent-deciding" />
                                 : <StatusPill state={botThinking} />)}
                         {showLocalDeciding && <StatusPill state={localDeciding} text={LOCAL_DECIDING_TEXT} testId="local-deciding" />}
                     </div>
