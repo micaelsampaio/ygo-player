@@ -84,8 +84,16 @@
     @media (max-width: 767px),
     (max-width: 1024px) and (orientation: landscape) {
         .ygo-floating-button {
+            position: relative;
             width: 40px;
             height: 40px;
+        }
+
+        /* A finger-sized target (44 px) around the 40 px round button, without moving anything. */
+        .ygo-floating-button::after {
+            content: "";
+            position: absolute;
+            inset: -3px; /* the 1 px border sits outside the padding box this is measured from */
         }
 
     }
@@ -271,4 +279,20 @@
 
 .ygo-player-core .ygo-menu-row-danger {
     background: #b71c1c;
+}
+
+/* A phone held sideways: the menu sheet in two columns, so that all its rows fit without scrolling. */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+    .ygo-player-core .ygo-menu-sheet {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-content: start;
+        max-width: min(720px, 100%);
+        padding-left: max(12px, env(safe-area-inset-left, 0px));
+        padding-right: max(12px, env(safe-area-inset-right, 0px));
+    }
+
+    .ygo-player-core .ygo-menu-sheet-header {
+        grid-column: 1 / -1;
+    }
 }

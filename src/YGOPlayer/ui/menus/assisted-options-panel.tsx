@@ -792,7 +792,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           style={{
             background: "none", border: "none", color: "inherit", cursor: "pointer", opacity: 0.8, lineHeight: 1,
             ...(isMobileLayout
-              ? { minWidth: 36, minHeight: 36, margin: "-8px -6px -8px 0", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }
+              ? { minWidth: 44, minHeight: 44, margin: "-12px -10px -12px -4px", fontSize: 18, display: "flex", alignItems: "center", justifyContent: "center" }
               : { padding: "0 2px", fontSize: 14 }),
           }}
         >
