@@ -24,7 +24,7 @@ export interface PromptCardRef extends CardRefData {
   selected?: boolean;
 }
 
-export type PromptKind = "card" | "tribute" | "unselectCard" | "effectYesNo" | "yesNo" | "option" | "position" | "place";
+export type PromptKind = "card" | "tribute" | "unselectCard" | "effectYesNo" | "yesNo" | "option" | "position" | "place" | "announceCard";
 
 export interface PromptData {
   player: number;
@@ -162,6 +162,8 @@ export function promptTitle(prompt: PromptData, nameOf: NameOf, cardToPlace?: nu
       return "Choose an option";
     case "position":
       return "Choose a position";
+    case "announceCard":
+      return "Declare a card name";
     case "place":
       // Answered on the field itself (the free zones glow) — see assist-zones.ts.
       if ((prompt.count ?? 1) > 1) return `Choose ${prompt.count} zones on the field`;

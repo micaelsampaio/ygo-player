@@ -264,6 +264,16 @@ describe("the opponent's pill follows the signal, and falls back without it", ()
     expect(view.current()).toEqual({ shown: false, announcement: "" });
   });
 
+  it("says they are choosing a card name when the server says it is about one, and only then", () => {
+    const { events, view } = setup();
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "cardName" });
+    expect(view.current()).toEqual({ shown: true, announcement: "Opponent is choosing a card name…" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: false });
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "something new" });
+    expect(view.current().announcement).toBe(OPPONENT_DECIDING_TEXT);
+  });
+
   it("with the signal: the priority rule no longer shows it (they hold priority but have nothing to decide)", () => {
     const { events, view, setState } = setup();
     events.dispatch(OPPONENT_DECIDING_EVENT, { deciding: false });

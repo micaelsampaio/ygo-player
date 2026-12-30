@@ -12,4 +12,5 @@ export type PromptResponse =
   | { index: number }
   | { position: number }
   | { yes: number }
-  | { option: number };
+  | { option: number }
+  | { code: number };

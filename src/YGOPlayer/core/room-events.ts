@@ -19,7 +19,7 @@ export const ROOM_EVENTS: Readonly<Record<string, YGORoomDuelEvent>> = {
   "duel:deck:taken": "deck-search-taken",
   // The other duelist's open pile viewer, zone name only (ui/components/player-hud/zone-viewing.ts).
   "duel:viewing": "opponent-zone-viewing",
-  // The other duelist has an engine question open, or no longer: a boolean only (ui/local-deciding.ts).
+  // The other duelist has an engine question open, or no longer: a boolean, and that it is about a card name (ui/local-deciding.ts).
   "duel:deciding": "opponent-deciding",
   // The option an activation chose, after its Activate was shown (domain/activation-option.ts, item 66).
   "duel:activation-option": "activation-option",

@@ -42,6 +42,7 @@ const ASSIST_ERRORS: Record<string, string> = {
   "no answer": "No answer from the server yet. Your options will refresh: check the board before you pick again.",
   "busy": "Still processing your last choice. Try again in a moment.",
   "rate limit": "Too many choices at once. Try again in a moment.",
+  "name not allowed": "That name can't be declared here. Choose another card.",
   "no active duel": "The duel is no longer active.",
   "assisted mode not available": "Assisted mode isn't available right now.",
 };

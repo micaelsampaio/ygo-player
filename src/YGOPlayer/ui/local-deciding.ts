@@ -34,6 +34,7 @@ import { reportsZoneViewing } from "./components/player-hud/zone-viewing";
 export const DECIDING_DELAY_MS = 500;
 export const LOCAL_DECIDING_TEXT = "Thinking…";
 export const OPPONENT_DECIDING_TEXT = "Opponent is thinking…";
+export const OPPONENT_NAMING_TEXT = "Opponent is choosing a card name…";
 
 export interface LocalDecisionInputs {
   /** The options panel runs (Assisted Mode, a seated player). */
@@ -260,6 +261,9 @@ export function readDeciding(data: unknown): boolean | null {
   return typeof deciding === "boolean" ? deciding : null;
 }
 
+/** The one thing an open duel:deciding may say about the question: a card name is being declared (public anyway). */
+const isAboutCardName = (data: unknown): boolean => (data as { about?: unknown } | null)?.about === "cardName";
+
 /** The duel event duel:deciding is dispatched as (core/room-events.ts). */
 export const OPPONENT_DECIDING_EVENT = "opponent-deciding";
 
@@ -273,7 +277,7 @@ type OpponentDecidingEvents = {
  * (false once closed, or when an open was not heard about for DECIDING_STALE_MS). Returns the stop
  * function.
  */
-export function watchOpponentDeciding(events: OpponentDecidingEvents, onChange: (deciding: boolean) => void): () => void {
+export function watchOpponentDeciding(events: OpponentDecidingEvents, onChange: (deciding: boolean, cardName: boolean) => void): () => void {
   let staleTimer: ReturnType<typeof setTimeout> | null = null;
   const clearStale = () => {
     if (staleTimer) clearTimeout(staleTimer);
@@ -283,8 +287,8 @@ export function watchOpponentDeciding(events: OpponentDecidingEvents, onChange: 
     const deciding = readDeciding(data);
     if (deciding === null) return;
     clearStale();
-    onChange(deciding);
-    if (deciding) staleTimer = setTimeout(() => { staleTimer = null; onChange(false); }, DECIDING_STALE_MS);
+    onChange(deciding, deciding && isAboutCardName(data));
+    if (deciding) staleTimer = setTimeout(() => { staleTimer = null; onChange(false, false); }, DECIDING_STALE_MS);
   };
   events.on(OPPONENT_DECIDING_EVENT, onDeciding);
   return () => {
@@ -309,14 +313,18 @@ export function opponentDecidingMode(signal: boolean | null, s: OpponentDeciding
 }
 
 /** The last duel:deciding heard in this duel (watchOpponentDeciding), null until one arrives. */
-export function useOpponentDecidingSignal(duel: { events?: Partial<OpponentDecidingEvents> }): boolean | null {
-  const [signal, setSignal] = useState<boolean | null>(null);
+function useDecidingHeard(duel: { events?: Partial<OpponentDecidingEvents> }): { deciding: boolean; cardName: boolean } | null {
+  const [signal, setSignal] = useState<{ deciding: boolean; cardName: boolean } | null>(null);
   useEffect(() => {
     const events = duel.events;
     if (!events?.on || !events?.off) return undefined;
-    return watchOpponentDeciding(events as OpponentDecidingEvents, setSignal);
+    return watchOpponentDeciding(events as OpponentDecidingEvents, (deciding, cardName) => setSignal({ deciding, cardName }));
   }, [duel]);
   return signal;
+}
+
+export function useOpponentDecidingSignal(duel: { events?: Partial<OpponentDecidingEvents> }): boolean | null {
+  return useDecidingHeard(duel)?.deciding ?? null;
 }
 
 /**
@@ -327,8 +335,8 @@ export function useOpponentDeciding(
   duel: Pick<YGODuel, "isGameActive"> & { ygo: { options?: unknown }; events?: Partial<OpponentDecidingEvents> },
   turnState: DuelTurnState,
 ): BotThinkingState {
-  const signal = useOpponentDecidingSignal(duel);
-  const { deciding, immediate } = opponentDecidingMode(signal, {
+  const signal = useDecidingHeard(duel);
+  const { deciding, immediate } = opponentDecidingMode(signal?.deciding ?? null, {
     isPlayerClient: turnState.isPlayerClient,
     gameActive: !!duel.isGameActive,
     turn: turnState.turn,
@@ -343,5 +351,5 @@ export function useOpponentDeciding(
     return () => clearTimeout(timer);
   }, [deciding, immediate]);
   const shown = deciding && (immediate || delayed);
-  return { shown, announcement: shown ? OPPONENT_DECIDING_TEXT : "" };
+  return { shown, announcement: !shown ? "" : signal?.cardName ? OPPONENT_NAMING_TEXT : OPPONENT_DECIDING_TEXT };
 }
