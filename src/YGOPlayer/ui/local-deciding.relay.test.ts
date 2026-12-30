@@ -195,12 +195,21 @@ describe("DecidingReporter (the sending side)", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("two people's room: the server says controlOpponentCards there too, and it still sends", () => {
+  it("two people's room (the server says controlOpponentCards there too): only a card name to declare is sent", () => {
     const { duel, events, send } = duelWith({ controlOpponentCards: true });
     renderHook(() => DecidingReporter({ duel }));
+    // Any other question could tell that they hold an answer.
     events.dispatch(RELAY_DECISION_EVENT, { open: true });
+    vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS * 2);
+    events.dispatch(RELAY_DECISION_EVENT, { open: false });
+    expect(send).not.toHaveBeenCalled();
+    events.dispatch(RELAY_DECISION_EVENT, { open: true, cardName: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS);
-    expect(send).toHaveBeenLastCalledWith("duel:deciding", { deciding: true });
+    expect(send.mock.calls).toEqual([["duel:deciding", { deciding: true }]]);
+    // The next question follows without a gap: the sign ends with the name.
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
+    vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS * 2);
+    expect(send.mock.calls).toEqual([["duel:deciding", { deciding: true }], ["duel:deciding", { deciding: false }]]);
   });
 
   it("sends nothing outside a server room, or for a spectator", () => {
@@ -282,6 +291,21 @@ describe("the opponent's pill follows the signal, and falls back without it", ()
     expect(view.current()).toEqual({ shown: false, announcement: "" });
     events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "something new" });
     expect(view.current().announcement).toBe(OPPONENT_DECIDING_TEXT);
+  });
+
+  it("two people's room: the card name shows, \"Opponent is thinking…\" never does, from a signal or from priority", () => {
+    const { events, view, setState } = setup({ controlOpponentCards: true });
+    setState(turn({ hasPriority: false, turnPriority: 1 }));
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
+    expect(view.current().shown).toBe(false);
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true });
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "cardName" });
+    expect(view.current()).toEqual({ shown: true, announcement: "Opponent is choosing a card name…" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: false });
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
   });
 
   it("with the signal: the priority rule no longer shows it (they hold priority but have nothing to decide)", () => {

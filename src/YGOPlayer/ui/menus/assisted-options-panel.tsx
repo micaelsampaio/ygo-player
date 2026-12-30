@@ -486,9 +486,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     pending: result.available ? result.pending : null,
     promptShown: !!prompt && prompt !== answeredPrompt,
   });
+  const relayCardName = relayOpen && prompt?.kind === "announceCard";
   useEffect(() => {
-    duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen });
-  }, [duel, relayOpen]);
+    duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen, ...(relayCardName ? { cardName: true } : {}) });
+  }, [duel, relayOpen, relayCardName]);
   useEffect(() => () => duel.events.dispatch(RELAY_DECISION_EVENT, { open: false }), [duel]);
 
   // Used up by the next decision on screen (its dialog has read it by now: a child's effects run

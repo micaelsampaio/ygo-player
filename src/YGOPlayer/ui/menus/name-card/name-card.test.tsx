@@ -78,6 +78,21 @@ describe("the card name window", () => {
     expect(focused()).toBe(field());
   });
 
+  it("tells the sign for the other player that the question is a card name, and no other question does", async () => {
+    await open();
+    const told: unknown[] = [];
+    (made.events as unknown as { on(e: string, f: (p: unknown) => void): void }).on("relay-decision", (p) => told.push(p));
+    answer = { available: true, pending: "prompt", prompt: { kind: "yesNo", player: 0, desc: "0" } };
+    await click(cards()[1]);
+    await click(confirm());
+    await settle();
+    expect(told.at(-1)).toEqual({ open: true });
+    answer = question();
+    await click(button("Yes"));
+    await settle();
+    expect(told.at(-1)).toEqual({ open: true, cardName: true });
+  });
+
   it("one tap selects, only Confirm sends", async () => {
     await open();
     expect(confirm().hasAttribute("disabled")).toBe(true);

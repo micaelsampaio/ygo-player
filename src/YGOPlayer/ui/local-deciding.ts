@@ -94,9 +94,11 @@ type DecidingEvents = {
   off: (event: typeof LOCAL_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
 };
 
+/** `cardName`: the question is a card name to declare (see cardNameSignOnly). */
+type RelayDecision = { open: boolean; cardName?: boolean };
 type RelayEvents = {
-  on: (event: typeof RELAY_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
-  off: (event: typeof RELAY_DECISION_EVENT, listener: (payload: { open: boolean }) => void) => void;
+  on: (event: typeof RELAY_DECISION_EVENT, listener: (payload: RelayDecision) => void) => void;
+  off: (event: typeof RELAY_DECISION_EVENT, listener: (payload: RelayDecision) => void) => void;
 };
 
 /**
@@ -233,10 +235,20 @@ export class DecidingSender {
 
 /**
  * The duel's options as the rules here read them. Whether this client plays both sides is told by the
- * fields: the server's rooms say controlOpponentCards for two people too, and no sign ever showed there.
+ * fields: the server's rooms say controlOpponentCards for two people too.
  */
 export function signOptions(duel: { ygo?: { options?: unknown } } & Parameters<typeof playsBothSides>[0]): object {
   return { ...(duel?.ygo?.options as object | undefined), controlOpponentCards: playsBothSides(duel) };
+}
+
+/**
+ * Two people in a server's room: the one sign between them is "Choosing a card…". The general
+ * "Opponent is thinking…" is neither sent nor shown there, on purpose. It would also come up while the
+ * opponent holds an answer they may leave out, and so tell that they have something to answer with.
+ * That a card name is being declared tells nothing: the card that asks for it is open on the field.
+ */
+export function cardNameSignOnly(duel: Parameters<typeof signOptions>[0]): boolean {
+  return !!(duel.ygo?.options as { controlOpponentCards?: unknown } | undefined)?.controlOpponentCards && !playsBothSides(duel);
 }
 
 type ReporterDuel = Pick<YGODuel, "client" | "config"> & {
@@ -256,7 +268,7 @@ export function DecidingReporter({ duel }: { duel: ReporterDuel }): null {
   useEffect(() => {
     if (!enabled) return undefined;
     const sender = new DecidingSender((deciding) => { duel.serverActions?.room?.send?.(DECIDING_RELAY_EVENT, { deciding }); });
-    const onDecision = (payload: { open: boolean }) => sender.update(!!payload?.open);
+    const onDecision = (payload: RelayDecision) => sender.update(!!payload?.open && (!!payload.cardName || !cardNameSignOnly(duel)));
     duel.events.on(RELAY_DECISION_EVENT, onDecision);
     return () => {
       duel.events.off(RELAY_DECISION_EVENT, onDecision);
@@ -348,7 +360,8 @@ export function useOpponentDeciding(
   turnState: DuelTurnState,
 ): BotThinkingState {
   const signal = useDecidingHeard(duel);
-  const { deciding, immediate } = opponentDecidingMode(signal?.deciding ?? null, {
+  const heard = cardNameSignOnly(duel) ? !!signal?.cardName : signal?.deciding ?? null;
+  const { deciding, immediate } = opponentDecidingMode(heard, {
     isPlayerClient: turnState.isPlayerClient,
     gameActive: !!duel.isGameActive,
     turn: turnState.turn,
