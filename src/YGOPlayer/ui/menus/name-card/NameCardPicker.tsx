@@ -10,7 +10,7 @@ import { cardTileUrl } from "../../../domain/card-tile";
 import { isTouchPrimary } from "../../../scripts/touch";
 import { applyImageFallback, onCardImageError } from "../../card-image-fallback";
 import { MdButton, MdFooter, PromptQuestion } from "../prompt-dialog/PromptDialog";
-import { namesStatusText, useCardNames } from "./use-card-names";
+import { NAMES_IDLE_MS, namesStatusText, useCardNames } from "./use-card-names";
 import "./style.css";
 
 export function NameCardPicker({ duel, code, title, busy, error, onConfirm, onGone, cancelButton }: {
@@ -52,6 +52,14 @@ export function NameCardPicker({ duel, code, title, busy, error, onConfirm, onGo
     if (toConfirm.current && selected) confirmRef.current?.focus({ preventScroll: true });
     toConfirm.current = false;
   }, [selected]);
+  // A question can end without a word to this page (the engine stopped): asked now and then, so the window closes with it.
+  const askEngine = useRef(onGone);
+  askEngine.current = onGone;
+  useEffect(() => {
+    if (busy) return undefined;
+    const timer = setInterval(() => askEngine.current(), NAMES_IDLE_MS);
+    return () => clearInterval(timer);
+  }, [busy, text, picked]);
   // Escape empties the field first; only then it cancels the play (cancel-held-play.ts steps aside for this).
   useEffect(() => (typed ? duel.globalHotKeysManager.on("escPressed", () => setTyped("")) : undefined), [duel, typed]);
 

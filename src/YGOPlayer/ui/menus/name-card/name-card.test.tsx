@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { findAll, installMiniDom, propsOf, type MiniElement } from "../../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "../assisted-options-panel";
 import { panelDuel } from "../assisted-options-panel.test-helper";
-import { NAMES_ANSWER_MS, NAMES_RATE_LIMIT_MS, NAMES_RETRY_MS, NAMES_TYPING_MS } from "./use-card-names";
+import { NAMES_ANSWER_MS, NAMES_IDLE_MS, NAMES_RATE_LIMIT_MS, NAMES_RETRY_MS, NAMES_TYPING_MS } from "./use-card-names";
 
 /** "Declare a card name", in the options panel as the player gets it: every answer the server can give. */
 
@@ -212,6 +212,38 @@ describe("the server's answers", () => {
     expect(cards()).toHaveLength(1);
   });
 
+  it("every answer slower than the limit: the late one is taken, and nothing is asked again after it", async () => {
+    await open();
+    names.mockImplementation(() => new Promise((resolve) => { setTimeout(() => resolve(list([MAXX])), NAMES_ANSWER_MS + 2500); }));
+    await type("maxx");
+    await advance(NAMES_ANSWER_MS);
+    expect(status()).toBe("The card names didn't load. Trying again…");
+    await advance(2500);
+    expect(status()).toBe("1 card");
+    const asked = names.mock.calls.length;
+    await advance(4 * NAMES_ANSWER_MS);
+    expect(status()).toBe("1 card"); // the second request ran out of time too: the names stay
+    expect(names).toHaveBeenCalledTimes(asked);
+  });
+
+  it("a late answer counts only for the text typed now, and never over a newer answer", async () => {
+    await open();
+    const late: ((value: unknown) => void)[] = [];
+    names.mockImplementation(() => new Promise((resolve) => { late.push(resolve); }));
+    await type("maxx");
+    await advance(NAMES_ANSWER_MS + NAMES_RETRY_MS); // the second request for it is out
+    await type("ash");
+    await act(async () => { late[0](list([MAXX])); });
+    expect(cards()).toHaveLength(2); // typed on: still the first list
+    await advance(NAMES_ANSWER_MS);
+    await act(async () => { late[2](list([ASH])); });
+    expect(cards().map((c) => c.textContent)).toEqual([ASH.name]);
+    await type("maxx");
+    await act(async () => { late[3](list([MAXX])); });
+    await act(async () => { late[1](list([ASH, MAXX])); });
+    expect(cards().map((c) => c.textContent)).toEqual([MAXX.name]);
+  });
+
   it("one that ran into the rate limit makes the waiting text wait that second too", async () => {
     await open();
     let late: (value: unknown) => void = () => undefined;
@@ -300,6 +332,28 @@ describe("the server's answers", () => {
     await advance(NAMES_RETRY_MS);
     expect(status()).toBe("1 card");
     expect(propsOf(field()).value).toBe("maxx");
+  });
+
+  it("nothing done for 30 s: asks whether the question is still there; the window stays as it is, or closes", async () => {
+    await open();
+    await click(cards()[1]);
+    const input = field();
+    const told = vi.fn();
+    (made.events as unknown as { on(e: string, f: (p: unknown) => void): void }).on("relay-decision", told);
+    const queries = made.assist.query.mock.calls.length;
+    await advance(NAMES_IDLE_MS - 1);
+    expect(made.assist.query).toHaveBeenCalledTimes(queries);
+    await advance(1);
+    await settle();
+    expect(made.assist.query).toHaveBeenCalledTimes(queries + 1);
+    expect(shown()).toBe(true);
+    expect(field()).toBe(input);
+    expect(cards()[1].getAttribute("aria-pressed")).toBe("true");
+    expect(told).not.toHaveBeenCalled(); // no flicker of the sign on the other page
+    answer = nothing;
+    await advance(NAMES_IDLE_MS);
+    await settle();
+    expect(dialog()).toBeUndefined();
   });
 
   it("an error from an earlier move is not shown in the window", async () => {
