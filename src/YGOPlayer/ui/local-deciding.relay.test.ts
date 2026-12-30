@@ -151,13 +151,15 @@ describe("DecidingSender (coalesced like zone viewing)", () => {
 });
 
 describe("DecidingReporter (the sending side)", () => {
-  const duelWith = (options: Record<string, unknown>, roomId: string | null = "r1") => {
+  const seat = (controlCards: boolean) => ({ settings: { controlCards } });
+  const duelWith = (options: Record<string, unknown>, roomId: string | null = "r1", fields = [seat(true), seat(false)]) => {
     const events: Bus = new EventBus();
     const send = vi.fn(() => true);
     const duel = {
       client: { type: YGOClientType.PLAYER },
       config: {},
       events,
+      fields,
       ygo: { options },
       serverActions: { room: { id: () => roomId, send } },
     } as any;
@@ -184,13 +186,21 @@ describe("DecidingReporter (the sending side)", () => {
     ["a bot duel", { botDuel: true }],
     ["a solo room", { solo: true }],
     ["a puzzle", { puzzle: { id: 1 } }],
-    ["a test controlling both sides", { controlOpponentCards: true }],
-  ])("sends nothing in %s", (_label, options) => {
-    const { duel, events, send } = duelWith(options);
+    ["a room where one player plays both sides", { controlOpponentCards: true }, [seat(true), seat(true)]],
+  ])("sends nothing in %s", (_label, options, fields?: ReturnType<typeof seat>[]) => {
+    const { duel, events, send } = duelWith(options, "r1", fields);
     renderHook(() => DecidingReporter({ duel }));
     events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS * 2);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("two people's room: the server says controlOpponentCards there too, and it still sends", () => {
+    const { duel, events, send } = duelWith({ controlOpponentCards: true });
+    renderHook(() => DecidingReporter({ duel }));
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
+    vi.advanceTimersByTime(DECIDING_DELAY_MS);
+    expect(send).toHaveBeenLastCalledWith("duel:deciding", { deciding: true });
   });
 
   it("sends nothing outside a server room, or for a spectator", () => {

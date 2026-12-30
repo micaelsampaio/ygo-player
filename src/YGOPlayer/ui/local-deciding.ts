@@ -1,3 +1,4 @@
+import { playsBothSides } from "../domain/plays-both-sides";
 import { useEffect, useState } from "react";
 import type { YGODuel } from "../core/YGODuel";
 import { chainDialogFor } from "./menus/chain-dialog-rule";
@@ -230,7 +231,16 @@ export class DecidingSender {
   }
 }
 
+/**
+ * The duel's options as the rules here read them. Whether this client plays both sides is told by the
+ * fields: the server's rooms say controlOpponentCards for two people too, and no sign ever showed there.
+ */
+export function signOptions(duel: { ygo?: { options?: unknown } } & Parameters<typeof playsBothSides>[0]): object {
+  return { ...(duel?.ygo?.options as object | undefined), controlOpponentCards: playsBothSides(duel) };
+}
+
 type ReporterDuel = Pick<YGODuel, "client" | "config"> & {
+  fields?: YGODuel["fields"];
   events: RelayEvents;
   ygo?: { options?: unknown };
   serverActions?: { room?: { id?: () => string | null; send?: (event: string, data?: Record<string, unknown>) => boolean } };
@@ -241,7 +251,7 @@ export function DecidingReporter({ duel }: { duel: ReporterDuel }): null {
   const enabled = reportsZoneViewing({
     isPlayerClient: isSeatedPlayer(duel),
     roomId: duel.serverActions?.room?.id?.() ?? null,
-    options: duel.ygo?.options,
+    options: signOptions(duel),
   });
   useEffect(() => {
     if (!enabled) return undefined;
@@ -334,7 +344,7 @@ export function useOpponentDecidingSignal(duel: { events?: Partial<OpponentDecid
  * sends it, else from the priority rule after the same delay as the waiting banner.
  */
 export function useOpponentDeciding(
-  duel: Pick<YGODuel, "isGameActive"> & { ygo: { options?: unknown }; events?: Partial<OpponentDecidingEvents> },
+  duel: Pick<YGODuel, "isGameActive"> & { fields?: YGODuel["fields"]; ygo: { options?: unknown }; events?: Partial<OpponentDecidingEvents> },
   turnState: DuelTurnState,
 ): BotThinkingState {
   const signal = useDecidingHeard(duel);
@@ -344,7 +354,7 @@ export function useOpponentDeciding(
     turn: turnState.turn,
     isLocalTurn: turnState.isLocalTurn,
     hasPriority: turnState.hasPriority,
-    options: duel.ygo?.options,
+    options: signOptions(duel),
   });
   const [delayed, setDelayed] = useState(false);
   useEffect(() => {
