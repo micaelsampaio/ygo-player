@@ -817,6 +817,19 @@
     letter-spacing: 0.02em;
 }
 
+/* Over a phone's board the opponent's plate is at the right edge: the sign goes into the free strip left of it, not over the name. */
+.ygo-player-core .ygo-plate-stack.ygo-player-1 {
+    --ygo-plate-free: max(0px, calc(var(--ygo-plate-left, 8px) - 8px));
+}
+
+.ygo-player-core .ygo-plate-stack.ygo-player-1 .ygo-player-hud-name-row {
+    margin-left: calc(-1 * var(--ygo-plate-free));
+}
+
+.ygo-player-core .ygo-player-hud.ygo-plate-stack.ygo-player-1 .ygo-player-hud-name {
+    max-width: calc(100% - var(--ygo-plate-free));
+}
+
 /* Beside the board there is no room next to the name, but free room over and under the plate. */
 .ygo-player-core .ygo-plate-column .ygo-bot-thinking.ygo-bot-thinking-shown {
     position: absolute;

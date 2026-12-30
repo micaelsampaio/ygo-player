@@ -108,6 +108,7 @@ export function plateStyle(place: PlatePlace | null): CSSProperties | undefined 
     top: place.edge === "top" ? place.offset : "auto",
     bottom: place.edge === "bottom" ? place.offset : "auto",
     "--ygo-plate-lp": `${place.lpSize}px`,
+    "--ygo-plate-left": `${place.left}px`,
   } as CSSProperties;
 }
 
