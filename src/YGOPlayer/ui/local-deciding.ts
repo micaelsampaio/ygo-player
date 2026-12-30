@@ -71,7 +71,9 @@ export function localDecisionOpen(i: LocalDecisionInputs): boolean {
 export const LOCAL_DECISION_EVENT = "local-decision";
 
 /**
- * What the OTHER duelist is told (duel:deciding, item 58b, Ivo's option C): an effect's prompt on
+ * What the OTHER duelist may be told (duel:deciding, item 58b, option C). Between two people only the
+ * card-name question is told now (cardNameSignOnly, DecidingReporter); the rest of this is the rule
+ * for all other questions, should they ever be told there. It is open for: an effect's prompt on
  * screen, or ANY chain window that reached us (real, bluff with only Don't respond, open windows),
  * either turn. Which windows reach us is the player's chain stops choice (the engine decides:
  * socket assistedPvp.e2e "whether Bob gets the chain window"): Off = none, so no signal; Bluff =

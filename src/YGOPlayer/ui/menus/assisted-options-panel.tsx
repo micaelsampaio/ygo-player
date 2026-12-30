@@ -119,6 +119,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     return next;
   });
   const [error, setError] = useState<string | null>(null);
+  /** `error` answers a declared card name: only then it belongs in the card name window. */
+  const [nameRefused, setNameRefused] = useState(false);
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
   const [pressAgain, setPressAgain] = useState<{ x: number; y: number } | null>(null);
@@ -253,6 +255,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       setPendingKey(null);
       holdAfterChoice();
       // No answer (yet) is not a refusal: a calm notice, the panel stays usable.
+      setNameRefused(false);
       if (payload?.error) (isNoAnswer(payload.error) ? setNotice : setError)(assistErrorMessage(payload.error));
       if (payload?.notices?.length) setNotice(payload.notices.join(" · "));
       refresh({ hold: true });
@@ -551,6 +554,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         // Most commonly "stale options" — the real engine's state moved on
         // between query and click. Not fatal: refresh() below re-syncs.
         duel.logger.warn("AssistedOptionsPanel", "choice rejected", (isCommandData(err) ? err.error : undefined) ?? err);
+        setNameRefused(prompt?.kind === "announceCard");
         (isNoAnswer(err) ? setNotice : setError)(assistErrorMessage(err));
       })
       .finally(() => {
@@ -752,8 +756,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           respond={respondPrompt}
           onHover={setHover}
           coachPick={coachPromptPick}
-          error={error}
-          onGone={() => { setAnsweredPrompt(prompt); refresh(); }}
+          error={nameRefused ? error : null}
+          onGone={refresh}
           inDialog
         />
       </MdPromptDialog>

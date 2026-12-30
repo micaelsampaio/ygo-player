@@ -19,10 +19,10 @@ export function NameCardPicker({ duel, code, title, busy, error, onConfirm, onGo
   code?: number;
   title: string;
   busy: boolean;
-  /** Why the last answer did not count. */
+  /** Why the last name did not count. */
   error?: string | null;
   onConfirm: (code: number) => void;
-  /** The server has no such question any more. */
+  /** The server says it has no such question any more: time to ask the engine again. */
   onGone: () => void;
   cancelButton?: ReactNode;
 }) {

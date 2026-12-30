@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { findAll, installMiniDom, propsOf, type MiniElement } from "../../components/player-hud/mini-dom.test-helper";
 import { AssistedOptionsPanel } from "../assisted-options-panel";
 import { panelDuel } from "../assisted-options-panel.test-helper";
-import { NAMES_RATE_LIMIT_MS, NAMES_RETRY_MS, NAMES_TYPING_MS } from "./use-card-names";
+import { NAMES_ANSWER_MS, NAMES_RATE_LIMIT_MS, NAMES_RETRY_MS, NAMES_TYPING_MS } from "./use-card-names";
 
 /** "Declare a card name", in the options panel as the player gets it: every answer the server can give. */
 
@@ -181,7 +183,46 @@ describe("the server's answers", () => {
     names.mockImplementationOnce(async () => list([ASH]));
     await type("ash");
     await act(async () => { late(list([MAXX])); });
+    expect(cards()).toHaveLength(2); // still the first list
+    await advance(1);
     expect(cards().map((c) => c.textContent)).toEqual([ASH.name]);
+  });
+
+  it("one request at a time: the newest text waits for the running one, the texts between are never asked", async () => {
+    await open();
+    let late: (value: unknown) => void = () => undefined;
+    names.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
+    await type("m");
+    await type("ma");
+    await type("maxx");
+    expect(names.mock.calls).toEqual([[""], ["m"]]);
+    await act(async () => { late(list([MAXX])); });
+    await advance(1);
+    expect(names.mock.calls).toEqual([[""], ["m"], ["maxx"]]);
+  });
+
+  it("a request that is never answered does not hold up the next text for good", async () => {
+    await open();
+    names.mockImplementationOnce(() => new Promise(() => undefined));
+    await type("ma");
+    await type("maxx");
+    names.mockImplementation(async () => list([MAXX]));
+    await advance(NAMES_ANSWER_MS);
+    expect(names).toHaveBeenLastCalledWith("maxx");
+    expect(cards()).toHaveLength(1);
+  });
+
+  it("one that ran into the rate limit makes the waiting text wait that second too", async () => {
+    await open();
+    let late: (value: unknown) => void = () => undefined;
+    names.mockImplementationOnce(() => new Promise((resolve) => { late = resolve; }));
+    await type("ma");
+    await type("maxx");
+    await act(async () => { late({ available: false, error: "rate limit" }); });
+    await advance(NAMES_RATE_LIMIT_MS - 1);
+    expect(names).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(names).toHaveBeenLastCalledWith("maxx");
   });
 
   it("a new list without the selected card drops it, one with it keeps it", async () => {
@@ -241,6 +282,37 @@ describe("the server's answers", () => {
     expect(made.assist.query.mock.calls.length).toBeGreaterThan(queries);
   });
 
+  it("\"gone\" while the engine still asks it: the window stays, says so, and tries again every 2 s", async () => {
+    await open();
+    names.mockImplementation(async () => ({ available: false }));
+    const first = names.mock.calls.length;
+    await type("maxx");
+    const input = field();
+    for (let i = 2; i <= 4; i++) {
+      await advance(NAMES_RETRY_MS);
+      expect(shown()).toBe(true);
+      expect(field()).toBe(input); // the same window, not one opened again
+      expect(status()).toBe("The card names didn't load. Trying again…");
+      expect(names).toHaveBeenCalledTimes(first + i);
+    }
+    expect(propsOf(field()).value).toBe("maxx");
+    names.mockImplementation(async () => list([MAXX]));
+    await advance(NAMES_RETRY_MS);
+    expect(status()).toBe("1 card");
+    expect(propsOf(field()).value).toBe("maxx");
+  });
+
+  it("an error from an earlier move is not shown in the window", async () => {
+    answer = { available: true, pending: "prompt", prompt: { kind: "yesNo", player: 0, desc: "0" } };
+    await open({ botDuel: false });
+    made.assist.choose.mockImplementationOnce(async () => { answer = question(); throw { success: false, error: "stale options" }; });
+    await click(button("Yes"));
+    await settle();
+    expect(shown()).toBe(true);
+    expect(cards()).toHaveLength(2);
+    expect(alert()).toBeUndefined();
+  });
+
   it("a lost connection: says so, keeps the cards and the text, and asks again until it is back", async () => {
     await open();
     names.mockImplementation(async () => { throw new Error("No connection to the game server."); });
@@ -296,4 +368,12 @@ describe("the server's answers", () => {
     expect(propsOf(field()).value).toBe("");
     expect(confirm().hasAttribute("disabled")).toBe(true);
   });
+});
+
+it("on a screen with hardly any height the whole window scrolls, so Confirm can be reached (CSS contract)", () => {
+  const css = readFileSync(join(__dirname, "style.css"), "utf8");
+  const low = css.slice(css.indexOf("@media (max-height: 320px)"));
+  expect(low).toMatch(/^@media[^}]*ygo-md-prompt-content \{\s*overflow-y: auto;/);
+  expect(low).toMatch(/ygo-md-prompt-view \{\s*flex: none;/);
+  expect(low).toMatch(/ygo-md-name-cards \{\s*flex: none;\s*height: \d+px;/);
 });
