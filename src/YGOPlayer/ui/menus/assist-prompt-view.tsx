@@ -28,6 +28,7 @@ import { dropPlaceAnswer, dropPositionAnswer } from "../../domain/hand-drag";
 import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
 import { CardThumbGroups, DECLINES, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
+import { NameCardPicker } from "./name-card/NameCardPicker";
 import { steadyOrder } from "../../domain/prompt-purpose";
 import { applyImageFallback, cardImageFallbacks, listImageUrl } from "../card-image-fallback";
 
@@ -312,11 +313,14 @@ const DOUBLE_CLICK_MEMORY_MS = 600;
  * card to pick, which monster to Tribute, yes/no, an option, a position, a
  * zone). Answers with a 'Respond Prompt' choose.
  */
-export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond, onHover, inDialog = false, coachPick = null }: {
+export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond, onHover, inDialog = false, coachPick = null, error = null, onGone = () => undefined }: {
   duel: YGODuel;
   prompt: PromptData;
   /** The Duel Coach's pick for this card choice (tags the card), or null. */
   coachPick?: CoachPick | null;
+  /** A card name: why the last one did not count, and what to do once the server has no such question any more. */
+  error?: string | null;
+  onGone?: () => void;
   busy: boolean;
   pendingKey: string | null;
   respond: PromptRespond;
@@ -480,6 +484,18 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
       coachPick={coachPick}
     />
   );
+
+  if (prompt.kind === "announceCard") {
+    return (
+      <div ref={probeRef} className="ygo-md-prompt-view">
+        <NameCardPicker
+          duel={duel} code={prompt.code} title={title} busy={busy} error={error} onGone={onGone}
+          onConfirm={(code) => respond("name", { code })}
+          cancelButton={heldCancel && <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</MdButton>}
+        />
+      </div>
+    );
+  }
 
   if (inDialog) {
     const imageOf = (code: number) => (code === 0 ? duel.cardBackUrl() : listImageUrl(duel, duel.ygo?.state?.getCardData(code)));

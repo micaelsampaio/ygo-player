@@ -1,0 +1,122 @@
+/* "Declare a card name": the field stays on top and Confirm at the bottom, only the cards scroll. */
+.ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-content {
+  overflow: hidden;
+}
+
+.ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
+  min-height: 0;
+  gap: 10px;
+}
+
+.ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > * {
+  flex: none;
+}
+
+.ygo-player-core .ygo-md-name-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ygo-player-core .ygo-md-name-head .ygo-md-prompt-thumb-img {
+  width: 44px;
+}
+
+.ygo-player-core .ygo-md-name-head .ygo-md-prompt-question {
+  padding: 0;
+  text-align: left;
+}
+
+/* 16px: a phone zooms the page into a field with smaller text. */
+.ygo-player-core .ygo-md-prompt-name .ygo-md-name-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.ygo-player-core .ygo-md-name-status {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.ygo-player-core .ygo-md-name-error {
+  padding: 6px 10px;
+  border-left: 3px solid rgb(239, 68, 68);
+  border-radius: 4px;
+  background: rgba(220, 38, 38, 0.18);
+  color: #fecaca;
+  font-size: 13px;
+}
+
+/* One height, whatever the search finds: the window does not jump while typing. */
+.ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > .ygo-md-name-cards {
+  flex: 0 1 290px;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 12px 8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ygo-player-core .ygo-md-prompt-thumb.ygo-md-name-card {
+  width: 100%;
+  font: inherit;
+}
+
+/* Selected stays the brightest, also under the pointer or the finger that tapped it. */
+.ygo-player-core .ygo-md-prompt-thumb.ygo-md-name-card.is-selected:not(:focus-visible) {
+  box-shadow: 0 0 0 2px var(--md-glow), 0 0 14px 4px rgba(255, 224, 102, 0.7);
+}
+
+.ygo-player-core .ygo-md-name-card-name {
+  display: block;
+  padding: 4px 2px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Phones: at the top, so the keyboard covers the last cards and not the field. */
+@media (max-width: 640px), (max-height: 500px) {
+  .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.ygo-md-prompt-name {
+    top: 44px;
+    bottom: auto;
+    max-height: calc(100% - 52px);
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
+    gap: 8px;
+  }
+
+  .ygo-player-core .ygo-md-name-head .ygo-md-prompt-thumb-img {
+    width: 32px;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > .ygo-md-name-cards {
+    flex-basis: 360px;
+  }
+}
+
+/* Hardly any height (a phone held sideways with its keyboard open): the whole window scrolls, down to Confirm. */
+@media (max-height: 320px) {
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-content {
+    overflow-y: auto;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
+    flex: none;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > .ygo-md-name-cards {
+    flex: none;
+    height: 104px;
+    overscroll-behavior: auto;
+  }
+}

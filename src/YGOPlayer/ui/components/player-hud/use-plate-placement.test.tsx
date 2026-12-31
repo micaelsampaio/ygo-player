@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
 import { EventBus } from "../../../scripts/event-bus";
-import { usePlatePlacement } from "./use-plate-placement";
+import { plateStyle, usePlatePlacement } from "./use-plate-placement";
 import { installMiniDom } from "./mini-dom.test-helper";
 
 const zone = (x: number, y: number) => {
@@ -52,4 +52,9 @@ it("a phone that is turned: the plates leave the hands and go beside the board (
   turnTo(844, 390);
   act(() => duel.core.events.dispatch("resize"));
   expect(dom.container.textContent).toBe("column bottom|column top|");
+});
+
+it("the plate's styles know the free strip left of it: the opponent's sign goes there", () => {
+  const place = { shape: "stack", left: 164, width: 218, edge: "top", offset: 20, avatar: true, lpSize: 27 } as const;
+  expect(plateStyle(place)).toMatchObject({ left: 164, "--ygo-plate-left": "164px" });
 });

@@ -151,13 +151,15 @@ describe("DecidingSender (coalesced like zone viewing)", () => {
 });
 
 describe("DecidingReporter (the sending side)", () => {
-  const duelWith = (options: Record<string, unknown>, roomId: string | null = "r1") => {
+  const seat = (controlCards: boolean) => ({ settings: { controlCards } });
+  const duelWith = (options: Record<string, unknown>, roomId: string | null = "r1", fields = [seat(true), seat(false)]) => {
     const events: Bus = new EventBus();
     const send = vi.fn(() => true);
     const duel = {
       client: { type: YGOClientType.PLAYER },
       config: {},
       events,
+      fields,
       ygo: { options },
       serverActions: { room: { id: () => roomId, send } },
     } as any;
@@ -184,13 +186,30 @@ describe("DecidingReporter (the sending side)", () => {
     ["a bot duel", { botDuel: true }],
     ["a solo room", { solo: true }],
     ["a puzzle", { puzzle: { id: 1 } }],
-    ["a test controlling both sides", { controlOpponentCards: true }],
-  ])("sends nothing in %s", (_label, options) => {
-    const { duel, events, send } = duelWith(options);
+    ["a room where one player plays both sides", { controlOpponentCards: true }, [seat(true), seat(true)]],
+  ])("sends nothing in %s", (_label, options, fields?: ReturnType<typeof seat>[]) => {
+    const { duel, events, send } = duelWith(options, "r1", fields);
     renderHook(() => DecidingReporter({ duel }));
     events.dispatch(RELAY_DECISION_EVENT, { open: true });
     vi.advanceTimersByTime(DECIDING_DELAY_MS * 2);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("two people's room (the server says controlOpponentCards there too): only a card name to declare is sent", () => {
+    const { duel, events, send } = duelWith({ controlOpponentCards: true });
+    renderHook(() => DecidingReporter({ duel }));
+    // Any other question could tell that they hold an answer.
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
+    vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS * 2);
+    events.dispatch(RELAY_DECISION_EVENT, { open: false });
+    expect(send).not.toHaveBeenCalled();
+    events.dispatch(RELAY_DECISION_EVENT, { open: true, cardName: true });
+    vi.advanceTimersByTime(DECIDING_DELAY_MS);
+    expect(send.mock.calls).toEqual([["duel:deciding", { deciding: true }]]);
+    // The next question follows without a gap: the sign ends with the name.
+    events.dispatch(RELAY_DECISION_EVENT, { open: true });
+    vi.advanceTimersByTime(DECIDING_KEEPALIVE_MS * 2);
+    expect(send.mock.calls).toEqual([["duel:deciding", { deciding: true }], ["duel:deciding", { deciding: false }]]);
   });
 
   it("sends nothing outside a server room, or for a spectator", () => {
@@ -261,6 +280,31 @@ describe("the opponent's pill follows the signal, and falls back without it", ()
     events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true });
     expect(view.current()).toEqual({ shown: true, announcement: "Opponent is thinking…" });
     events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: false });
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
+  });
+
+  it("says they are choosing a card name when the server says it is about one, and only then", () => {
+    const { events, view } = setup();
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "cardName" });
+    expect(view.current()).toEqual({ shown: true, announcement: "Opponent is choosing a card name…" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: false });
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "something new" });
+    expect(view.current().announcement).toBe(OPPONENT_DECIDING_TEXT);
+  });
+
+  it("two people's room: the card name shows, \"Opponent is thinking…\" never does, from a signal or from priority", () => {
+    const { events, view, setState } = setup({ controlOpponentCards: true });
+    setState(turn({ hasPriority: false, turnPriority: 1 }));
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
+    expect(view.current().shown).toBe(false);
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true });
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
+    expect(view.current()).toEqual({ shown: false, announcement: "" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: true, about: "cardName" });
+    expect(view.current()).toEqual({ shown: true, announcement: "Opponent is choosing a card name…" });
+    events.dispatch(OPPONENT_DECIDING_EVENT, { roomId: "r1", deciding: false });
+    vi.advanceTimersByTime(WAITING_DELAY_MS * 2);
     expect(view.current()).toEqual({ shown: false, announcement: "" });
   });
 

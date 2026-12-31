@@ -109,6 +109,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // while the moves the answer caused play out. Kept by identity, so the server's next prompt
   // (a new object, even one asking the same thing again) shows; cleared if the answer fails.
   const [answeredPrompt, setAnsweredPrompt] = useState<unknown>(null);
+  /** Choices the server took: a card name asked for twice in a row is a new question, with an empty search. */
+  const [taken, setTaken] = useState(0);
   // Long groups (a full Extra Deck) fold behind their title; the ones opened, by title.
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const toggleGroup = (title: string) => setOpenGroups((prev) => {
@@ -117,6 +119,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     return next;
   });
   const [error, setError] = useState<string | null>(null);
+  /** `error` answers a declared card name: only then it belongs in the card name window. */
+  const [nameRefused, setNameRefused] = useState(false);
   // Short-lived notice (e.g. a card-menu move the engine doesn't offer right now).
   const [notice, setNotice] = useState<string | null>(null);
   const [pressAgain, setPressAgain] = useState<{ x: number; y: number } | null>(null);
@@ -251,6 +255,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       setPendingKey(null);
       holdAfterChoice();
       // No answer (yet) is not a refusal: a calm notice, the panel stays usable.
+      setNameRefused(false);
       if (payload?.error) (isNoAnswer(payload.error) ? setNotice : setError)(assistErrorMessage(payload.error));
       if (payload?.notices?.length) setNotice(payload.notices.join(" · "));
       refresh({ hold: true });
@@ -484,9 +489,10 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     pending: result.available ? result.pending : null,
     promptShown: !!prompt && prompt !== answeredPrompt,
   });
+  const relayCardName = relayOpen && prompt?.kind === "announceCard";
   useEffect(() => {
-    duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen });
-  }, [duel, relayOpen]);
+    duel.events.dispatch(RELAY_DECISION_EVENT, { open: relayOpen, ...(relayCardName ? { cardName: true } : {}) });
+  }, [duel, relayOpen, relayCardName]);
   useEffect(() => () => duel.events.dispatch(RELAY_DECISION_EVENT, { open: false }), [duel]);
 
   // Used up by the next decision on screen (its dialog has read it by now: a child's effects run
@@ -538,6 +544,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     setHover(null);
     controller.choose({ commandType, data })
       .then((res) => {
+        setTaken((n) => n + 1);
         // e.g. "Bot activated Ash Blossom & Joyous Spring in response to your Bonfire"
         if (Array.isArray(res?.notices) && res.notices.length) setNotice(res.notices.join(" · "));
       })
@@ -547,6 +554,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
         // Most commonly "stale options" — the real engine's state moved on
         // between query and click. Not fatal: refresh() below re-syncs.
         duel.logger.warn("AssistedOptionsPanel", "choice rejected", (isCommandData(err) ? err.error : undefined) ?? err);
+        setNameRefused(prompt?.kind === "announceCard");
         (isNoAnswer(err) ? setNotice : setError)(assistErrorMessage(err));
       })
       .finally(() => {
@@ -666,7 +674,9 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
 
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   // Master Duel style: the engine's question is a dialog over the board, not a panel row.
-  const promptAsDialog = isMasterDuelStyle(duel);
+  // A card name always is: its search and cards need the room.
+  const naming = prompt?.kind === "announceCard";
+  const promptAsDialog = naming || isMasterDuelStyle(duel);
   // As the question itself says it: a card you can't see has no name (assist-prompt-view.tsx).
   const seesOpponentCards = !!duel.ygo?.options?.viewOpponentCards || !!duel.config?.options?.revealOpponentCards;
   const question = prompt ? promptTitle(promptAsSeen(prompt, seesOpponentCards, hiddenPromptCard(duel)), (code) => duel.ygo?.state?.getCardData(code)?.name, controller.cardToPlace) : null;
@@ -689,7 +699,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
   // One question, one box (DU-06): while a dialog asks it, the panel and the hint banner are not
   // shown as well. The panel comes back for what only it says (a notice, an error, a move in flight).
   const questionInDialog = !!chainDialog || (!!prompt && promptAsDialog && prompt !== answeredPrompt);
-  const panelHidden = questionInDialog && !notice && !feedback.error && !feedback.working;
+  // The card name window says itself why a name was refused.
+  const panelHidden = questionInDialog && !notice && (naming || !feedback.error) && !feedback.working;
   // The effect on top of the chain, to read in the dialog. It is on the chain, so it is public.
   const answering = chainDialog && respondingTo && chainRespond ? answeringCard(duel, chainRespond.chain, respondingTo) : null;
 
@@ -731,12 +742,13 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
     {turnHint.shown && turnHint.shown.kind !== "chain" && !boardTaken && (
       <TurnHintBanner hint={turnHint.shown} busy={busy} onAction={hintAction} onDismiss={() => { turnHint.dismiss(); setNotice(HINTS_OFF_TEXT); }} />
     )}
-    {prompt && promptAsDialog && prompt !== answeredPrompt && (
+    {/* The card name window keeps its search while the name is sent: a refused one brings it back. */}
+    {prompt && promptAsDialog && (prompt !== answeredPrompt || (naming && choosing)) && (
       // A zone choice is answered on the board (the zones glow): one slim line at the top with
       // Cancel and the zone list, instead of the full dialog, which covered the very zones to click.
-      <MdPromptDialog label={placeTitle ?? "Your choice"} resetKey={promptKey(prompt)} focusFirst={byKeyboardRef.current} onKeyboardUse={() => { byKeyboardRef.current = true; }} className={placeTitle ? "ygo-md-prompt-compact" : undefined}>
+      <MdPromptDialog label={(naming ? question : placeTitle) ?? "Your choice"} hidden={prompt === answeredPrompt} resetKey={promptKey(prompt)} focusFirst={byKeyboardRef.current} onKeyboardUse={() => { byKeyboardRef.current = true; }} className={placeTitle ? "ygo-md-prompt-compact" : naming ? "ygo-md-prompt-name" : undefined}>
         <PromptView
-          key={promptKey(prompt)}
+          key={naming ? `${taken}|${promptKey(prompt)}` : promptKey(prompt)}
           duel={duel}
           prompt={prompt}
           busy={busy}
@@ -744,6 +756,8 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
           respond={respondPrompt}
           onHover={setHover}
           coachPick={coachPromptPick}
+          error={nameRefused ? error : null}
+          onGone={refresh}
           inDialog
         />
       </MdPromptDialog>

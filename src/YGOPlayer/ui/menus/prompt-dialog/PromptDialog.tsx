@@ -5,7 +5,7 @@
  * angled buttons. A chevron tab hides the panel to peek at the board (the
  * prompt stays held and its board picks keep working).
  */
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { highlightSegments, LocationGroup, LocationKind } from "./prompt-dialog";
 import "./style.css";
 import { applyImageFallback } from "../../card-image-fallback";
@@ -24,9 +24,11 @@ function isWriting(): boolean {
 export const DECLINES = { "data-declines": "" };
 
 /** The dialog's shell. `resetKey` changing (a new question) brings a peeked dialog back. */
-export function MdPromptDialog({ label, className, resetKey, focusFirst = false, onKeyboardUse, children }: {
+export function MdPromptDialog({ label, className, hidden = false, resetKey, focusFirst = false, onKeyboardUse, children }: {
   label: string;
   className?: string;
+  /** Not shown, but kept as it is: its answer is on the way and may be refused. */
+  hidden?: boolean;
   resetKey?: string;
   /** The question came from a move made with the keyboard: its first real answer takes the focus, else the question. */
   focusFirst?: boolean;
@@ -47,6 +49,7 @@ export function MdPromptDialog({ label, className, resetKey, focusFirst = false,
   return (
     <div
       className={`ygo-card-menu ygo-assist-prompt-dialog ygo-md-prompt${className ? ` ${className}` : ""}${peek ? " is-peeking" : ""}`}
+      style={hidden ? { display: "none" } : undefined}
       role="dialog"
       aria-label={label}
       // Before the button's own click. detail 0: Enter or Space, not a pointer.
@@ -180,6 +183,7 @@ export function CardThumbGroups({ groups, disabled }: { groups: LocationGroup<Th
 /** One of the footer's angled buttons: "primary" (Effect Activation / Confirm / Yes) or "secondary" (Cancel / No). */
 export function MdButton({ variant, busy, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant: "primary" | "secondary";
+  ref?: Ref<HTMLButtonElement>;
   busy?: boolean;
 }) {
   return (

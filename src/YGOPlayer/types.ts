@@ -168,7 +168,10 @@ export interface CoachHost {
 }
 
 export interface YGOAssistActions {
-  query(): Promise<unknown>;
+  /** `says`: sent along with the query. `shows`: the windows this player has for questions older players don't know. */
+  query(says?: { shows?: string[] }): Promise<unknown>;
+  /** ygo-socket-server `duel:assist:names`: the card names that fit `text` while the engine asks for one (empty: the player's own and the open cards). */
+  names?(text: string): Promise<unknown>;
   choose(action: { commandType: string; data: unknown }): Promise<unknown>;
   /** Bot duels: the post-duel review of the player's plays (ygo-socket-server `duel:bot:review`), shown as "Review my plays" on the end-of-duel overlay. */
   review?(): Promise<unknown>;

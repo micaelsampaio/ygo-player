@@ -1,5 +1,6 @@
 import type { CardData } from "ygo-core";
 import type { AssistQueryResult } from "../domain/assist-query";
+import { SHOWS_CARD_NAMES } from "../domain/card-names";
 import { keepsDropIntent, type DropIntent } from "../domain/hand-drag";
 import { cardToPlaceAfter } from "../domain/assist-place-card";
 
@@ -38,7 +39,7 @@ export type AssistOptionsListener = (options: AssistQueryResult | null) => void;
 
 /** What the controller needs from the duel (YGODuel satisfies it). */
 export interface AssistControllerHost {
-  assist?: { query(): Promise<unknown>; choose(action: AssistAction): Promise<unknown> };
+  assist?: { query(says?: { shows?: string[] }): Promise<unknown>; names?: unknown; choose(action: AssistAction): Promise<unknown> };
   events: {
     dispatch(event: "assist-options", options: AssistQueryResult | null): void;
     dispatch(event: "render-ui"): void;
@@ -117,7 +118,8 @@ export class YGOAssistController {
     };
     // The real answer is applied whenever it comes, as long as no newer query was sent since: a
     // read only, so a late one is as good as an early one (and never applied twice).
-    const answer = assist.query().then((raw) => {
+    // A page that can't ask for the names doesn't say it has their window: the server then picks the name.
+    const answer = assist.query(assist.names ? { shows: SHOWS_CARD_NAMES } : undefined).then((raw) => {
       const res = raw as AssistQueryResult;
       // Card data the server sent for the cards these options name (a Deck
       // card this client never saw), so names and art show.
