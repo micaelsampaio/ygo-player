@@ -143,6 +143,16 @@ describe("YGOAssets card textures", () => {
     expect(loader.load).toHaveBeenCalledTimes(1);
   });
 
+  it("by drawn size: the small file for a main deck card, the full image for an Extra Deck one", () => {
+    const { assets } = makeAssets();
+    assets.smallMainDeckImages = true;
+    expect(assets.cardImageUrl({ ...card, frameType: "effect" })).toBe("https://cdn/images/cards_small/42.jpg");
+    expect(assets.cardImageUrl({ ...card, frameType: "effect_pendulum" })).toBe("https://cdn/images/cards_small/42.jpg");
+    for (const frameType of ["fusion", "synchro", "xyz", "xyz_pendulum", "link"]) {
+      expect(assets.cardImageUrl({ ...card, frameType })).toBe("https://cdn/images/cards/42.jpg");
+    }
+  });
+
   it("a missing small variant falls back to the full image in the same Texture", async () => {
     const { assets, loader } = makeAssets();
     assets.smallCardImages = true;
@@ -201,5 +211,36 @@ describe("YGOAssets card textures", () => {
       loader.pending[0].onError(new Error("404"));
       expect(loader.load.mock.calls.map(([url]) => url)).toEqual(["https://cdn/images/card_back.png"]);
     });
+  });
+});
+
+describe("the file a list tile uses", () => {
+  const FULL = "https://cdn/images/cards/42.jpg", SMALL = "https://cdn/images/cards_small/42.jpg";
+  const card = { id: 42, images: { small_url: FULL } } as unknown as Parameters<YGOAssets["listImageUrl"]>[0];
+  const make = () => { const made = makeAssets(); made.assets.smallListImages = true; return made; };
+
+  it("is the small one, and stays it when the board loads the full one later", () => {
+    const { assets } = make();
+    expect(assets.listImageUrl(card)).toBe(SMALL);
+    assets.getTexture(FULL);
+    expect(assets.listImageUrl(card)).toBe(SMALL);
+  });
+
+  it("is the full one when the board has that already: no second download", () => {
+    const { assets } = make();
+    assets.getTexture(FULL);
+    expect(assets.listImageUrl(card)).toBe(FULL);
+  });
+
+  it("is the board's own when the small one is not sharp enough, or the board uses the small one", () => {
+    const { assets } = makeAssets();
+    expect(assets.listImageUrl(card)).toBe(FULL);
+    assets.smallCardImages = true;
+    expect(assets.listImageUrl(card)).toBe(SMALL);
+  });
+
+  it("leaves a picture without a small file alone", () => {
+    const { assets } = make();
+    expect(assets.listImageUrl({ images: { small_url: "https://cdn/images/token.jpg" } } as typeof card)).toBe("https://cdn/images/token.jpg");
   });
 });

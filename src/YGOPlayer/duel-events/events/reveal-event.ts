@@ -9,6 +9,7 @@ import { WaitForSeconds } from "../utils/wait-for-seconds";
 import { CallbackTransition } from "../utils/callback";
 import { YGOCommandHandler } from "../../core/components/YGOCommandHandler";
 import { MultipleTasks } from "../utils/multiple-tasks";
+import { CARD_REVEAL_DISTANCE } from "../../constants";
 import { getCardPositionInFrontOfCamera } from "../../scripts/ygo-utils";
 import { YGOTimerUtils } from "../../scripts/timer-utils";
 import { Ease } from "../../scripts/ease";
@@ -90,7 +91,7 @@ export class RevealEventHandler extends YGOCommandHandler {
         });
 
       } else {
-        const targetPosition = getCardPositionInFrontOfCamera({ duel, distance: 6 });
+        const targetPosition = getCardPositionInFrontOfCamera({ duel, distance: CARD_REVEAL_DISTANCE });
         const targetRotation: THREE.Euler = new THREE.Euler(0, 0, 0);
 
         sequence.addMultiple(
