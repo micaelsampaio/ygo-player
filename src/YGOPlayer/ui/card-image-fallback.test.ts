@@ -73,3 +73,16 @@ describe("card image fallbacks (item 38)", () => {
     expect(decodeURIComponent(img.src)).toContain("Two");
   });
 });
+
+describe("a small file that fails", () => {
+  it("goes to the card's full file, then to its tile", () => {
+    const duel = { createCdnUrl: (path: string) => `https://cdn.test${path}` };
+    const card = { id: 5, name: "Marauding Captain", type: "Effect Monster" };
+    const img = { dataset: {}, src: "https://cdn.test/images/cards_small/5.jpg", getAttribute: () => img.src } as unknown as HTMLImageElement;
+    const fail = () => onCardImageError(duel, card)({ currentTarget: img } as never);
+    fail();
+    expect(img.src).toBe("https://cdn.test/images/cards/5.jpg");
+    fail();
+    expect(decodeURIComponent(img.src)).toContain("Marauding Captain");
+  });
+});

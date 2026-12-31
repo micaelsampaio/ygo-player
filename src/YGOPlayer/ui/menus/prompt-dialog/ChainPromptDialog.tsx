@@ -15,7 +15,7 @@ import { isShareTag, SHARE_SOURCE } from "../../../domain/coach";
 import { CardTexts, type ReadableCard } from "./CardTexts";
 import { chainQuestion, groupByLocation, openWindowContext, PROMPT_KEYWORDS } from "./prompt-dialog";
 import { CardThumbGroups, MdButton, MdFooter, MdPromptDialog, PromptQuestion, type ThumbView } from "./PromptDialog";
-import { cardImageFallbacks } from "../../card-image-fallback";
+import { cardImageFallbacks, listImageUrl } from "../../card-image-fallback";
 import { countdownAnnouncement, countdownText, useAutoPassCountdown, type CountdownMemory } from "./auto-pass-countdown";
 import { countdownInteractionIgnored, useDetailThinking } from "../../detail-thinking";
 import { isTouchPrimary } from "../../../scripts/touch";
@@ -88,7 +88,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
     key: row.key,
     code: row.code as number,
     name: row.label,
-    imageUrl: duel.ygo?.state?.getCardData(row.code as number)?.images?.small_url,
+    imageUrl: listImageUrl(duel, duel.ygo?.state?.getCardData(row.code as number)),
     imageFallbacks: cardImageFallbacks(duel, duel.ygo?.state?.getCardData(row.code as number)),
     selected: row.key === picked?.key,
     busy: pendingKey === row.key,

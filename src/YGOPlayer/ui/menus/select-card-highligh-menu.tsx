@@ -11,7 +11,7 @@ import { CardDetailStats } from "./menu-panel/components/card-detail-stats";
 import { clickableProps } from "../components/a11y";
 import "./menu-panel/components/card-detail.css";
 import "./card-highlight.css";
-import { onCardImageError } from "../card-image-fallback";
+import { listImageUrl, onCardImageError } from "../card-image-fallback";
 import { splitLineByRanges, type TextRange } from "../../domain/activated-effect";
 import { DETAIL_THINKING_EVENT, THINKING_PAUSE_ATTR } from "../detail-thinking";
 
@@ -74,7 +74,9 @@ export function SelectedCardHighlightedMenu({
       <span className="ygo-md-corners" aria-hidden="true" />
 
       <div className="ygo-md-highlight-art">
-        <img src={card.images.small_url} alt={card.name} onError={onCardImageError(duel, card)} />
+        {/* Card Info's picture stands behind the full one until that has loaded. Keyed: another card never shows the last one's. */}
+        <img key={card.images.small_url} src={card.images.small_url} alt={card.name} onError={onCardImageError(duel, card)}
+          style={{ backgroundImage: `url("${listImageUrl(duel, card)}")`, backgroundSize: "cover" }} />
       </div>
 
       <div className="ygo-md-highlight-info">

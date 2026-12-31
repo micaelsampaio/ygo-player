@@ -7,7 +7,7 @@ import { stopPropagationCallback } from "../../scripts/utils";
 
 import { clickableProps } from "../components/a11y";
 import { cardNameFor, SET_CARD_NAME } from "../../domain/readable-card";
-import { onCardImageError } from "../card-image-fallback";
+import { listImageUrl, onCardImageError } from "../card-image-fallback";
 type OnSelectCard = (cards: CardZoneKV[]) => void;
 
 export function SelectCardPopup({
@@ -169,7 +169,7 @@ export function SelectCardPopup({
                     return (
                       <img
                         key={cardData.card.index}
-                        src={nameOf(cardData) ? cardData.card.images.small_url : duel.cardBackUrl()}
+                        src={nameOf(cardData) ? listImageUrl(duel, cardData.card) : duel.cardBackUrl()}
                         onError={onCardImageError(duel, nameOf(cardData) ? cardData.card : null)}
                         className={`ygo-card ${selectedCards.current.has(cardData.card)
                           ? "selected"
@@ -195,7 +195,7 @@ export function SelectCardPopup({
                     return (
                       <img
                         key={cardData.card.index}
-                        src={nameOf(cardData) ? cardData.card.images.small_url : duel.cardBackUrl()}
+                        src={nameOf(cardData) ? listImageUrl(duel, cardData.card) : duel.cardBackUrl()}
                         onError={onCardImageError(duel, nameOf(cardData) ? cardData.card : null)}
                         className={`ygo-card ${selectedCards.current.has(cardData.card)
                           ? "selected"
