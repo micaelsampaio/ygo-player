@@ -8,6 +8,10 @@ import { chainModeOn } from "../../domain/chain-mode";
 import { isEngineDuel } from "../../domain/engine-reachable";
 import { ATTACK_NOT_NOW_NOTICE, checkAssistedAttack, engineAttacker, type AssistedAttackCheck } from "../../domain/assisted-attacks";
 
+/** The server's answer to a choice whose turn is over: an End Turn pressed twice. Nothing is left to do, and nothing to say. */
+const TURN_OVER = "turn over";
+const isTurnOver = (error: unknown) => (error as { error?: unknown } | null | undefined)?.error === TURN_OVER;
+
 /** Deck and hand, player (life points, state, notes, dice, coin, surrender), phases and turns, battle. */
 export class DuelActions extends CardActions {
   public drawFromDeck({ player }: { player: number }) {
@@ -158,6 +162,7 @@ export class DuelActions extends CardActions {
       return Promise.resolve();
     }
 
+    const { turn } = duel.ygo.state;
     const query = () => controller.query();
     // The board may already be at a step: the server shows the phase of the window it offers
     // (a Standby Phase window turns the board's Draw Phase into Standby).
@@ -168,19 +173,20 @@ export class DuelActions extends CardActions {
       for (const [i, phase] of steps.entries()) {
         // Each open window on the way (a phase moment, nothing to respond to) is passed: the player
         // asked to move on. The first step passes any window the route allows.
-        for (let n = 0; n < 5 && !reached(phase); n++) {
+        for (let n = 0; n < 5 && !reached(phase) && duel.ygo.state.turn === turn; n++) {
           const route = assistPhaseRouteFor(current, phase);
           if (route.kind !== "continueFirst" || (i > 0 && !openPhaseWindow(current))) break;
-          await controller.choose({ commandType: "Pass", data: {} });
+          await controller.choose({ commandType: "Pass", data: {}, turn });
           current = await query();
         }
+        if (duel.ygo.state.turn !== turn) return {};
         if (reached(phase)) continue;
         const route = assistPhaseRouteFor(current, phase);
         if (route.kind === "blocked") return { notices: [route.message] };
         // A window something happened in (a summon to respond to, a forced chain): stop there.
         if (route.kind === "continueFirst") return {};
         if (route.kind !== "choose") return i === 0 ? { notices: [`Can't go to ${phase} right now.`] } : {};
-        await controller.choose({ commandType: "Duel Phase", data: { phase } });
+        await controller.choose({ commandType: "Duel Phase", data: { phase }, turn });
         current = await query();
         // An effect's choice the engine left open for the player: stop here.
         if (current?.available && current.pending === "prompt") return {};
@@ -191,7 +197,7 @@ export class DuelActions extends CardActions {
     duel.events.dispatch("assist-choice-start", {});
     return walk()
       .then((res) => duel.events.dispatch("assist-choice-done", { notices: res?.notices }))
-      .catch((error: unknown) => duel.events.dispatch("assist-choice-done", { error }));
+      .catch((error: unknown) => duel.events.dispatch("assist-choice-done", isTurnOver(error) ? {} : { error }));
   }
 
   /**
@@ -213,20 +219,20 @@ export class DuelActions extends CardActions {
       duel.events.dispatch("assist-notice", { message: first.message });
       return Promise.resolve();
     }
-    const turnPlayer = duel.ygo.state.turnPlayer;
+    const { turn } = duel.ygo.state;
     const walk = async () => {
       let current: AssistQueryResult | null = controller.options;
       // Each of the player's End Phase windows, until the engine hands the turn over.
       for (let i = 0; i < 5 && assistPhaseRouteFor(current, YGODuelPhase.End).kind === "continueFirst"; i++) {
-        await controller.choose({ commandType: "Pass", data: {} });
-        if (duel.ygo.state.turnPlayer !== turnPlayer || duel.ygo.state.phase !== YGODuelPhase.End) break;
+        await controller.choose({ commandType: "Pass", data: {}, turn });
+        if (duel.ygo.state.turn !== turn || duel.ygo.state.phase !== YGODuelPhase.End) break;
         current = await controller.query();
       }
     };
     duel.events.dispatch("assist-choice-start", {});
     return walk()
       .then(() => duel.events.dispatch("assist-choice-done", {}))
-      .catch((error: unknown) => duel.events.dispatch("assist-choice-done", { error }));
+      .catch((error: unknown) => duel.events.dispatch("assist-choice-done", isTurnOver(error) ? {} : { error }));
   }
 
   /** Change phase. Chain mode: an open chain resolves first, so it never carries into the next phase. */

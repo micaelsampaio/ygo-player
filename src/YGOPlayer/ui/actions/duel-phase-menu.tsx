@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { YGODuel } from "../../core/YGODuel";
 import { CardMenu } from "../components/CardMenu";
 import { YGODuelPhase } from "ygo-core";
-import { battleOfferedOnTurn1, endTurn, goToNextPhase, goToPhase } from "../../domain/phase-navigation";
-import { PhaseName, phaseButtonState } from "./phase-buttons";
+import { battleOfferedOnTurn1, endTurn, goToNextPhase, goToPhase, phaseMenuWorks } from "../../domain/phase-navigation";
+import { OTHERS_TURN, PhaseName, phaseButtonState } from "./phase-buttons";
 import { RESOLVE_ALL_LABEL, chainModeOn, currentChain, resolveLinkLabel, showResolveAll } from "../../domain/chain-mode";
 
 export function DuelPhaseActionsMenu({
@@ -35,7 +35,11 @@ export function DuelPhaseActionsMenu({
   }, []);
 
   const nextPhase = useCallback(() => goToNextPhase(duel), [duel]);
-  const nextTurn = useCallback(() => run(endTurn(duel)), [duel, run]);
+  // The menu closes, as with the key: the next click of a double click isn't for the next turn.
+  const nextTurn = useCallback(() => {
+    duel.clearActions();
+    run(endTurn(duel));
+  }, [duel, run]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -48,11 +52,12 @@ export function DuelPhaseActionsMenu({
 
   const currentTurn = duel.ygo.state.turn;
   const currentDuelPhase = duel.ygo.state.phase;
+  const othersTurn = !phaseMenuWorks(duel);
   // Chain mode: the open chain resolves from here too (phase changes resolve it first).
   const chain = chainModeOn(duel) ? currentChain(duel) : [];
 
   const phaseButton = (phase: YGODuelPhase) => {
-    const state = phaseButtonState(phase as PhaseName, { currentPhase: currentDuelPhase, turn: currentTurn, transitioning, battleOnTurn1: battleOfferedOnTurn1(duel) });
+    const state = phaseButtonState(phase as PhaseName, { currentPhase: currentDuelPhase, turn: currentTurn, transitioning, battleOnTurn1: battleOfferedOnTurn1(duel), othersTurn });
     return <button
       key={phase}
       type="button"
@@ -69,7 +74,7 @@ export function DuelPhaseActionsMenu({
 
   return (
     <CardMenu key="global-events-actions-menu" menuRef={menuRef}>
-      <button type="button" className="ygo-card-item" onClick={nextPhase} title="Go to the next phase">Next Phase</button>
+      <button type="button" className="ygo-card-item" disabled={othersTurn} onClick={nextPhase} title={othersTurn ? `Next Phase – ${OTHERS_TURN}` : "Go to the next phase"}>Next Phase</button>
       <div className="ygo-phase-grid">
         {phaseButton(YGODuelPhase.Draw)}
         {phaseButton(YGODuelPhase.Standby)}
@@ -91,7 +96,7 @@ export function DuelPhaseActionsMenu({
           {RESOLVE_ALL_LABEL}
         </button>
       </div>}
-      <button type="button" className="ygo-card-item" onClick={nextTurn} title="End your turn and pass to your opponent">End Turn</button>
+      <button type="button" className="ygo-card-item" disabled={othersTurn} onClick={nextTurn} title={othersTurn ? `End Turn – ${OTHERS_TURN}` : "End your turn and pass to your opponent"}>End Turn</button>
     </CardMenu>
   );
 }

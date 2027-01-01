@@ -7,7 +7,8 @@ import { cardToPlaceAfter } from "../domain/assist-place-card";
 /** A board card double-clicked during an effect's card choice: a hand card, or the card in a field zone. */
 export type PromptDoublePickTarget = { kind: "hand"; player: number; code: number } | { kind: "zone"; zone: string; code: number };
 
-export type AssistAction = { commandType: string; data: Record<string, unknown> };
+/** `turn`: the turn the choice is for, where a late one must not be played in the next (an End Turn's steps). */
+export type AssistAction = { commandType: string; data: Record<string, unknown>; turn?: number };
 
 /** What the engine answers a choice with: notices to show, e.g. the bot's response. */
 export type AssistChoiceResult = { notices?: string[] };
