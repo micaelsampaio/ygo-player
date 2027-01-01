@@ -97,6 +97,31 @@ describe("phase navigation", () => {
       }
     });
 
+    it("a press in the next turn counts while the last one's answer is still to come", async () => {
+      const state = { phase: YGODuelPhase.End as YGODuelPhase, turn: 2 };
+      const endTurnAssisted = vi.fn(() => { state.turn++; return new Promise<void>(() => {}); });
+      const duel = { ygo: { state, options: {} }, gameActions: { endTurnAssisted } } as unknown as YGODuel;
+      void endTurn(duel);
+      state.phase = YGODuelPhase.End;
+      void endTurn(duel);
+      expect(endTurnAssisted).toHaveBeenCalledTimes(2);
+      expect(state.turn).toBe(4);
+    });
+
+    it("a late answer to the last turn's press leaves this turn's press on its way", async () => {
+      const state = { phase: YGODuelPhase.End as YGODuelPhase, turn: 2 };
+      const answers: (() => void)[] = [];
+      const endTurnAssisted = vi.fn(() => new Promise<void>((resolve) => { answers.push(resolve); }));
+      const duel = { ygo: { state, options: {} }, gameActions: { endTurnAssisted } } as unknown as YGODuel;
+      const first = endTurn(duel);
+      state.turn = 3;
+      void endTurn(duel);
+      answers[0]();
+      await first;
+      void endTurn(duel);
+      expect(endTurnAssisted).toHaveBeenCalledTimes(2);
+    });
+
     it("the rest of a jump isn't made in the next turn", async () => {
       vi.useFakeTimers();
       try {

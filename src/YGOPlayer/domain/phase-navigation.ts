@@ -80,21 +80,22 @@ export function goToNextPhase(duel: YGODuel): void {
   if (next && !duel.gameActions.goToPhaseAssisted([next])) duel.gameActions.setDuelPhase({ phase: next });
 }
 
-/** End Turns on their way, by duel. */
-const ending = new WeakMap<YGODuel, Promise<void>>();
+/** The End Turn on its way, by duel, and the turn it ends. */
+const ending = new WeakMap<YGODuel, { turn: number; walk: Promise<void> }>();
 
 /**
  * Walk to the End Phase, then hand the turn over. The engine passes the turn itself in assisted
  * duels; an illegal jump goes nowhere. One press ends one turn, the one it was made in: a second
- * click while the first is on its way adds nothing.
+ * click while the first is on its way adds nothing. (In the next turn it is a press of its own, also
+ * while the last one's answer is still to come.)
  */
 export function endTurn(duel: YGODuel): Promise<void> {
-  const running = ending.get(duel);
-  if (running) return running;
   const { turn } = duel.ygo.state;
+  const running = ending.get(duel);
+  if (running?.turn === turn) return running.walk;
   const walk = (whenEngineAnswers(duel, () => walkOutOfTurn(duel, turn)) ?? walkOutOfTurn(duel, turn))
-    .finally(() => { ending.delete(duel); });
-  ending.set(duel, walk);
+    .finally(() => { if (ending.get(duel)?.walk === walk) ending.delete(duel); });
+  ending.set(duel, { turn, walk });
   return walk;
 }
 
