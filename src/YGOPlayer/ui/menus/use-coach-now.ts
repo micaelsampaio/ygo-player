@@ -3,7 +3,7 @@ import type { Card } from "ygo-core";
 import type { YGODuel } from "../../core/YGODuel";
 import type { AssistQueryResult } from "../../domain/assist-query";
 import type { CoachStats } from "../../types";
-import { coachResponsesOf, opponentChainTop, responseTags } from "../../domain/coach";
+import { coachResponsesOf, opponentChainTop, responseTags, sameCheck } from "../../domain/coach";
 import {
   handTrapWarning, keyCardNote, lethalCheck, lethalText, liveHandTraps, outlookLine, readStory,
   type Blocker, type HeldChance, type OppView,
@@ -105,7 +105,7 @@ export function readCoachNow(duel: DuelLike, stats: CoachStats | null, turn: Due
         const d = r.action.data as { id?: unknown; code?: unknown } | null;
         return (d?.id ?? d?.code) === ref.code;
       });
-      const same = own.length > 0 && own.every((r) => r.denies === own[0].denies && JSON.stringify(r.stops ?? null) === JSON.stringify(own[0].stops ?? null));
+      const same = own.length > 0 && own.every((r) => sameCheck(r, own[0]));
       const lines = responseTags(ref.code, top.code, stats?.oppAnswers, same ? own[0] : null, (code) => duel.ygo.state.getCardData(code)?.name);
       return lines.length ? [{ name: name(ref.code), lines }] : [];
     });

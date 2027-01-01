@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coachResponsesOf, deniesFor, opponentChainTop, responseTags, stopsText } from "./coach";
+import { coachResponsesOf, deniesFor, opponentChainTop, responseFor, responseTags, stopsText } from "./coach";
 import { canPreview, coachHintsOf, coachTags, decisionKey, deepEqual, endBoardText, hintFor, lpText, parsePreview, parseSuggestion, winRateText } from "./coach";
 
 const activate = { commandType: "Activate Card", data: { code: 14558127, loc: 2, seq: 1 } };
@@ -221,3 +221,28 @@ describe("what a response does for you", () => {
   });
 });
 
+describe("what depends on a card you can't see", () => {
+  const unseen = "The rest depends on a card you can't see";
+  const copy = (seq: number) => ({ commandType: "Activate", data: { id: 7, ctrl: 0, loc: 2, seq } });
+  const row = { commandType: "Activate", data: { id: 7 } };
+  const option = (seq: number, over = {}) => ({ action: copy(seq), lp: { self: -1000, opp: 0 }, opens: [], ...over });
+  const responsesOf = (...responses: object[]) => coachResponsesOf({ coach: { hints: [], model: "replays", responses } });
+
+  it("a preview: the numbers up to there, then the words", () => {
+    expect(coachTags(row, null, parsePreview({ available: true, options: [option(0, { unseen })] }))).toEqual(["you \u22121000 LP", unseen]);
+    // A server that doesn't send it, or sends something else.
+    for (const over of [{}, { unseen: "" }, { unseen: 1 }]) expect(coachTags(row, null, parsePreview({ available: true, options: [option(0, over)] }))).toEqual(["you \u22121000 LP"]);
+  });
+
+  it("copies of which only one depends on it: no tag for the row", () => {
+    expect(coachTags(row, null, parsePreview({ available: true, options: [option(0, { unseen }), option(1)] }))).toEqual([]);
+    expect(coachTags(row, null, parsePreview({ available: true, options: [option(0, { unseen }), option(1, { unseen })] }))).toEqual(["you \u22121000 LP", unseen]);
+    expect(responseFor(responsesOf({ action: copy(0), unseen }, { action: copy(1), denies: 1 }), row)).toBeNull();
+  });
+
+  it("a response: the words alone, not that it doesn't stop their play", () => {
+    const checks = responsesOf({ action: copy(0), unseen }, { action: copy(1), unseen });
+    expect(checks).toHaveLength(2);
+    expect(responseTags(7, 9, null, responseFor(checks, row))).toEqual([unseen]);
+  });
+});

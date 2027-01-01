@@ -27,6 +27,8 @@ export interface CoachResponse {
   stops?: CoachStops;
   /** What it does for you against passing: your cards that end up on your field / in your GY, hand and LP change. */
   gains?: CoachGains;
+  /** What the server says instead of numbers when they depend on a card you can't see. */
+  unseen?: string;
 }
 
 export interface CoachGains { field: number[]; gy: number[]; hand: number; lp: number }
@@ -53,6 +55,8 @@ export interface CoachPreviewOption {
   note?: string;
   /** What it does on your side (cards out of your Deck, added to your hand, monsters summoned). */
   does?: { fromDeck: number; toHand: number; summons: number };
+  /** Set when the rest depends on a card you can't see: the numbers are only what happens before it. */
+  unseen?: string;
 }
 
 export type CoachPreview = { available: false } | { available: true; options: CoachPreviewOption[] };
@@ -123,10 +127,10 @@ export function hintFor(hints: CoachHint[] | null | undefined, action: CoachActi
   return { action, share: Math.min(1, matches.reduce((total, h) => total + h.share, 0)) };
 }
 
-/** Same LP changes, same opened cards, same note: one set of tags fits them all. */
+/** Same LP changes, same opened cards, same notes: one set of tags fits them all. */
 function samePreview(a: CoachPreviewOption, b: CoachPreviewOption): boolean {
   const names = (o: CoachPreviewOption) => [...new Set(o.opens.map((c) => c.name))].sort();
-  return a.lp.self === b.lp.self && a.lp.opp === b.lp.opp && (a.note ?? "") === (b.note ?? "") && deepEqual(names(a), names(b));
+  return a.lp.self === b.lp.self && a.lp.opp === b.lp.opp && (a.note ?? "") === (b.note ?? "") && (a.unseen ?? "") === (b.unseen ?? "") && deepEqual(names(a), names(b));
 }
 
 export function parsePreview(res: unknown): CoachPreview {
@@ -141,6 +145,7 @@ export function parsePreview(res: unknown): CoachPreview {
     ...(o.does && typeof o.does === "object"
       ? { does: { fromDeck: Number(o.does.fromDeck) || 0, toHand: Number(o.does.toHand) || 0, summons: Number(o.does.summons) || 0 } }
       : {}),
+    ...(typeof o.unseen === "string" && o.unseen ? { unseen: o.unseen } : {}),
   }));
   return { available: true, options };
 }
@@ -232,6 +237,7 @@ export function coachTags(action: CoachAction, hints: CoachHint[] | null | undef
     const names = [...new Set(option.opens.map((c) => c.name))];
     if (names.length) tags.push(`opens ${names.join(", ")}`);
     if (option.note) tags.push(option.note);
+    if (option.unseen) tags.push(option.unseen);
     tags.push(...meetsTags(option, held));
   }
   return tags;
@@ -277,10 +283,18 @@ export function coachResponsesOf(result: unknown): CoachResponse[] | null {
   if (!Array.isArray(responses)) return null;
   // Each option the server reports changes something against passing (it stops their play, or does
   // something for you); an older server only sent the ones with denies > 0.
-  const valid = responses.filter((r): r is CoachResponse =>
-    !!r && typeof r === "object" && isAction((r as CoachResponse).action) && typeof (r as CoachResponse).denies === "number"
-    && ((r as CoachResponse).denies > 0 || !!(r as CoachResponse).gains));
+  // One whose numbers depend on a card you can't see comes with the words alone.
+  const valid = responses.flatMap((r: Partial<CoachResponse> | null): CoachResponse[] => {
+    if (!r || typeof r !== "object" || !isAction(r.action)) return [];
+    if (typeof r.unseen === "string" && r.unseen) return [{ action: r.action, denies: 0, unseen: r.unseen }];
+    return typeof r.denies === "number" && (r.denies > 0 || !!r.gains) ? [r as CoachResponse] : [];
+  });
   return valid.length ? valid : null;
+}
+
+/** Whether two checks say the same about what they stop. */
+export function sameCheck(a: CoachResponse, b: CoachResponse): boolean {
+  return a.denies === b.denies && deepEqual(a.stops ?? null, b.stops ?? null) && (a.unseen ?? "") === (b.unseen ?? "");
 }
 
 /** The row's engine check: an exact match, else the matches when they all say the same. */
@@ -289,8 +303,7 @@ export function responseFor(responses: CoachResponse[] | null | undefined, actio
   const exact = responses.find((r) => exactly(r.action, action));
   if (exact) return exact;
   const matches = responses.filter((r) => sameAction(r.action, action));
-  const key = (r: CoachResponse) => JSON.stringify([r.denies, r.stops ?? null]);
-  return matches.length && matches.every((r) => key(r) === key(matches[0])) ? matches[0] : null;
+  return matches.length && matches.every((r) => sameCheck(r, matches[0])) ? matches[0] : null;
 }
 
 /** The row's denial count (responseFor's). */
@@ -395,7 +408,7 @@ export function responseTags(
   code: number | undefined,
   target: number,
   opp: CoachOppAnswers | null | undefined,
-  check: number | Pick<CoachResponse, "denies" | "stops" | "gains"> | null,
+  check: number | Pick<CoachResponse, "denies" | "stops" | "gains" | "unseen"> | null,
   nameOf: (code: number) => string | undefined = () => undefined,
 ): string[] {
   const tags: string[] = [];
@@ -413,6 +426,7 @@ export function responseTags(
   if (usual) tags.push(usual);
   // The consequence, against passing: what it does for you, then what it stops for them.
   const r = typeof check === "number" ? { denies: check } : check;
+  if (r && "unseen" in r && r.unseen) return [...tags, r.unseen];
   const mine = gainsText(r && "gains" in r ? r.gains : null, nameOf);
   if (mine) tags.push(mine);
   const stops = stopsText(r);
