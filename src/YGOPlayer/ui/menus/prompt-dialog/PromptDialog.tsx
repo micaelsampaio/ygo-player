@@ -180,6 +180,11 @@ export function CardThumbGroups({ groups, disabled }: { groups: LocationGroup<Th
   );
 }
 
+/** The key that presses a button, after its label. Hidden where there is no keyboard (.ygo-key-hint), and never part of the button's name. */
+export function KeyHint({ children }: { children: ReactNode }) {
+  return <span className="ygo-key-hint" aria-hidden="true">{children}</span>;
+}
+
 /** One of the footer's angled buttons: "primary" (Effect Activation / Confirm / Yes) or "secondary" (Cancel / No). */
 export function MdButton({ variant, busy, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant: "primary" | "secondary";

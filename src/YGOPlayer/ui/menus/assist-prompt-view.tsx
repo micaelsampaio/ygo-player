@@ -11,7 +11,6 @@ import type { YGODuel } from "../../core/YGODuel";
 import { HIGHLIGHT_CSS, PICK_CSS } from "../../game/meshes/highlight-frame";
 import { useFieldSelection } from "./field-selection";
 import { heldPromptCancellable, useCancelHeldPlay } from "./cancel-held-play";
-import { isTouchPrimary } from "../../scripts/touch";
 import { EnginePlace, pickZone, placeToYgoZone, samePlace, ZoneHighlight, zoneHighlights } from "../assist-zones";
 import { PileChoicePopup } from "./pile-choice/PileChoicePopup";
 import { quickActionEnabled } from "../quick-action";
@@ -27,7 +26,7 @@ import { findCardObjects, type HighlightTarget } from "./assist-highlights";
 import { dropPlaceAnswer, dropPositionAnswer } from "../../domain/hand-drag";
 import { promptOptionLabel } from "../../domain/assist-option-label";
 import { groupByLocation, PROMPT_KEYWORDS } from "./prompt-dialog/prompt-dialog";
-import { CardThumbGroups, DECLINES, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
+import { CardThumbGroups, DECLINES, KeyHint, MdButton, MdFooter, PromptQuestion, type ThumbView } from "./prompt-dialog/PromptDialog";
 import { NameCardPicker } from "./name-card/NameCardPicker";
 import { steadyOrder } from "../../domain/prompt-purpose";
 import { applyImageFallback, cardImageFallbacks, listImageUrl } from "../card-image-fallback";
@@ -50,12 +49,15 @@ function useOffsetParentContainer<T extends HTMLElement>() {
   return [probeRef, container] as const;
 }
 
+const CANCEL_LABEL = <span>Cancel<KeyHint> (Esc)</KeyHint></span>;
+const YES_LABEL = <span>Yes<KeyHint> (Space)</KeyHint></span>;
+
 /** Answers the prompt. `byDrop`: a card dropped from the hand answers it, not a tap on the question. */
 type PromptRespond = (key: string, data: PromptResponse, byDrop?: boolean) => void;
 
 /** A button in the "Your choice" section — same look as the option rows. */
 function ChoiceButton({ label, where, onClick, disabled, busy, selected, highlight, onHover }: {
-  label: string;
+  label: ReactNode;
   where?: string;
   onClick: () => void;
   disabled?: boolean;
@@ -196,8 +198,8 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
       );
     })}</div>}
     {cancellable && (inDialog
-      ? <button type="button" {...DECLINES} className="ygo-place-cancel" disabled={busy} onClick={cancel}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</button>
-      : <ChoiceButton label="Cancel (Esc)" disabled={busy} onClick={cancel} />)}
+      ? <button type="button" {...DECLINES} className="ygo-place-cancel" disabled={busy} onClick={cancel}>{CANCEL_LABEL}</button>
+      : <ChoiceButton label={CANCEL_LABEL} disabled={busy} onClick={cancel} />)}
   </>;
 }
 
@@ -491,7 +493,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         <NameCardPicker
           duel={duel} code={prompt.code} title={title} busy={busy} error={error} onGone={onGone}
           onConfirm={(code) => respond("name", { code })}
-          cancelButton={heldCancel && <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{isTouchPrimary() ? "Cancel" : "Cancel (Esc)"}</MdButton>}
+          cancelButton={heldCancel && <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>}
         />
       </div>
     );
@@ -593,7 +595,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         ) : null;
         footer = <>
           <MdButton {...DECLINES} variant="secondary" disabled={busy} busy={pendingKey === "no"} onClick={() => respond("no", { yes: 0 })}>No</MdButton>
-          <MdButton variant="primary" disabled={busy} busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}>Yes (Space)</MdButton>
+          <MdButton variant="primary" disabled={busy} busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}>{YES_LABEL}</MdButton>
         </>;
         break;
       }
@@ -624,7 +626,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     }
     if (heldCancel) {
       footer = <>
-        <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>Cancel (Esc)</MdButton>
+        <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>
         {footer}
       </>;
     }
@@ -733,7 +735,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
       body = <div style={{ display: "flex", gap: 6 }}>
         <button className="ygo-card-item" type="button" disabled={busy} aria-busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}
           style={{ flexGrow: 1, fontWeight: 700, fontSize: 13, justifyContent: "center", boxShadow: `inset 0 0 0 1px ${HIGHLIGHT_CSS}` }}>
-          {pendingKey === "yes" ? <span className="ygo-inline-spinner" aria-hidden="true" /> : "Yes (Space)"}
+          {pendingKey === "yes" ? <span className="ygo-inline-spinner" aria-hidden="true" /> : YES_LABEL}
         </button>
         <button className="ygo-card-item" type="button" disabled={busy} aria-busy={pendingKey === "no"} onClick={() => respond("no", { yes: 0 })}
           style={{ flexGrow: 1, fontWeight: 700, fontSize: 13, justifyContent: "center" }}>
@@ -781,7 +783,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         </button>
       )}
       {body}
-      {heldCancel && <ChoiceButton label="Cancel (Esc)" disabled={busy} onClick={cancelHeld} />}
+      {heldCancel && <ChoiceButton label={CANCEL_LABEL} disabled={busy} onClick={cancelHeld} />}
       {pickerPopup}
     </div>
   );

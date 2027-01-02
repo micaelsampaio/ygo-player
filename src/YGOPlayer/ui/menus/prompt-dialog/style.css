@@ -711,9 +711,9 @@
   color: #0b1404;
 }
 
-/* Phones (touch): no Space key, and the label needs the room for its countdown. */
-@media (max-width: 767px), (pointer: coarse) {
-  .ygo-player-core .ygo-md-dont-respond .ygo-md-prompt-kbd {
+/* The key hints on buttons ("(Esc)", "Space"): gone where there is no keyboard, whatever the width. */
+@media (pointer: coarse), (hover: none) {
+  .ygo-player-core .ygo-key-hint {
     display: none;
   }
 }
@@ -762,4 +762,104 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Phones: whole labels (they wrap, or the buttons go below each other), and the answers stay in
+   view: only what is above them scrolls. The card name window keeps its own way (name-card/style.css). */
+@media (max-width: 640px), (pointer: coarse) {
+  .ygo-player-core .ygo-md-prompt-button {
+    min-width: min-content;
+  }
+
+  .ygo-player-core .ygo-md-prompt-button-label,
+  .ygo-player-core .ygo-md-card-text-tab {
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.2;
+  }
+
+  /* As high as its text: the row's "flex: 1 1 0" is for the footer. */
+  .ygo-player-core .ygo-md-prompt .ygo-md-prompt-button.ygo-md-prompt-option {
+    flex: none;
+  }
+
+  .ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place .ygo-card-item,
+  .ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > .ygo-place-list-toggle,
+  .ygo-player-core .ygo-md-prompt-compact .ygo-md-prompt-place > .ygo-place-cancel {
+    min-height: 44px;
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-content:has(.ygo-md-prompt-footer) {
+    margin-bottom: 1px;
+    padding-bottom: 0;
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 13px;
+    /* Short of the frame's cut corner. */
+    background: linear-gradient(180deg, transparent, var(--md-navy-bottom) 8px) no-repeat 0 0 / calc(100% - 3px) 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-footer {
+    padding-bottom: 11px;
+  }
+}
+
+/* The narrowest phones: three short answers still fit side by side. */
+@media (max-width: 374px) {
+  .ygo-player-core .ygo-md-prompt-footer {
+    gap: 8px;
+  }
+
+  .ygo-player-core .ygo-md-prompt-button {
+    padding: 8px 10px 8px 16px;
+  }
+}
+
+/* A phone held sideways: the window takes the height there is, between the two players' plates. */
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt:not(.ygo-md-prompt-compact):not(.ygo-md-prompt-name) {
+    bottom: 6px;
+    width: clamp(384px, calc(100% - 300px), 600px);
+    max-height: calc(100% - 50px);
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-compact):not(.ygo-md-prompt-name) .ygo-md-prompt-content {
+    gap: 8px;
+    padding-top: 10px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-compact) .ygo-md-prompt-view {
+    gap: 8px;
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-compact) .ygo-md-prompt-question {
+    padding: 0;
+  }
+
+  .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-footer {
+    padding-bottom: 9px;
+  }
+
+  .ygo-player-core .ygo-md-prompt-thumb:not(.ygo-md-name-card) {
+    --thumb-w: 56px;
+  }
+
+  /* Short options share a row, a long one has its own. */
+  .ygo-player-core .ygo-md-prompt-options {
+    flex-flow: row wrap;
+  }
+
+  .ygo-player-core .ygo-md-prompt .ygo-md-prompt-button.ygo-md-prompt-option {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 100%;
+  }
 }
