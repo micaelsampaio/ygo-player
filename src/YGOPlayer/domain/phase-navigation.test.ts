@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { YGODuelPhase } from "ygo-core";
-import { battleOfferedOnTurn1, endTurn, goToNextPhase, nextPhaseOf, phaseSteps } from "./phase-navigation";
+import { YGOClientType, YGODuelPhase } from "ygo-core";
+import { battleOfferedOnTurn1, canDriveTurn, endTurn, goToNextPhase, goToPhase, nextPhaseOf, phaseMenuWorks, phaseSteps } from "./phase-navigation";
 import type { YGODuel } from "../core/YGODuel";
 
 describe("phase navigation", () => {
@@ -66,6 +66,99 @@ describe("phase navigation", () => {
       await endTurn(duel);
       expect(gameActions.nextDuelturn).toHaveBeenCalledTimes(1);
       expect(gameActions.setDuelPhase).toHaveBeenLastCalledWith({ phase: YGODuelPhase.Draw });
+    });
+  });
+
+  describe("one press ends one turn, the one it was made in", () => {
+    /** A manual duel whose board shows what was sent after `delay` ms. */
+    const manual = (delay: number) => {
+      const state = { phase: YGODuelPhase.Main1 as YGODuelPhase, turn: 2 };
+      const sent: string[] = [];
+      const later = (name: string, show: () => void) => { sent.push(`${name} in turn ${state.turn}`); setTimeout(show, delay); };
+      const gameActions = {
+        endTurnAssisted: () => null,
+        goToPhaseAssisted: () => null,
+        setDuelPhase: ({ phase }: { phase: YGODuelPhase }) => later(phase, () => { state.phase = phase; }),
+        nextDuelturn: () => later("turn", () => { state.turn++; }),
+      };
+      return { duel: { ygo: { state, options: {} }, gameActions } as unknown as YGODuel, state, sent };
+    };
+
+    it.each([[[0, 100]], [[0, 60, 120]], [[0, 10, 20]]])("presses after %j ms", async (times) => {
+      vi.useFakeTimers();
+      try {
+        const { duel, state, sent } = manual(30);
+        for (const at of times) setTimeout(() => void endTurn(duel), at);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(sent).toEqual(["End in turn 2", "turn in turn 2", "Draw in turn 2"]);
+        expect(state.turn).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("a press in the next turn counts while the last one's answer is still to come", async () => {
+      const state = { phase: YGODuelPhase.End as YGODuelPhase, turn: 2 };
+      const endTurnAssisted = vi.fn(() => { state.turn++; return new Promise<void>(() => {}); });
+      const duel = { ygo: { state, options: {} }, gameActions: { endTurnAssisted } } as unknown as YGODuel;
+      void endTurn(duel);
+      state.phase = YGODuelPhase.End;
+      void endTurn(duel);
+      expect(endTurnAssisted).toHaveBeenCalledTimes(2);
+      expect(state.turn).toBe(4);
+    });
+
+    it("a late answer to the last turn's press leaves this turn's press on its way", async () => {
+      const state = { phase: YGODuelPhase.End as YGODuelPhase, turn: 2 };
+      const answers: (() => void)[] = [];
+      const endTurnAssisted = vi.fn(() => new Promise<void>((resolve) => { answers.push(resolve); }));
+      const duel = { ygo: { state, options: {} }, gameActions: { endTurnAssisted } } as unknown as YGODuel;
+      const first = endTurn(duel);
+      state.turn = 3;
+      void endTurn(duel);
+      answers[0]();
+      await first;
+      void endTurn(duel);
+      expect(endTurnAssisted).toHaveBeenCalledTimes(2);
+    });
+
+    it("the rest of a jump isn't made in the next turn", async () => {
+      vi.useFakeTimers();
+      try {
+        const { duel, state, sent } = manual(0);
+        state.phase = YGODuelPhase.Draw;
+        void goToPhase(duel, YGODuelPhase.Main1);
+        await vi.advanceTimersByTimeAsync(60);
+        state.turn++;
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(sent).toEqual(["Standby in turn 2"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("whose turn it is to end", () => {
+    const at = (turnPlayer: number, options: object, { both = false, type = YGOClientType.PLAYER, gameMode = "EDITOR" } = {}) => ({
+      client: { type }, config: { gameMode }, perspective: { playerIndex: 0 },
+      fields: [{ settings: { controlCards: true } }, { settings: { controlCards: both } }],
+      ygo: { state: { turnPlayer }, options: { controlOpponentCards: true, ...options } },
+    }) as unknown as YGODuel;
+
+    it.each<[string, object, { both?: boolean; type?: YGOClientType; gameMode?: string }, boolean, boolean]>([
+      // The other side's turn: the keys, the phase menu.
+      ["two people by hand", { roomId: "r" }, {}, false, false],
+      ["two people, Assisted Mode", { roomId: "r", assistedMode: true }, {}, false, false],
+      ["a room where both play both sides", { roomId: "r" }, { both: true }, true, true],
+      ["against the bot", { roomId: "r", botDuel: true, assistedMode: true }, {}, false, true],
+      ["solo", { roomId: "r", solo: true }, { both: true }, true, true],
+      ["solo, Assisted Mode", { roomId: "r", solo: true, assistedMode: true }, { both: true }, false, true],
+      ["a duel on this page alone", {}, {}, true, true],
+      ["a replay", {}, { gameMode: "REPLAY" }, false, true],
+      ["a watcher", { roomId: "r" }, { type: YGOClientType.SPECTATOR }, false, false],
+    ])("%s", (_, options, how, keys, menu) => {
+      expect([canDriveTurn(at(1, options, how)), phaseMenuWorks(at(1, options, how))]).toEqual([keys, menu]);
+      if (how.type === undefined && how.gameMode === undefined) expect([canDriveTurn(at(0, options, how)), phaseMenuWorks(at(0, options, how))]).toEqual([true, true]);
     });
   });
 

@@ -116,6 +116,20 @@ describe("YGOGameActions — Assisted Mode phase menu", () => {
     expect(s.events("assist-choice-done")).toEqual([{ notices: undefined }]);
   });
 
+  it("says which turn its steps are for; one the server has ended since is not an error", async () => {
+    const s = setup(idle({ ygoPhase: "Main Phase 1", nextPhase: "End" }), []);
+    s.duel.ygo.state.turn = 3;
+    s.assist.choose.mockRejectedValueOnce({ success: false, error: "turn over" });
+    await s.actions.goToPhaseAssisted(["End"] as any);
+    expect(s.assist.choose.mock.calls).toEqual([[{ commandType: "Duel Phase", data: { phase: "End" }, turn: 3 }]]);
+    expect(s.events("assist-choice-done")).toEqual([{}]);
+    s.duel.assistController.options = openWindow;
+    s.assist.choose.mockRejectedValueOnce({ success: false, error: "turn over" });
+    await s.actions.endTurnAssisted();
+    expect(s.assist.choose).toHaveBeenLastCalledWith({ commandType: "Pass", data: {}, turn: 3 });
+    expect(s.events("assist-choice-done")).toEqual([{}, {}]);
+  });
+
   it("returns null (free-form change) when the engine doesn't take the first step", () => {
     const s = setup({ available: false }, []);
     expect(s.actions.goToPhaseAssisted(["Battle"] as any)).toBeNull();

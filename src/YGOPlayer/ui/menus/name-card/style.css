@@ -88,7 +88,7 @@
   .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.ygo-md-prompt-name {
     top: 44px;
     bottom: auto;
-    max-height: calc(100% - 52px);
+    max-height: calc(100% - 52px - env(safe-area-inset-bottom, 0px));
   }
 
   .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
@@ -104,19 +104,87 @@
   }
 }
 
-/* Hardly any height (a phone held sideways with its keyboard open): the whole window scrolls, down to Confirm. */
+/* Hardly any height (a phone held sideways, or with its keyboard open): the whole window scrolls, Cancel and
+   Confirm stay at its bottom. */
 @media (max-height: 320px) {
   .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-content {
     overflow-y: auto;
+    margin-bottom: 1px;
+    padding-bottom: 0;
+    scroll-padding-bottom: 76px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--md-cut) - 1px), calc(100% - var(--md-cut) - 1px) 100%, 0 100%);
   }
 
   .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
     flex: none;
   }
 
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 9px;
+    background: linear-gradient(180deg, transparent, var(--md-navy-bottom) 8px);
+  }
+
   .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > .ygo-md-name-cards {
     flex: none;
     height: 104px;
     overscroll-behavior: auto;
+  }
+}
+
+/* …and wide enough for two columns: the field and the answers on the left, the cards on the right, all in view. */
+@media (max-height: 320px) and (min-width: 480px) {
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-content {
+    padding-top: 10px;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view {
+    flex: 0 1 260px;
+    min-height: min-content;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .ygo-player-core .ygo-md-name-head .ygo-md-prompt-question-sub {
+    line-height: 1.5;
+    max-height: 1.5em;
+    overflow: hidden;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-view > .ygo-md-name-cards {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    /* As high as the left column lets it, however many cards there are. */
+    box-sizing: border-box;
+    height: 0;
+    min-height: 100%;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-footer {
+    grid-row: 5;
+    gap: 8px;
+  }
+
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-prompt-button {
+    min-width: min-content;
+    padding: 8px 10px 8px 16px;
+  }
+}
+
+/* The keyboard took the rest: only the field, the answers and the cards, from the very top. */
+@media (max-height: 220px) and (min-width: 480px) {
+  .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt.ygo-md-prompt-name {
+    top: 4px;
+    max-height: calc(100% - 8px);
+  }
+
+  .ygo-player-core .ygo-md-name-head,
+  .ygo-player-core .ygo-md-prompt-name .ygo-md-name-status {
+    display: none;
   }
 }

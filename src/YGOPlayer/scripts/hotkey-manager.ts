@@ -3,6 +3,8 @@ import { tinykeys } from "tinykeys";
 type Shortcut = {
   keys: string;
   action: string;
+  /** A key held down counts as one press. */
+  once?: boolean;
 };
 
 export class HotKeyManager {
@@ -19,10 +21,11 @@ export class HotKeyManager {
   createShortcutsEvents(shortcuts: Shortcut[]) {
     this.clear();
 
-    const bindings: Record<string, () => void> = {};
+    const bindings: Record<string, (event: KeyboardEvent) => void> = {};
 
     for (const shortcut of shortcuts) {
-      bindings[shortcut.keys] = () => {
+      bindings[shortcut.keys] = (event) => {
+        if (shortcut.once && event.repeat) return;
         const active = document.activeElement;
         const enteringText = active instanceof HTMLElement
           && (active.isContentEditable

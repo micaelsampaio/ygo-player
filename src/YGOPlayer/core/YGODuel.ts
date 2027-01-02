@@ -963,7 +963,8 @@ export class YGODuel {
       action: "nextPhase"
     }, {
       keys: "e",
-      action: "endTurn"
+      action: "endTurn",
+      once: true
     }]);
 
     this.globalHotKeysManager.on("nextPhase", () => {

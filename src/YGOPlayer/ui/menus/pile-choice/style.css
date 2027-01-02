@@ -92,6 +92,11 @@
 .ygo-player-core .ygo-pile-choice-confirm:disabled,
 .ygo-player-core .ygo-pile-choice-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
+@media (pointer: coarse) {
+  .ygo-player-core .ygo-pile-choice-confirm,
+  .ygo-player-core .ygo-pile-choice-secondary { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ygo-player-core .ygo-pile-choice-card { transition: none; }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { YGODuelPhase } from "ygo-core";
+import { YGOClientType, YGODuelPhase } from "ygo-core";
 import { DuelPhaseActionsMenu } from "./actions/duel-phase-menu";
 import { CardZoneMenu } from "./actions/card-zone-menu";
 import { pileCardActions } from "./actions/pile-card-actions";
@@ -44,6 +44,24 @@ describe("phase menu — resolve control", () => {
     expect(html(fakeDuel([]))).not.toContain("Resolve");
     expect(html(fakeDuel([link(1)], { chainMode: false }))).not.toContain("Resolve");
     expect(html(fakeDuel([link(1)], { options: { assistedMode: true } }))).not.toContain("Resolve");
+  });
+});
+
+describe("phase menu — the other player's turn", () => {
+  const html = (turnPlayer: number, options: object) => {
+    const duel = fakeDuel([], { options: { roomId: "r", controlOpponentCards: true, ...options } });
+    duel.client = { type: YGOClientType.PLAYER };
+    duel.perspective.playerIndex = 0;
+    duel.ygo.state.turnPlayer = turnPlayer;
+    return renderToStaticMarkup(<DuelPhaseActionsMenu duel={duel} transform={{} as any} />);
+  };
+  const open = (out: string) => (out.match(/<button[^>]*>[^<]*/g) ?? []).filter((b) => !b.includes("disabled")).map((b) => b.replace(/.*>/, ""));
+
+  it("between two people it offers nothing, and says why; one's own turn and the bot's it does", () => {
+    expect(open(html(1, {}))).toEqual([]);
+    expect(html(1, {})).toContain('title="End Turn – it isn&#x27;t your turn"');
+    expect(open(html(0, {}))).toEqual(["Next Phase", "Battle", "End", "End Turn"]);
+    expect(open(html(1, { botDuel: true }))).toEqual(["Next Phase", "Battle", "End", "End Turn"]);
   });
 });
 

@@ -18,6 +18,8 @@ const SHORT_LABELS: Record<PhaseName, string> = {
   "End": "End",
 };
 
+export const OTHERS_TURN = "it isn't your turn";
+
 export interface PhaseButtonState {
   label: string;
   /** Tooltip / accessible name, e.g. "Battle Phase – not allowed on turn 1". */
@@ -57,16 +59,18 @@ function disabledReason(target: PhaseName, current: string, turn: number, battle
   }
 }
 
-export function phaseButtonState(target: PhaseName, { currentPhase, turn, transitioning, battleOnTurn1 = false }: {
+export function phaseButtonState(target: PhaseName, { currentPhase, turn, transitioning, battleOnTurn1 = false, othersTurn = false }: {
   currentPhase: string;
   turn: number;
   transitioning: boolean;
   /** The rules engine offers the Battle Phase on turn 1 (domain/phase-navigation battleOfferedOnTurn1). */
   battleOnTurn1?: boolean;
+  /** Another person's turn: they change its phases (domain/phase-navigation phaseMenuWorks). */
+  othersTurn?: boolean;
 }): PhaseButtonState {
   const name = phaseLabel(target);
   const active = currentPhase === target;
-  const reason = transitioning ? "changing phase…" : disabledReason(target, currentPhase, turn, battleOnTurn1);
+  const reason = othersTurn ? OTHERS_TURN : transitioning ? "changing phase…" : disabledReason(target, currentPhase, turn, battleOnTurn1);
   return {
     label: SHORT_LABELS[target],
     title: active ? `${name} (current)` : reason ? `${name} – ${reason}` : `Go to ${name}`,

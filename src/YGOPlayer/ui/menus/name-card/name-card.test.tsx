@@ -431,3 +431,9 @@ it("on a screen with hardly any height the whole window scrolls, so Confirm can 
   expect(low).toMatch(/ygo-md-prompt-view \{\s*flex: none;/);
   expect(low).toMatch(/ygo-md-name-cards \{\s*flex: none;\s*height: \d+px;/);
 });
+
+it("…with Cancel and Confirm staying at its bottom (CSS contract)", () => {
+  const css = readFileSync(join(__dirname, "style.css"), "utf8");
+  const low = css.slice(css.indexOf("@media (max-height: 320px)"));
+  expect(low).toMatch(/ygo-md-prompt-footer \{\s*position: sticky;\s*bottom: 0;/);
+});
