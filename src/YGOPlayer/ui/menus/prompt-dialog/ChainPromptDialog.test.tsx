@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChainPromptDialog, chainWindowKey } from "./ChainPromptDialog";
+import { KeyHint } from "./PromptDialog";
 import type { OptionRow } from "../../assist-sections";
 
 const duel: any = { ygo: { state: { getCardData: (code: number) => ({ name: `Card ${code}`, images: { small_url: `/img/${code}.jpg` } }) } } };
@@ -129,5 +130,17 @@ describe("ChainPromptDialog", () => {
       const html = render(rows(), { autoPassSeconds: 10, decisionId: 4, countdownMemory });
       expect(html).toContain("Don&#x27;t respond (10)");
     });
+  });
+});
+
+describe("the key hint on a button", () => {
+  it("is never part of the button's name", () => {
+    expect(renderToStaticMarkup(<KeyHint> (Esc)</KeyHint>)).toBe('<span class="ygo-key-hint" aria-hidden="true"> (Esc)</span>');
+  });
+
+  it("a screen reader gets the key as the button's shortcut", () => {
+    const html = render([row(1, 2), pass]);
+    expect(html).toMatch(/<button[^>]*aria-keyshortcuts="Space"[^>]*>.*Don&#x27;t respond/);
+    expect(html).toMatch(/<kbd[^>]*aria-hidden="true"/);
   });
 });

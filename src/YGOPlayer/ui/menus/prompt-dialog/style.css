@@ -792,6 +792,10 @@
   .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-content:has(.ygo-md-prompt-footer) {
     margin-bottom: 1px;
     padding-bottom: 0;
+    /* A focused card or option stops above the answers, also when their labels wrap. */
+    scroll-padding-bottom: 100px;
+    /* The frame's cut corner (and its edge): what scrolls, and the answers' own background, end there. */
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--md-cut) - 1px), calc(100% - var(--md-cut) - 1px) 100%, 0 100%);
   }
 
   .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-name) .ygo-md-prompt-footer {
@@ -799,8 +803,7 @@
     bottom: 0;
     z-index: 1;
     padding-bottom: 13px;
-    /* Short of the frame's cut corner. */
-    background: linear-gradient(180deg, transparent, var(--md-navy-bottom) 8px) no-repeat 0 0 / calc(100% - 3px) 100%;
+    background: linear-gradient(180deg, transparent, var(--md-navy-bottom) 8px);
   }
 }
 
@@ -824,9 +827,10 @@
 /* A phone held sideways: the window takes the height there is, between the two players' plates. */
 @media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   .ygo-player-core .ygo-card-menu.ygo-assist-prompt-dialog.ygo-md-prompt:not(.ygo-md-prompt-compact):not(.ygo-md-prompt-name) {
-    bottom: 6px;
+    /* Above the home bar. At the sides it stays clear of a notch by its width. */
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     width: clamp(384px, calc(100% - 300px), 600px);
-    max-height: calc(100% - 50px);
+    max-height: calc(100% - 50px - env(safe-area-inset-bottom, 0px));
   }
 
   .ygo-player-core .ygo-md-prompt:not(.ygo-md-prompt-compact):not(.ygo-md-prompt-name) .ygo-md-prompt-content {

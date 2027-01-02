@@ -178,7 +178,7 @@ export function ChainPromptDialog({ duel, title, subtitle, rows, chainLength, re
       )}
       <MdFooter>
         {passRow && (
-          <MdButton variant="primary" className="ygo-md-dont-respond" disabled={busy} busy={pendingKey === passRow.key} onClick={() => choose(passRow)} title={`${DONT_RESPOND_LABEL} (Space, or right-click the board)`}>
+          <MdButton variant="primary" className="ygo-md-dont-respond" disabled={busy} busy={pendingKey === passRow.key} onClick={() => choose(passRow)} aria-keyshortcuts="Space" title={`${DONT_RESPOND_LABEL} (Space, or right-click the board)`}>
             {DONT_RESPOND_LABEL}{counting ? ` (${countdown.remaining})` : ""}
             <kbd className="ygo-md-prompt-kbd ygo-key-hint" aria-hidden="true" title="Press Space">Space</kbd>
           </MdButton>

@@ -646,6 +646,7 @@ export function AssistedOptionsPanel({ duel, isMobileLayout = false, boardTaken 
       className="ygo-card-item"
       disabled={busy}
       aria-busy={pendingKey === row.key}
+      aria-keyshortcuts={row === spaceTarget ? "Space" : undefined}
       // detail 0: Enter or Space on the row, not a pointer.
       onClick={(e) => { byKeyboardRef.current = e.detail === 0; choose(row); }}
       onMouseEnter={() => setHover(row.code !== undefined ? { code: row.code, side: me, tone: row.tone, loc: typeof row.data?.loc === "number" ? row.data.loc : undefined } : null)}

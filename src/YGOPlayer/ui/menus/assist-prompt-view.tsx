@@ -56,8 +56,10 @@ const YES_LABEL = <span>Yes<KeyHint> (Space)</KeyHint></span>;
 type PromptRespond = (key: string, data: PromptResponse, byDrop?: boolean) => void;
 
 /** A button in the "Your choice" section — same look as the option rows. */
-function ChoiceButton({ label, where, onClick, disabled, busy, selected, highlight, onHover }: {
+function ChoiceButton({ label, keys, where, onClick, disabled, busy, selected, highlight, onHover }: {
   label: ReactNode;
+  /** The key that presses it, for a screen reader (aria-keyshortcuts). */
+  keys?: string;
   where?: string;
   onClick: () => void;
   disabled?: boolean;
@@ -73,6 +75,7 @@ function ChoiceButton({ label, where, onClick, disabled, busy, selected, highlig
       disabled={disabled}
       aria-busy={busy}
       aria-pressed={selected}
+      aria-keyshortcuts={keys}
       onClick={onClick}
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
@@ -198,8 +201,8 @@ function PlaceChoice({ duel, prompt, busy, pendingKey, respond, inDialog = false
       );
     })}</div>}
     {cancellable && (inDialog
-      ? <button type="button" {...DECLINES} className="ygo-place-cancel" disabled={busy} onClick={cancel}>{CANCEL_LABEL}</button>
-      : <ChoiceButton label={CANCEL_LABEL} disabled={busy} onClick={cancel} />)}
+      ? <button type="button" {...DECLINES} className="ygo-place-cancel" disabled={busy} aria-keyshortcuts="Escape" onClick={cancel}>{CANCEL_LABEL}</button>
+      : <ChoiceButton label={CANCEL_LABEL} keys="Escape" disabled={busy} onClick={cancel} />)}
   </>;
 }
 
@@ -493,7 +496,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         <NameCardPicker
           duel={duel} code={prompt.code} title={title} busy={busy} error={error} onGone={onGone}
           onConfirm={(code) => respond("name", { code })}
-          cancelButton={heldCancel && <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>}
+          cancelButton={heldCancel && <MdButton {...DECLINES} variant="secondary" disabled={busy} aria-keyshortcuts="Escape" onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>}
         />
       </div>
     );
@@ -595,7 +598,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         ) : null;
         footer = <>
           <MdButton {...DECLINES} variant="secondary" disabled={busy} busy={pendingKey === "no"} onClick={() => respond("no", { yes: 0 })}>No</MdButton>
-          <MdButton variant="primary" disabled={busy} busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}>{YES_LABEL}</MdButton>
+          <MdButton variant="primary" disabled={busy} busy={pendingKey === "yes"} aria-keyshortcuts="Space" onClick={() => respond("yes", { yes: 1 })}>{YES_LABEL}</MdButton>
         </>;
         break;
       }
@@ -626,7 +629,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     }
     if (heldCancel) {
       footer = <>
-        <MdButton {...DECLINES} variant="secondary" disabled={busy} onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>
+        <MdButton {...DECLINES} variant="secondary" disabled={busy} aria-keyshortcuts="Escape" onClick={cancelHeld}>{CANCEL_LABEL}</MdButton>
         {footer}
       </>;
     }
@@ -733,7 +736,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
     case "effectYesNo":
     case "yesNo":
       body = <div style={{ display: "flex", gap: 6 }}>
-        <button className="ygo-card-item" type="button" disabled={busy} aria-busy={pendingKey === "yes"} onClick={() => respond("yes", { yes: 1 })}
+        <button className="ygo-card-item" type="button" disabled={busy} aria-busy={pendingKey === "yes"} aria-keyshortcuts="Space" onClick={() => respond("yes", { yes: 1 })}
           style={{ flexGrow: 1, fontWeight: 700, fontSize: 13, justifyContent: "center", boxShadow: `inset 0 0 0 1px ${HIGHLIGHT_CSS}` }}>
           {pendingKey === "yes" ? <span className="ygo-inline-spinner" aria-hidden="true" /> : YES_LABEL}
         </button>
@@ -783,7 +786,7 @@ export function PromptView({ duel, prompt: sentPrompt, busy, pendingKey, respond
         </button>
       )}
       {body}
-      {heldCancel && <ChoiceButton label={CANCEL_LABEL} disabled={busy} onClick={cancelHeld} />}
+      {heldCancel && <ChoiceButton label={CANCEL_LABEL} keys="Escape" disabled={busy} onClick={cancelHeld} />}
       {pickerPopup}
     </div>
   );

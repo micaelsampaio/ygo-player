@@ -57,11 +57,13 @@ describe("the duel on a phone (CSS contract; a browser check is the e2e's job)",
     const phone = block(prompt, "@media (max-width: 640px), (pointer: coarse) {\n  .ygo-player-core .ygo-md-prompt-button {");
     expect(phone).toMatch(/ygo-md-prompt-footer \{[^}]*position: sticky;[^}]*bottom: 0;/);
     expect(phone).toMatch(/ygo-md-prompt-button-label,[^}]*white-space: normal;/);
+    // A card or option reached with the keyboard stops above them.
+    expect(phone).toMatch(/:has\(\.ygo-md-prompt-footer\) \{[^}]*scroll-padding-bottom: 100px;/);
   });
 
   it("a phone held sideways gives a question the height there is", () => {
     const sideways = block(prompt, LANDSCAPE);
-    expect(sideways).toMatch(/bottom: 6px;[^}]*max-height: calc\(100% - 50px\)/);
+    expect(sideways).toMatch(/bottom: calc\(6px \+ env\(safe-area-inset-bottom, 0px\)\);[^}]*max-height: calc\(100% - 50px - env\(safe-area-inset-bottom, 0px\)\)/);
   });
 
   it("key hints go where there is no keyboard, not by the width", () => {
